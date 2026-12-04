@@ -259,6 +259,31 @@ function W.Button(parent, text, w, h, name)
 	return b
 end
 
+-- Ziehgriff unten rechts zum Ändern der Größe (seit 0.12.0), wie im Hauptfenster.
+-- onDone(frame, w, h) nach dem Loslassen (zum Speichern / Neu-Anheften).
+function W.SizeGrip(frame, minW, minH, maxW, maxH, onDone)
+	frame:SetResizable(true)
+	if frame.SetResizeBounds then
+		frame:SetResizeBounds(minW or 100, minH or 80, maxW or 1900, maxH or 1200)
+	elseif frame.SetMinResize then
+		frame:SetMinResize(minW or 100, minH or 80)
+		if frame.SetMaxResize then frame:SetMaxResize(maxW or 1900, maxH or 1200) end
+	end
+	local grip = CreateFrame("Button", nil, frame)
+	grip:SetSize(16, 16)
+	grip:SetPoint("BOTTOMRIGHT", -2, 2)
+	grip:SetFrameLevel(frame:GetFrameLevel() + 20)
+	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+	grip:SetScript("OnMouseDown", function() frame:StartSizing("BOTTOMRIGHT") end)
+	grip:SetScript("OnMouseUp", function()
+		frame:StopMovingOrSizing()
+		if onDone then Kit.Call("Größe", onDone, frame, frame:GetWidth(), frame:GetHeight()) end
+	end)
+	return grip
+end
+
 -- Gut erkennbarer Schließen-Knopf (seit 0.10.0): Klassisch das rote X des Spiels, Modern ein klares X auf dunkler Fläche
 function W.CloseButton(parent, onClick)
 	local b

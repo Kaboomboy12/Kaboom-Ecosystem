@@ -104,7 +104,7 @@ local function build()
 	if ui.frame then return end
 	W.ApplyStyle()
 	local f = CreateFrame("Frame", "KaboomLooterFrame", UIParent)
-	f:SetSize(MAIN_W, H)
+	f:SetSize(L.db.window.w or MAIN_W, L.db.window.h or H)
 	local s = L.db.window
 	f:SetPoint(s.point or "CENTER", UIParent, s.point or "CENTER", s.x or -200, s.y or 120)
 	f:SetFrameStrata("MEDIUM")
@@ -185,10 +185,25 @@ local function build()
 	W.Tip(reset, "Neue Runde", "Setzt Zeit, Gold und Beute auf null. Zweimal klicken.")
 	ui.reset = reset
 
+	-- Liste rechts: eigener Rahmen, eigene Größe; hängt immer rechts am Hauptfenster
 	local side = W.Paper(f)
-	side:SetPoint("TOPLEFT", f, "TOPRIGHT", 4, 0)
-	side:SetSize(LIST_W, H)
+	local function pinSide()
+		side:ClearAllPoints()
+		side:SetPoint("TOPLEFT", f, "TOPRIGHT", 4, 0)
+	end
+	pinSide()
+	side:SetSize(L.db.window.sideW or LIST_W, L.db.window.sideH or H)
 	ui.side = side
+	-- beide Teile getrennt in der Größe änderbar (Griff unten rechts), Größe wird gemerkt
+	W.SizeGrip(f, 226, 170, 520, 420, function(_, w, h)
+		L.db.window.w, L.db.window.h = math.floor(w + 0.5), math.floor(h + 0.5)
+		savePos(f)
+		pinSide()
+	end)
+	W.SizeGrip(side, 200, 110, 700, 800, function(_, w, h)
+		L.db.window.sideW, L.db.window.sideH = math.floor(w + 0.5), math.floor(h + 0.5)
+		pinSide()
+	end)
 	local lt = W.PaperTitle(side, "Beute")
 	lt:SetPoint("TOPLEFT", 12, -10)
 	ui.empty = W.PaperText(side, "Noch nichts gezählt. Start drücken und looten.", true)
@@ -196,7 +211,7 @@ local function build()
 	ui.empty:SetPoint("RIGHT", -12, 0)
 	local list = W.List(side, ROW_H, makeRow, fillRow)
 	list:SetPoint("TOPLEFT", 8, -34)
-	list:SetPoint("BOTTOMRIGHT", -8, 10)
+	list:SetPoint("BOTTOMRIGHT", -8, 20)
 	ui.list = list
 
 	-- Zeit und Gold/Stunde jede Sekunde nachführen
