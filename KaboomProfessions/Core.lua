@@ -6,7 +6,7 @@ local Kit = KaboomKit
 local ADDON = ...
 -- Benötigt KaboomKit (in der .toc unter ## Dependencies). Fehlt der Baukasten ganz, lädt WoW dieses Addon gar nicht
 -- und zeigt es in der Addon-Liste als „Abhängigkeit fehlt“. Ist er zu alt, kommt hier eine Meldung statt eines Fehlers.
-if type(Kit) ~= "table" or not Kit.NewAddon or (Kit.API or 0) < 1 then
+if type(Kit) ~= "table" or not Kit.NewAddon or (Kit.API or 0) < 2 then
 	DEFAULT_CHAT_FRAME:AddMessage("|cffff5040" .. tostring(ADDON) .. "|r braucht das Addon |cfff0c040KaboomKit|r (aktuelle Version). Bitte KaboomKit installieren bzw. aktualisieren.")
 	return
 end
@@ -26,23 +26,14 @@ local OPT_DEFAULTS = {
 	column = true,  -- Gewinn in der Rezeptliste
 }
 
--- Feste Richtwerte für typische Händlerware (Kupfer je Stück). Werden ersetzt, sobald man den
--- Gegenstand bei einem Händler sieht (db.vendor).
-local VENDOR_SEED = {
-	[2320] = 10,    -- Grober Faden
-	[2321] = 100,   -- Feiner Faden
-	[4291] = 500,   -- Seidenfaden
-	[8343] = 2000,  -- Schwerer Seidenfaden
-	[14341] = 5000, -- Runenfaden
-}
-
 ---------------------------------------------------------------------------
 -- Preise
 ---------------------------------------------------------------------------
+-- Händlerpreis kommt aus KaboomKit (dort gelernt); alte eigene Werte (0.1.x) gelten noch als Ersatz.
 function P:VendorBuy(itemID)
-	local v = self.db and self.db.vendor[itemID]
+	local v = Kit.VendorBuy and Kit.VendorBuy(itemID)
 	if v then return v end
-	return VENDOR_SEED[itemID]
+	return self.db and self.db.vendor and self.db.vendor[itemID]
 end
 
 -- Stückpreis einer Zutat: preis, quelle ("händler"/"ah"/nil)
@@ -54,38 +45,6 @@ function P:ReagentPrice(itemID)
 	return nil
 end
 
--- Händlerpreise merken, wenn ein Händler offen ist (nur unbegrenzte Ware gegen Gold)
-local function merchantInfo(i)
-	if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
-		local ok, info = pcall(C_MerchantFrame.GetItemInfo, i)
-		if ok and type(info) == "table" then
-			return info.price, info.stackCount, info.numAvailable, info.hasExtendedCost
-		end
-	end
-	if GetMerchantItemInfo then
-		local _, _, price, qty, avail, _, _, ext = GetMerchantItemInfo(i)
-		return price, qty, avail, ext
-	end
-end
-local function scanMerchant()
-	if not (P.db and GetMerchantNumItems) then return end
-	local n = 0
-	for i = 1, GetMerchantNumItems() or 0 do
-		local id = GetMerchantItemID and GetMerchantItemID(i)
-		if not id and GetMerchantItemLink then
-			local link = GetMerchantItemLink(i)
-			id = link and tonumber(link:match("item:(%d+)"))
-		end
-		local price, qty, avail, ext = merchantInfo(i)
-		if id and price and price > 0 and not ext and (avail == nil or avail < 0) then
-			P.db.vendor[id] = math.floor(price / math.max(1, qty or 1) + 0.5)
-			n = n + 1
-		end
-	end
-	if n > 0 then P:Fire("PRICES") end
-end
-P:On("MERCHANT_SHOW", function() C_Timer.After(0.5, function() P.Call("Händler", scanMerchant) end) end)
-P:On("MERCHANT_UPDATE", function() P.Call("Händler", scanMerchant) end)
 
 ---------------------------------------------------------------------------
 -- Rezepte lesen
