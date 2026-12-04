@@ -297,3 +297,99 @@ function W.PaperNote(parent, letters)
 	scroll.edit = edit
 	return scroll, edit
 end
+
+---------------------------------------------------------------------------
+-- Register am rechten Fensterrand (wie Reiter an einem Ordner), seit 0.6.0
+-- local tabs = W.PaperTabs(parent, anchor, { onSelect = fn(i), onNew = fn(), onMenu = fn(i, tabButton), newText = "+ Neu" })
+-- tabs:SetItems({ "Name 1", "Name 2" }, selectedIndex, { "(3)", ... } )
+-- parent bestimmt die Sichtbarkeit (z. B. die Seite), anchor ist das Fenster, an dessen rechter Kante sie sitzen.
+---------------------------------------------------------------------------
+C.tabTints = {
+	{ 0.93, 0.84, 0.62 }, -- Pergament
+	{ 0.78, 0.87, 0.68 }, -- Grün
+	{ 0.72, 0.81, 0.92 }, -- Blau
+	{ 0.93, 0.75, 0.70 }, -- Rot
+	{ 0.85, 0.77, 0.93 }, -- Lila
+	{ 0.95, 0.88, 0.58 }, -- Gelb
+}
+local TAB_W, TAB_H, TAB_GAP = 112, 26, 4
+
+local function tabLook(b, on)
+	local c = b.tint
+	local k = on and 1 or 0.78
+	b.bg:SetColorTexture(c[1] * k, c[2] * k, c[3] * k, 1)
+	b:SetEdge(on and { 0.30, 0.18, 0.05, 1 } or { 0.22, 0.14, 0.06, 1 })
+	b:SetWidth(on and TAB_W + 8 or TAB_W)
+	ink(b.text, on and C.inkTitle or C.ink)
+end
+
+function W.PaperTabs(parent, anchor, opts)
+	local T = { buttons = {}, opts = opts or {} }
+	local holder = CreateFrame("Frame", nil, parent)
+	holder:SetPoint("TOPLEFT", anchor, "TOPRIGHT", -4, -64)
+	holder:SetSize(TAB_W + 8, 10)
+	holder:SetFrameStrata(anchor:GetFrameStrata())
+	holder:SetFrameLevel(math.max(1, anchor:GetFrameLevel() - 1))
+	T.holder = holder
+
+	local function make(i)
+		local b = CreateFrame("Button", nil, holder)
+		b:SetSize(TAB_W, TAB_H)
+		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		b.bg = W.Fill(b, { 1, 1, 1, 1 })
+		W.Edge(b, C.inkEdge)
+		local hl = b:CreateTexture(nil, "HIGHLIGHT")
+		hl:SetAllPoints()
+		hl:SetColorTexture(1, 1, 1, 0.15)
+		b.text = W.Label(b, "", TEXT_FONT)
+		b.text:SetPoint("LEFT", 12, 0)
+		b.text:SetPoint("RIGHT", -6, 0)
+		b.text:SetWordWrap(false)
+		b:SetScript("OnClick", function(self, button)
+			if self.isNew then
+				if T.opts.onNew then Kit.Call("Register", T.opts.onNew) end
+			elseif button == "RightButton" then
+				if T.opts.onMenu then Kit.Call("Register", T.opts.onMenu, self.index, self) end
+			elseif T.opts.onSelect then
+				Kit.Call("Register", T.opts.onSelect, self.index)
+			end
+		end)
+		b:SetScript("OnEnter", function(self)
+			if not self.full then return end
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:AddLine(self.full)
+			if not self.isNew then GameTooltip:AddLine("Klick: öffnen · Rechtsklick: umbenennen, löschen", 0.7, 0.7, 0.7, true) end
+			GameTooltip:Show()
+		end)
+		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		T.buttons[i] = b
+		return b
+	end
+
+	function T:SetItems(names, selected, extra)
+		local n = #names
+		for i = 1, n + 1 do
+			local b = self.buttons[i] or make(i)
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(i - 1) * (TAB_H + TAB_GAP))
+			if i <= n then
+				b.isNew, b.index = false, i
+				b.tint = C.tabTints[(i - 1) % #C.tabTints + 1]
+				b.full = names[i]
+				b.text:SetText(names[i] .. ((extra and extra[i]) or ""))
+				tabLook(b, i == selected)
+			else
+				b.isNew, b.index = true, nil
+				b.tint = { 0.55, 0.45, 0.32 }
+				b.full = self.opts.newText or "+ Neu"
+				b.text:SetText(b.full)
+				tabLook(b, false)
+				b:SetWidth(70)
+			end
+			b:Show()
+		end
+		for i = n + 2, #self.buttons do self.buttons[i]:Hide() end
+		holder:SetHeight((n + 1) * (TAB_H + TAB_GAP))
+	end
+	return T
+end

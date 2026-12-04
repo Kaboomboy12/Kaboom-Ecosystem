@@ -55,64 +55,48 @@ local function askDelete(name, fn)
 	StaticPopup_Show("KABOOMNOTES_DELETE", name, nil, fn)
 end
 
----------------------------------------------------------------------------
--- Aufklapplisten oben (Liste bzw. Notiz wählen, neu, umbenennen, löschen)
----------------------------------------------------------------------------
-local function todoMenu(anchor)
-	W.Menu(anchor, function()
-		local list = {}
-		for i, s in ipairs(N:Sheets()) do
-			local open = 0
-			for _, e in ipairs(s.todos) do if not e.done then open = open + 1 end end
-			list[#list + 1] = {
-				text = s.name .. (open > 0 and ("  |cff9d9d9d(" .. open .. ")|r") or ""),
-				checked = i == N.db.cur,
-				onClick = function() N:Select(i) end,
-			}
-		end
-		list[#list + 1] = { text = "|cff40ff40+|r Neue To-do-Liste …", onClick = function()
-			askName("Name der neuen To-do-Liste:", "", function(t) N:NewSheet(strtrim(t or "")) end)
-		end }
-		list[#list + 1] = { text = "Umbenennen …", onClick = function()
-			askName("Neuer Name der Liste:", N:Current().name, function(t) N:RenameSheet(t) end)
-		end }
-		list[#list + 1] = { text = "|cffff6060Liste löschen …|r", onClick = function()
-			askDelete(N:Current().name, function() N:DeleteSheet() end)
-		end }
-		return list
-	end)
-end
-
-local function noteMenu(anchor)
-	W.Menu(anchor, function()
-		local list = {}
-		for i, n in ipairs(N:Notes()) do
-			list[#list + 1] = { text = n.name, checked = i == N.db.curNote, onClick = function() N:SelectNote(i) end }
-		end
-		list[#list + 1] = { text = "|cff40ff40+|r Neue Notiz …", onClick = function()
-			askName("Name der neuen Notiz:", "", function(t) N:NewNote(strtrim(t or "")) end)
-		end }
-		list[#list + 1] = { text = "Umbenennen …", onClick = function()
-			askName("Neuer Name der Notiz:", N:CurrentNote().name, function(t) N:RenameNote(t) end)
-		end }
-		list[#list + 1] = { text = "|cffff6060Notiz löschen …|r", onClick = function()
-			askDelete(N:CurrentNote().name, function() N:DeleteNote() end)
-		end }
-		return list
-	end)
-end
-
--- Kopfleiste: Auswahlknopf (Name der Liste/Notiz) links, "+ Neu" rechts
-local function makeTop(paper, menu, tipTitle, tipText, newText, onNew)
+-- Kopfleiste: Name der offenen Liste/Notiz, rechts Umbenennen und Löschen
+local function makeTop(paper, onRename, onDelete)
 	local top = W.PaperTop(paper, TOP_H)
-	local pick = W.Button(top, "", 160, 22)
-	pick:SetPoint("LEFT", 10, 2)
-	pick:SetScript("OnClick", function(self) menu(self) end)
-	W.Tip(pick, tipTitle, tipText)
-	local new = W.Button(top, newText, 70, 22)
-	new:SetPoint("RIGHT", -10, 2)
-	new:SetScript("OnClick", onNew)
-	return top, pick
+	local del = W.Button(top, "Löschen", 70, 22)
+	del:SetPoint("RIGHT", -10, 2)
+	del:SetScript("OnClick", onDelete)
+	local ren = W.Button(top, "Umbenennen", 90, 22)
+	ren:SetPoint("RIGHT", del, "LEFT", -4, 0)
+	ren:SetScript("OnClick", onRename)
+	local name = W.Label(top, "", "GameFontNormal")
+	name:SetPoint("LEFT", 14, 2)
+	name:SetPoint("RIGHT", ren, "LEFT", -8, 0)
+	name:SetWordWrap(false)
+	return top, name
+end
+
+local function renameTodo()
+	askName("Neuer Name der Liste:", N:Current().name, function(t) N:RenameSheet(t) end)
+end
+local function deleteTodo()
+	askDelete(N:Current().name, function() N:DeleteSheet() end)
+end
+local function newTodo()
+	askName("Name der neuen To-do-Liste:", "", function(t) N:NewSheet(strtrim(t or "")) end)
+end
+local function renameNote()
+	askName("Neuer Name der Notiz:", N:CurrentNote().name, function(t) N:RenameNote(t) end)
+end
+local function deleteNote()
+	askDelete(N:CurrentNote().name, function() N:DeleteNote() end)
+end
+local function newNote()
+	askName("Name der neuen Notiz:", "", function(t) N:NewNote(strtrim(t or "")) end)
+end
+local function tabMenu(anchor, select, rename, delete)
+	return function(i, btn)
+		select(i)
+		W.Menu(btn, {
+			{ text = "Umbenennen …", onClick = rename },
+			{ text = "|cffff6060Löschen …|r", onClick = delete },
+		}, true)
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -210,6 +194,14 @@ function refreshTodo()
 	t.clear:SetEnabled(done > 0)
 	t.hide:SetChecked(N.opt.hideDone)
 	t.pick:SetText(s.name)
+	local names, extra = {}, {}
+	for i, sh in ipairs(N:Sheets()) do
+		names[i] = sh.name
+		local o = 0
+		for _, e in ipairs(sh.todos) do if not e.done then o = o + 1 end end
+		extra[i] = o > 0 and ("  |cff6b4a1f(" .. o .. ")|r") or ""
+	end
+	t.tabs:SetItems(names, N.db.cur, extra)
 	local allOpen = N:Counts()
 	ui.win:SetStatus(allOpen > 0 and string.format("|cffffd100%d offen|r (alle Listen)", allOpen) or "")
 end
@@ -220,11 +212,13 @@ local function buildTodo(p, win)
 	local t = ui.todo
 	local paper = W.Paper(p)
 	paper:SetAllPoints()
-	t.top, t.pick = makeTop(paper, todoMenu, "To-do-Liste wählen",
-		"Mehrere Listen, z. B. eine je Charakter oder Thema. Hier wechseln, umbenennen oder löschen.",
-		"+ Neu", function()
-			askName("Name der neuen To-do-Liste:", "", function(x) N:NewSheet(strtrim(x or "")) end)
-		end)
+	t.top, t.pick = makeTop(paper, renameTodo, deleteTodo)
+	t.tabs = W.PaperTabs(p, win.frame, {
+		onSelect = function(i) N:Select(i) end,
+		onNew = newTodo,
+		onMenu = tabMenu(nil, function(i) N:Select(i) end, renameTodo, deleteTodo),
+		newText = "+ Neue Liste",
+	})
 
 	-- eine Eingabezeile: tippen, Enter
 	local input = W.PaperInput(paper, 200, 200)
@@ -285,6 +279,9 @@ function refreshNote()
 	local n = N:CurrentNote()
 	if not t.text:HasFocus() and t.text:GetText() ~= (n.text or "") then t.text:SetText(n.text or "") end
 	t.pick:SetText(n.name)
+	local names = {}
+	for i, x in ipairs(N:Notes()) do names[i] = x.name end
+	t.tabs:SetItems(names, N.db.curNote)
 	t.hintCheck()
 end
 
@@ -293,11 +290,13 @@ local function buildNote(p, win)
 	local t = ui.note
 	local paper = W.Paper(p)
 	paper:SetAllPoints()
-	t.top, t.pick = makeTop(paper, noteMenu, "Notiz wählen",
-		"Mehrere Notizen, z. B. Einkaufsliste, Routen oder Ideen. Hier wechseln, umbenennen oder löschen.",
-		"+ Neu", function()
-			askName("Name der neuen Notiz:", "", function(x) N:NewNote(strtrim(x or "")) end)
-		end)
+	t.top, t.pick = makeTop(paper, renameNote, deleteNote)
+	t.tabs = W.PaperTabs(p, win.frame, {
+		onSelect = function(i) N:SelectNote(i) end,
+		onNew = newNote,
+		onMenu = tabMenu(nil, function(i) N:SelectNote(i) end, renameNote, deleteNote),
+		newText = "+ Neue Notiz",
+	})
 	local scroll, text = W.PaperNote(paper, 8000)
 	scroll:SetPoint("TOPLEFT", t.top, "BOTTOMLEFT", 14, -10)
 	scroll:SetPoint("BOTTOMRIGHT", paper, "BOTTOMRIGHT", -14, 12)
