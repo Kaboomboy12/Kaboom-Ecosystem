@@ -19,7 +19,7 @@ _G.KaboomNotes = N
 local OPT_DEFAULTS = {
 	onLogin = true,     -- beim Einloggen öffnen
 	onRest = true,      -- beim Betreten eines Ruhegebiets (Gasthaus, Hauptstadt) öffnen
-	onlyFilled = true,  -- nur öffnen, wenn offene Aufgaben oder Text drauf sind
+	perChar = false,    -- jeder Charakter hat eigene To-dos und Notizen (seit 0.8.0)
 	button = true,      -- Knopf an der Minikarte
 	hideDone = false,   -- erledigte Aufgaben ausblenden
 }
@@ -28,23 +28,66 @@ local OPT_DEFAULTS = {
 -- To-do-Listen und Notizen (getrennt, seit 0.4.0)
 -- db.sheets[i] = { name, todos = { { t = "Text", done = true|nil } } }   (To-do-Listen, aktuelle: db.cur)
 -- db.notes[i]  = { name, text }                                           (Notizen, aktuelle: db.curNote)
+-- Seit 0.8.0 wahlweise je Charakter: db.chars[UnitGUID] = { who, sheets, cur, notes, curNote } (gleicher Aufbau).
+-- N.d zeigt auf die gerade benutzten Daten (gemeinsam = db selbst). Beim Umschalten wird nichts gelöscht.
 ---------------------------------------------------------------------------
-function N:Sheets() return self.db.sheets end
+local function fill(d)
+	d.sheets = d.sheets or {}
+	d.notes = d.notes or {}
+	if #d.sheets == 0 then d.sheets[1] = { name = "Allgemein To-do", todos = {} } end
+	if #d.notes == 0 then d.notes[1] = { name = "Allgemein", text = "" } end
+	d.cur = d.cur or 1
+	d.curNote = d.curNote or 1
+	return d
+end
+local function copy(t)
+	if type(t) ~= "table" then return t end
+	local c = {}
+	for k, v in pairs(t) do c[k] = copy(v) end
+	return c
+end
+local function charKey() return UnitGUID and UnitGUID("player") end
+-- Daten auswählen: gemeinsam oder die des Charakters. Neuer Charakter bekommt beim ersten Umschalten
+-- eine Kopie der gemeinsamen Zettel (nur der, an dem man umschaltet), alle anderen starten leer.
+function N:UseData(copyShared)
+	local db = self.db
+	local key = charKey()
+	if self.opt.perChar and key then
+		db.chars = db.chars or {}
+		local c = db.chars[key]
+		if not c then
+			c = copyShared and { sheets = copy(db.sheets), notes = copy(db.notes), cur = db.cur, curNote = db.curNote } or {}
+			db.chars[key] = c
+		end
+		c.who = (UnitName("player") or "?") .. " - " .. (GetRealmName() or "?")
+		self.d = fill(c)
+	else
+		self.d = db
+	end
+end
+function N:SetPerChar(on)
+	self.opt.perChar = on and true or false
+	self:UseData(true)
+	self:Fire("CHANGED")
+end
+function N:IsPerChar() return self.d ~= self.db end
+
+function N:Sheets() return self.d.sheets end
 function N:Current()
-	local s = self.db.sheets
-	if not s[self.db.cur] then self.db.cur = 1 end
-	return s[self.db.cur]
+	local s = self.d.sheets
+	if not s[self.d.cur] then self.d.cur = 1 end
+	return s[self.d.cur]
 end
 function N:Select(i)
-	if self.db.sheets[i] then
-		self.db.cur = i
+	if self.d.sheets[i] then
+		self.d.cur = i
 		self:Fire("CHANGED")
 	end
 end
 function N:NewSheet(name)
-	local s = self.db.sheets
+	local s = self.d.sheets
 	s[#s + 1] = { name = (name and name ~= "") and name or ("To-do " .. (#s + 1)), todos = {} }
-	self.db.cur = #s
+	self.d.cur = #s
 	self:Fire("CHANGED")
 end
 function N:RenameSheet(name)
@@ -54,30 +97,30 @@ function N:RenameSheet(name)
 	end
 end
 function N:DeleteSheet()
-	local s = self.db.sheets
-	table.remove(s, self.db.cur)
+	local s = self.d.sheets
+	table.remove(s, self.d.cur)
 	if #s == 0 then s[1] = { name = "Allgemein To-do", todos = {} } end
-	self.db.cur = math.min(self.db.cur, #s)
+	self.d.cur = math.min(self.d.cur, #s)
 	self:Fire("CHANGED")
 end
 
 -- Notizen
-function N:Notes() return self.db.notes end
+function N:Notes() return self.d.notes end
 function N:CurrentNote()
-	local n = self.db.notes
-	if not n[self.db.curNote] then self.db.curNote = 1 end
-	return n[self.db.curNote]
+	local n = self.d.notes
+	if not n[self.d.curNote] then self.d.curNote = 1 end
+	return n[self.d.curNote]
 end
 function N:SelectNote(i)
-	if self.db.notes[i] then
-		self.db.curNote = i
+	if self.d.notes[i] then
+		self.d.curNote = i
 		self:Fire("CHANGED")
 	end
 end
 function N:NewNote(name)
-	local n = self.db.notes
+	local n = self.d.notes
 	n[#n + 1] = { name = (name and name ~= "") and name or ("Notiz " .. (#n + 1)), text = "" }
-	self.db.curNote = #n
+	self.d.curNote = #n
 	self:Fire("CHANGED")
 end
 function N:RenameNote(name)
@@ -87,10 +130,10 @@ function N:RenameNote(name)
 	end
 end
 function N:DeleteNote()
-	local n = self.db.notes
-	table.remove(n, self.db.curNote)
+	local n = self.d.notes
+	table.remove(n, self.d.curNote)
 	if #n == 0 then n[1] = { name = "Allgemein", text = "" } end
-	self.db.curNote = math.min(self.db.curNote, #n)
+	self.d.curNote = math.min(self.d.curNote, #n)
 	self:Fire("CHANGED")
 end
 
@@ -137,12 +180,12 @@ end
 -- Zählt über alle Zettel: offene Aufgaben, und ob irgendwo Text steht
 function N:Counts()
 	local open, filled = 0, false
-	for _, s in ipairs(self.db.sheets) do
+	for _, s in ipairs(self.d.sheets) do
 		for _, e in ipairs(s.todos) do
 			if not e.done then open = open + 1 end
 		end
 	end
-	for _, n in ipairs(self.db.notes) do
+	for _, n in ipairs(self.d.notes) do
 		if strtrim(n.text or "") ~= "" then filled = true end
 	end
 	return open, filled or open > 0
@@ -152,10 +195,19 @@ end
 -- Erinnerung: öffnen beim Einloggen und beim Betreten eines Ruhegebiets
 ---------------------------------------------------------------------------
 local wasResting
+-- Öffnet nur, wenn etwas auf den Zetteln steht (offene Aufgabe oder Notiztext).
+-- Einzige Ausnahme: der allererste Start nach der Installation, einmal zur Begrüßung.
 local function remind(why)
 	if InCombatLockdown() then return end
 	local _, filled = N:Counts()
-	if N.opt.onlyFilled and not filled then return end
+	if not filled then
+		if why == "login" and not N.db.welcomed then
+			N.db.welcomed = true
+			N:Show("welcome")
+		end
+		return
+	end
+	N.db.welcomed = true
 	N:Show(why)
 end
 
@@ -188,6 +240,9 @@ N:On("ADDON_LOADED", function(name)
 	for k, v in pairs(OPT_DEFAULTS) do
 		if db.opt[k] == nil then db.opt[k] = v end
 	end
+	db.opt.onlyFilled = nil -- seit 0.8.0 festes Verhalten
+	-- Wer schon Zettel hatte, bekommt keine Begrüßung mehr
+	if db.welcomed == nil and db.version then db.welcomed = true end
 	db.sheets = db.sheets or {}
 	db.notes = db.notes or {}
 	-- 0.4.0: freier Text der Zettel wird zu eigenen Notizen, "Allgemein" heißt "Allgemein To-do"
@@ -201,19 +256,22 @@ N:On("ADDON_LOADED", function(name)
 		end
 	end
 	db.version = 2
-	if #db.sheets == 0 then db.sheets[1] = { name = "Allgemein To-do", todos = {} } end
-	if #db.notes == 0 then db.notes[1] = { name = "Allgemein", text = "" } end
-	db.cur = db.cur or 1
-	db.curNote = db.curNote or 1
+	fill(db)
 	db.window = db.window or {}
 	db.minimap = db.minimap or {}
 	N.db, N.opt = db, db.opt
+	N.d = db -- bis zum Einloggen gemeinsam; PLAYER_LOGIN wählt ggf. die Daten des Charakters
 	N:MakeButton()
 	N:MinimapOption(function() return N.opt.button and true or false end, function(on)
 		N.opt.button = on
 		N:MakeButton()
 	end)
 	N:Fire("LOADED")
+end)
+
+N:On("PLAYER_LOGIN", function()
+	N:UseData(false)
+	N:Fire("CHANGED")
 end)
 
 function N:MakeButton()

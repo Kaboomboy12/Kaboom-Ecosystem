@@ -204,7 +204,7 @@ function refreshTodo()
 		for _, e in ipairs(sh.todos) do if not e.done then o = o + 1 end end
 		extra[i] = o > 0 and ("  |cff6b4a1f(" .. o .. ")|r") or ""
 	end
-	t.tabs:SetItems(names, N.db.cur, extra)
+	t.tabs:SetItems(names, N.d.cur, extra)
 	local allOpen = N:Counts()
 	ui.win:SetStatus(allOpen > 0 and string.format("|cffffd100%d offen|r (alle Listen)", allOpen) or "")
 end
@@ -284,7 +284,7 @@ function refreshNote()
 	t.pick:SetText(n.name)
 	local names = {}
 	for i, x in ipairs(N:Notes()) do names[i] = x.name end
-	t.tabs:SetItems(names, N.db.curNote)
+	t.tabs:SetItems(names, N.d.curNote)
 	t.hintCheck()
 end
 
@@ -321,7 +321,7 @@ end
 local OPTS = {
 	{ key = "onLogin", text = "Beim Einloggen öffnen" },
 	{ key = "onRest", text = "Im Gasthaus oder in einer Hauptstadt öffnen" },
-	{ key = "onlyFilled", text = "Nur öffnen, wenn offene Aufgaben oder Notizen da sind" },
+	{ key = "perChar", text = "Jeder Charakter hat eigene To-dos und Notizen (aus: alle teilen sich dieselben)", apply = function(on) N:SetPerChar(on) end },
 	{ key = "button", text = "Schriftrolle an der Minikarte zeigen", apply = function() N:MakeButton() end },
 }
 local checks = {}
@@ -330,7 +330,7 @@ local function buildOptions(p)
 	paper:SetAllPoints()
 	local title = W.PaperTitle(paper, "Erinnerung", true)
 	title:SetPoint("TOPLEFT", 16, -12)
-	local intro = W.PaperText(paper, "Wann sich das Fenster von selbst öffnet, damit du siehst, was noch zu tun ist.")
+	local intro = W.PaperText(paper, "Das Fenster öffnet sich von selbst nur, wenn eine Aufgabe offen ist oder in einer Notiz etwas steht.")
 	intro:SetPoint("TOPLEFT", 16, -38)
 	intro:SetPoint("RIGHT", -16, 0)
 	local prev, first = intro, nil
@@ -344,15 +344,17 @@ local function buildOptions(p)
 			first = c
 		end
 		c:SetScript("OnClick", function(self)
-			N.opt[o.key] = self:GetChecked() and true or false
-			if o.apply then o.apply() end
+			local on = self:GetChecked() and true or false
+			if o.apply and o.key == "perChar" then o.apply(on) return end
+			N.opt[o.key] = on
+			if o.apply then o.apply(on) end
 		end)
 		checks[o.key] = c
 		prev = c
 	end
 	local help = W.PaperTitle(paper, "Bedienung")
 	help:SetPoint("TOPLEFT", prev.label, "BOTTOMLEFT", -24, -16)
-	local note = W.PaperText(paper, "To-do-Listen und Notizen gelten für alle deine Charaktere.\nSchnell eine Aufgabe notieren: /notiz Text\nFenster öffnen: /notiz oder Klick auf die Schriftrolle.\nDie Schriftrolle lässt sich mit der Maus um die Minikarte ziehen.")
+	local note = W.PaperText(paper, "Beim Umschalten geht nichts verloren: die gemeinsamen Zettel bleiben gespeichert, und jeder Charakter behält seine eigenen.\nSchnell eine Aufgabe notieren: /notiz Text\nFenster öffnen: /notiz oder Klick auf die Schriftrolle.\nDie Schriftrolle lässt sich mit der Maus um die Minikarte ziehen.")
 	note:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -6)
 	note:SetPoint("RIGHT", -16, 0)
 	local reset = W.Button(paper, "Schriftrolle zurücksetzen", 170, 22)
@@ -401,9 +403,9 @@ end
 function N:Show(why)
 	if not self.db then return end
 	local open = self:Counts()
-	win:Show(open > 0 and "To-dos" or (why and "Notizen") or nil)
+	win:Show((open > 0 or why == "welcome") and "To-dos" or (why and "Notizen") or nil)
 	if why then
-		local where = why == "rest" and "Ruhegebiet betreten" or "Willkommen zurück"
+		local where = why == "rest" and "Ruhegebiet betreten" or why == "welcome" and "Willkommen bei Kaboom Notizen" or "Willkommen zurück"
 		win:SetStatus(string.format("|cffffd100%s|r · %d offen", where, open))
 	end
 end
