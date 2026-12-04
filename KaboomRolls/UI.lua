@@ -95,6 +95,7 @@ local function build()
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", f.StartMoving)
 	f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() savePos(self) end)
+	f:Hide() -- neue Frames sind sichtbar; sonst würde der erste Toggle gleich wieder schließen
 	ui.frame = f
 
 	local main = W.Paper(f)
@@ -203,7 +204,7 @@ function R:Menu(anchor)
 	}
 	entries[#entries + 1] = {
 		text = "Testwurf (5 erfundene Spieler)",
-		onClick = function() self:Test() end,
+		onClick = function() R.Call("Testwurf", R.Test, R) end,
 	}
 	entries[#entries + 1] = {
 		text = "Alle Runden löschen",

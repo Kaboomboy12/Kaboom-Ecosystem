@@ -115,6 +115,7 @@ local function build()
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", f.StartMoving)
 	f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() savePos(self) end)
+	f:Hide() -- neue Frames sind sichtbar; sonst würde der erste Toggle gleich wieder schließen
 	ui.frame = f
 
 	local main = W.Paper(f)
