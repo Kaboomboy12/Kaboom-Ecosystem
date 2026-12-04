@@ -81,7 +81,9 @@ function Obj:SetText(t)
 	if fs then fs:SetText(t) end
 	if self._type == "EditBox" then
 		local s = self._scripts.OnTextChanged
-		if s then s(self, M.userInput or false) end
+		local byUser = M.userInput or false
+		M.userInput = false
+		if s then s(self, byUser) end
 	end
 end
 function Obj:SetFormattedText(fmt, ...) self:SetText(fmt:format(...)) end
