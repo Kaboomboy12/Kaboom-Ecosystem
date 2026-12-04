@@ -31,6 +31,7 @@ Familie von WoW-Addons im selben Look. Grundlage ist der Baukasten aus Kaboom Ca
 - **Sprache:** Oberfläche Deutsch.
 - **Testen:** Claude kann nicht im Spiel testen. Syntax mit `luac5.1 -p` prüfen. Geänderte .lua → `/reload`; neue Dateien oder neues Addon → WoW-Neustart. Fehler mit `/kaboom fehler`.
 - **Versionen:** Erst im Spiel testen, dann als Version markieren.
+- **Lieferung an Dave:** pro Änderung nur ein ZIP je geändertem Addon (`<Ordner>-<Version>.zip`, z. B. `KaboomNotes-0.2.0.zip`), nie das ganze Paket. Wurde KaboomKit mitgeändert, ausdrücklich dazusagen und dessen ZIP mitliefern.
 - **Baukasten-Änderungen** dürfen bestehende Addons nicht brechen: Schnittstelle nur erweitern; wenn doch nötig, `Kit.API` erhöhen.
 
 ## Addons
