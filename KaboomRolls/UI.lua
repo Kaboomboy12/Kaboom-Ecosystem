@@ -246,7 +246,7 @@ function R:Refresh()
 	ui.status:SetText(st)
 	local s = self:Summary(d)
 	local parts = {}
-	for _, k in ipairs({ "need", "greed", "de", "pass" }) do
+	for _, k in ipairs({ "need", "greed", "tmog", "de", "pass" }) do
 		if s[k] > 0 then parts[#parts + 1] = "|c" .. choiceColor(k) .. R.CHOICES[k].text .. " " .. s[k] .. "|r" end
 	end
 	if s.open > 0 then parts[#parts + 1] = openText("noch nicht " .. s.open) end
