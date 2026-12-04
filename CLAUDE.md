@@ -1,0 +1,33 @@
+# Kaboom – Arbeitsgrundlage für Claude
+
+Familie von WoW-Addons im selben Look. Grundlage ist der Baukasten aus ScalableLoot (Widgets.lua, Window.lua).
+
+## Aufbau des Repos
+- Jeder Ordner mit `.toc` = ein Addon, kommt 1:1 nach `Interface\AddOns\` und ins Release-ZIP.
+- Alles andere (CLAUDE.md, README, tools/, .github/) bleibt privat und kommt nie in einen Addon-Ordner.
+
+## Spiel-Client
+- Client-Ordner `_forever_`, `.toc`: `## Interface: 16001`
+- Installiert unter `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\`
+
+## KaboomKit (Baukasten)
+- Globale Tabelle `KaboomKit` (in den Dateien `local Kit = KaboomKit`), SavedVariables `KaboomKitDB` (opt.style, opt.fontScale, errors, window)
+- Ladereihenfolge: Core → Widgets → Window → Hub
+- `Kit.NewAddon(name, { title, desc, icon, open })` → Objekt mit `On`, `Listen`, `Fire`, `Print`, `Call`, `SafeUpdate`; Fehler landen unter dem Addon-Namen in der gemeinsamen Fehlerliste
+- `Kit.W` = Widgets (Label, Box, Button, Input, MoneyInput, Check, Seg, Tip, List, Menu, Chart, AcceptLinks), Farben in `Kit.W.C`
+- `Kit.NewWindow(A, opts)` = Hauptfenster mit Reitern (Klassisch/Modern), `:AddPage`, `:Show`, `:Toggle`, `:BarAdd`, `:SetStatus`
+- Preise: Quellen melden sich mit `Kit.RegisterPriceSource(name, fn, prio)`, alle anderen fragen `Kit.Price(itemID)`
+- Chatbefehle: `/kaboom`, `/kaboom fehler`, `/kaboom fehler leer`
+
+## Neues Addon anlegen
+- Ordner `KaboomXyz/`, `.toc` mit `## Dependencies: KaboomKit` und eigener `## SavedVariables`
+- Erste Zeile jeder Datei: `local Kit = KaboomKit` und `local A = Kit.addons.KaboomXyz` (bzw. in der ersten Datei `Kit.NewAddon(...)`)
+- Nur Widgets aus dem Baukasten verwenden, damit der Look gleich bleibt. Fehlt ein Baustein, kommt er in den Baukasten, nicht ins Addon.
+
+## Arbeitsregeln
+- **Keine Kommunikation nach außen:** keine Addon-Nachrichten, kein Chat an andere, keine Post, kein Ausführen von empfangenem Code.
+- **Keine automatischen Käufe/Verkäufe:** Addons beobachten nur.
+- **Sprache:** Oberfläche Deutsch.
+- **Testen:** Claude kann nicht im Spiel testen. Syntax mit `luac5.1 -p` prüfen. Geänderte .lua → `/reload`; neue Dateien oder neues Addon → WoW-Neustart. Fehler mit `/kaboom fehler`.
+- **Versionen:** Erst im Spiel testen, dann als Version markieren.
+- **Baukasten-Änderungen** dürfen bestehende Addons nicht brechen: Schnittstelle nur erweitern; wenn doch nötig, `Kit.API` erhöhen.
