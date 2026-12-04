@@ -1,7 +1,9 @@
 # Kaboom Greed/Need Observer – Änderungen
 
-## 0.3.2
+## 0.4.0
 
+- Droppen mehrere Gegenstände auf einmal, bekommt jeder ein eigenes Fenster, sauber untereinander am Hauptfenster (Ziehen bewegt alle, X schließt nur das eine)
+- Testwurf mit 3 Gegenständen im Zahnrad-Menü bzw. `/wuerfel test 3`
 - Wahl, Würfe und Gewinner kommen jetzt direkt aus den Würfel-Daten des Spiels (wie Blizzards Beute-Fenster) statt aus dem Chat, der vom Spiel teils geschützt wird; neue Wahl „Transmog“
 - Würfelzeilen werden jetzt auch erkannt, wenn der Server sie nicht als normale Beute-Meldung schickt (z. B. „[Beute]: …“), auch ohne Gegenstands-Link
 - Geschützte Systemzeilen werden übersprungen (kein Fehler mehr in CHAT_MSG_SYSTEM), „Wurf für Gold“ zählt als Gier
