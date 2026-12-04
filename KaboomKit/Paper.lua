@@ -304,46 +304,82 @@ end
 -- tabs:SetItems({ "Name 1", "Name 2" }, selectedIndex, { "(3)", ... } )
 -- parent bestimmt die Sichtbarkeit (z. B. die Seite), anchor ist das Fenster, an dessen rechter Kante sie sitzen.
 ---------------------------------------------------------------------------
+-- Gedämpfte, "gealterte" Töne; sie färben echtes Quest-Pergament ein (keine flachen Farbflächen)
 C.tabTints = {
-	{ 0.93, 0.84, 0.62 }, -- Pergament
-	{ 0.78, 0.87, 0.68 }, -- Grün
-	{ 0.72, 0.81, 0.92 }, -- Blau
-	{ 0.93, 0.75, 0.70 }, -- Rot
-	{ 0.85, 0.77, 0.93 }, -- Lila
-	{ 0.95, 0.88, 0.58 }, -- Gelb
+	{ 1.00, 0.94, 0.80 }, -- Pergament
+	{ 0.80, 0.90, 0.70 }, -- Moos
+	{ 0.76, 0.84, 0.92 }, -- Taubenblau
+	{ 0.96, 0.76, 0.68 }, -- Rötel
+	{ 0.86, 0.78, 0.92 }, -- Flieder
+	{ 1.00, 0.88, 0.56 }, -- Ocker
 }
-local TAB_W, TAB_H, TAB_GAP = 112, 26, 4
+local TAB_W, TAB_H, TAB_GAP = 92, 34, 4
+local TAB_BACKDROP = {
+	bgFile = W.PAPER_TEX,
+	edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+	tile = false, edgeSize = 12,
+	insets = { left = 3, right = 3, top = 3, bottom = 3 },
+}
+-- Ausschnitte aus dem Pergament, damit jedes Register etwas anders "verwittert" aussieht
+local TAB_CUTS = {
+	{ 0.02, 0.20, 0.05, 0.12 }, { 0.30, 0.48, 0.20, 0.27 }, { 0.10, 0.28, 0.40, 0.47 },
+	{ 0.38, 0.56, 0.52, 0.59 }, { 0.20, 0.38, 0.12, 0.19 }, { 0.05, 0.23, 0.56, 0.63 },
+}
 
 local function tabLook(b, on)
 	local c = b.tint
-	local k = on and 1 or 0.78
-	b.bg:SetColorTexture(c[1] * k, c[2] * k, c[3] * k, 1)
-	b:SetEdge(on and { 0.30, 0.18, 0.05, 1 } or { 0.22, 0.14, 0.06, 1 })
-	b:SetWidth(on and TAB_W + 8 or TAB_W)
-	ink(b.text, on and C.inkTitle or C.ink)
+	local k = on and 1 or 0.72
+	b.paper:SetVertexColor(c[1] * k, c[2] * k, c[3] * k, 1)
+	if b.SetBackdropBorderColor then
+		if on then b:SetBackdropBorderColor(0.55, 0.40, 0.16, 1)
+		else b:SetBackdropBorderColor(0.30, 0.20, 0.10, 1) end
+	end
+	b:SetWidth(on and TAB_W + 10 or TAB_W)
+	ink(b.text, on and C.inkTitle or C.inkSoft)
 end
 
 function W.PaperTabs(parent, anchor, opts)
 	local T = { buttons = {}, opts = opts or {} }
 	local holder = CreateFrame("Frame", nil, parent)
-	holder:SetPoint("TOPLEFT", anchor, "TOPRIGHT", -4, -64)
-	holder:SetSize(TAB_W + 8, 10)
+	holder:SetPoint("TOPLEFT", anchor, "TOPRIGHT", -6, -64)
+	holder:SetSize(TAB_W + 10, 10)
 	holder:SetFrameStrata(anchor:GetFrameStrata())
 	holder:SetFrameLevel(math.max(1, anchor:GetFrameLevel() - 1))
 	T.holder = holder
 
 	local function make(i)
-		local b = CreateFrame("Button", nil, holder)
+		local b = CreateFrame("Button", nil, holder, BackdropTemplateMixin and "BackdropTemplate" or nil)
 		b:SetSize(TAB_W, TAB_H)
 		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-		b.bg = W.Fill(b, { 1, 1, 1, 1 })
-		W.Edge(b, C.inkEdge)
+		-- Pergament-Lasche: Quest-Pergament, eingefärbt, mit abgerundetem Rand wie ein alter Zettel
+		local paper = b:CreateTexture(nil, "BACKGROUND")
+		paper:SetPoint("TOPLEFT", 3, -3)
+		paper:SetPoint("BOTTOMRIGHT", -3, 3)
+		if paper:SetTexture(W.PAPER_TEX) == false then
+			paper:SetColorTexture(unpack(C.paper))
+		else
+			local cut = TAB_CUTS[(i - 1) % #TAB_CUTS + 1]
+			paper:SetTexCoord(cut[1], cut[2], cut[3], cut[4])
+		end
+		b.paper = paper
+		if b.SetBackdrop then
+			b:SetBackdrop({ edgeFile = TAB_BACKDROP.edgeFile, edgeSize = TAB_BACKDROP.edgeSize, insets = TAB_BACKDROP.insets })
+		else
+			W.Edge(b, C.inkEdge)
+		end
+		-- leichter Schatten an der Fensterseite, als stecke die Lasche hinter dem Buch
+		local shade = b:CreateTexture(nil, "BORDER")
+		shade:SetPoint("TOPLEFT", 3, -3)
+		shade:SetPoint("BOTTOMLEFT", 3, 3)
+		shade:SetWidth(10)
+		shade:SetColorTexture(0.15, 0.08, 0.02, 0.35)
 		local hl = b:CreateTexture(nil, "HIGHLIGHT")
-		hl:SetAllPoints()
-		hl:SetColorTexture(1, 1, 1, 0.15)
+		hl:SetPoint("TOPLEFT", 3, -3)
+		hl:SetPoint("BOTTOMRIGHT", -3, 3)
+		hl:SetColorTexture(1, 0.9, 0.6, 0.18)
 		b.text = W.Label(b, "", TEXT_FONT)
-		b.text:SetPoint("LEFT", 12, 0)
-		b.text:SetPoint("RIGHT", -6, 0)
+		b.text:SetPoint("LEFT", 16, 0)
+		b.text:SetPoint("RIGHT", -7, 0)
 		b.text:SetWordWrap(false)
 		b:SetScript("OnClick", function(self, button)
 			if self.isNew then
@@ -380,11 +416,11 @@ function W.PaperTabs(parent, anchor, opts)
 				tabLook(b, i == selected)
 			else
 				b.isNew, b.index = true, nil
-				b.tint = { 0.55, 0.45, 0.32 }
+				b.tint = { 0.70, 0.58, 0.42 }
 				b.full = self.opts.newText or "+ Neu"
 				b.text:SetText(b.full)
 				tabLook(b, false)
-				b:SetWidth(70)
+				b:SetWidth(64)
 			end
 			b:Show()
 		end
