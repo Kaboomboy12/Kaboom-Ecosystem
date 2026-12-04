@@ -472,8 +472,19 @@ local TEST_PEOPLE = {
 	{ "Fenrik", "PALADIN" }, { "Lyssa", "DRUID" }, { "Grimbold", "WARLOCK" }, { "Tamsin", "SHAMAN" },
 }
 local testN = 0
-function R:Test()
+function R:Test(n)
 	if not self.db then return end
+	n = math.max(1, math.min(tonumber(n) or 1, 4))
+	self:Fire("TESTGROUP")
+	if n > 1 then
+		for _ = 1, n do self:TestOne() end
+		self.Print("Testwurf mit " .. n .. " Gegenständen gestartet: erfundene Spieler, Ergebnis nach 10 Sekunden.")
+	else
+		self:TestOne()
+		self.Print("Testwurf gestartet: 5 erfundene Spieler, Ergebnis nach 10 Sekunden.")
+	end
+end
+function R:TestOne()
 	testN = testN + 1
 	local it = TEST_ITEMS[math.random(#TEST_ITEMS)]
 	local d = {
@@ -493,7 +504,6 @@ function R:Test()
 	self:Fire("NEWDROP")
 	self:Fire("CHANGED")
 	self:Show(d)
-	self.Print("Testwurf gestartet: 5 erfundene Spieler, Ergebnis nach 10 Sekunden.")
 	-- Wahl: ob jemand Bedarf nimmt, ist Zufall; manche würfeln gar nicht
 	local CH = { "need", "greed", "greed", "pass", "none" }
 	for _, e in ipairs(d.list) do
@@ -577,8 +587,8 @@ SLASH_KABOOMROLLS2 = "/rolls"
 SlashCmdList.KABOOMROLLS = function(msg)
 	if not R.db then return end
 	msg = strlower(strtrim(msg or ""))
-	if msg == "test" then
-		R.Call("Testwurf", R.Test, R)
+	if msg == "test" or msg:match("^test %d$") then
+		R.Call("Testwurf", R.Test, R, tonumber(msg:match("%d")))
 	elseif msg == "log" then
 		local H = C_LootHistory
 		local encs = H and H.GetAllEncounterInfos and H.GetAllEncounterInfos() or {}
