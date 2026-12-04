@@ -1,85 +1,153 @@
--- Kaboom Kit: Pergament-Bausteine im Stil der Quest-Beschreibung (seit 0.4.0)
--- Quest-Pergament, Quest-Schriften (Überschrift QuestTitleFont, Text QuestFont), dunkelbraune Tinte,
--- dunkle Leiste unten wie "Belohnungen".
+-- Kaboom Kit: Pergament-Bausteine im Stil der Quest-Details (seit 0.4.0, überarbeitet 0.5.0)
+-- Nachgebaut nach Blizzards QuestMapFrame.DetailsFrame (FrameXML, Mainline):
+--   Hintergrund  atlas "QuestDetailsBackgrounds"
+--   Rahmen       QuestLogBorderFrameTemplate: atlas "questlog-frame" + "questlog-frame-filigree"
+--   Kopfleiste   atlas "questlog-reward-top-frame" (dort sitzt "Zurück")
+--   Fußleiste    "questlog-reward-header-top" + "questlog-reward-tile-vertical" + "questlog-reward-bottom",
+--                Beschriftung QuestFont_Huge in (0.902, 0.788, 0.671)
+--   Schrift      Überschriften QuestTitleFont, Text QuestFont, Farben aus GetMaterialTextColors("Parchment")
+-- Fehlt eine Grafik im Client, gibt es einen einfachen Ersatz (altes Quest-Pergament bzw. Farbe).
 local Kit = KaboomKit
 local W = Kit.W
 local C = W.C
 local unpack = unpack
 
-C.ink = { 0.18, 0.10, 0.03, 1 }       -- Fließtext
-C.inkTitle = { 0.10, 0.05, 0.0, 1 }   -- Überschriften
-C.inkSoft = { 0.42, 0.33, 0.22, 1 }   -- Hinweise, erledigte Aufgaben
-C.inkEdge = { 0.36, 0.24, 0.10, 1 }   -- Linien und Ränder auf dem Pergament
-C.paper = { 0.87, 0.78, 0.60, 1 }     -- Ersatz, falls die Pergament-Grafik fehlt
-C.band = { 0.13, 0.09, 0.06, 0.97 }   -- Leiste unten
-C.bandText = { 0.93, 0.86, 0.70, 1 }
+local function hasAtlas(name)
+	return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) ~= nil
+end
+W.HasAtlas = hasAtlas
+
+-- Farben wie im Questfenster (Material "Parchment"); Ersatzwerte aus ItemTextFontNormal / QuestTitleFont
+C.ink = { 0.18, 0.12, 0.06, 1 }
+C.inkTitle = { 0, 0, 0, 1 }
+do
+	local get = _G.GetMaterialTextColors
+	if get then
+		local ok, text, title = pcall(get, "Parchment")
+		if ok and type(text) == "table" and type(title) == "table" then
+			C.ink = { text[1], text[2], text[3], 1 }
+			C.inkTitle = { title[1], title[2], title[3], 1 }
+		end
+	end
+end
+C.inkSoft = { 0.36, 0.27, 0.16, 1 }    -- Hinweise, erledigte Aufgaben (noch gut lesbar)
+C.inkEdge = { 0.36, 0.24, 0.10, 1 }    -- Linien auf dem Pergament
+C.paper = { 0.87, 0.78, 0.60, 1 }
+C.band = { 0.13, 0.09, 0.06, 0.97 }
+C.bandText = { 0.902, 0.788, 0.671, 1 } -- QuestMapRewardsFont
 
 W.PAPER_TEX = "Interface\\QuestFrame\\QuestBG"
 
 local function ink(fs, c)
 	fs:SetTextColor(c[1], c[2], c[3])
-	fs:SetShadowColor(0, 0, 0, 0)
 	return fs
 end
 W.Ink = ink
 
--- Pergament-Fläche
+local function firstFont(...)
+	for i = 1, select("#", ...) do
+		local n = select(i, ...)
+		if _G[n] and _G[n].GetFont then return n end
+	end
+	return "GameFontNormal"
+end
+local TITLE_FONT = firstFont("QuestTitleFont")
+local TEXT_FONT = firstFont("QuestFont")
+local BAND_FONT = firstFont("QuestFont_Huge", "QuestTitleFont")
+
+-- Pergament-Fläche mit Quest-Rahmen
 function W.Paper(parent)
 	local f = CreateFrame("Frame", nil, parent)
 	local bg = f:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
-	if bg:SetTexture(W.PAPER_TEX) == false then
+	if hasAtlas("QuestDetailsBackgrounds") then
+		bg:SetAtlas("QuestDetailsBackgrounds", false)
+	elseif bg:SetTexture(W.PAPER_TEX) == false then
 		bg:SetColorTexture(unpack(C.paper))
 	else
 		bg:SetTexCoord(0, 0.586, 0, 0.66)
 	end
 	f.bg = bg
-	W.Edge(f, { 0.16, 0.10, 0.05, 1 })
+	if hasAtlas("questlog-frame") then
+		local b = CreateFrame("Frame", nil, f)
+		b:SetPoint("TOPLEFT", -3, 7)
+		b:SetPoint("BOTTOMRIGHT", 3, -6)
+		b:SetFrameLevel(f:GetFrameLevel() + 30)
+		local t = b:CreateTexture(nil, "BORDER")
+		t:SetAtlas("questlog-frame", false)
+		t:SetAllPoints()
+		if hasAtlas("questlog-frame-filigree") then
+			local fil = b:CreateTexture(nil, "ARTWORK")
+			fil:SetAtlas("questlog-frame-filigree", true)
+			fil:SetPoint("TOP", 0, 1)
+		end
+		f.border = b
+	else
+		W.Edge(f, { 0.16, 0.10, 0.05, 1 })
+	end
 	return f
 end
 
--- Überschrift in Quest-Schrift (big = Titelgröße)
-function W.PaperTitle(parent, text, big)
-	local fs = W.Label(parent, text, big and "QuestTitleFont" or "QuestTitleFont")
-	if not big then
-		local path, size, flags = fs:GetFont()
-		if path and size then fs:SetFont(path, size * 0.8, flags or "") end
+-- Dunkle Kopfleiste oben auf dem Pergament (wie hinter "Zurück")
+function W.PaperTop(paper, height)
+	local t = CreateFrame("Frame", nil, paper)
+	t:SetPoint("TOPLEFT", 0, 0)
+	t:SetPoint("TOPRIGHT", 0, 0)
+	t:SetHeight(height or 52)
+	local tex = t:CreateTexture(nil, "BORDER")
+	tex:SetAllPoints()
+	if hasAtlas("questlog-reward-top-frame") then
+		tex:SetAtlas("questlog-reward-top-frame", false)
+	else
+		tex:SetColorTexture(unpack(C.band))
 	end
+	return t
+end
+
+-- Überschrift wie Questtitel bzw. "Beschreibung"
+function W.PaperTitle(parent, text)
+	local fs = W.Label(parent, text, TITLE_FONT)
 	return ink(fs, C.inkTitle)
 end
 
--- Fließtext in Quest-Schrift, bricht um, wenn links und rechts verankert
+-- Fließtext wie Questbeschreibung; bricht um, wenn links und rechts verankert
 function W.PaperText(parent, text, soft)
-	local fs = W.Label(parent, text, "QuestFont")
+	local fs = W.Label(parent, text, TEXT_FONT)
 	fs:SetWordWrap(true)
 	fs:SetJustifyV("TOP")
 	return ink(fs, soft and C.inkSoft or C.ink)
 end
 
--- Eingabefeld auf Pergament: leicht abgedunkelt, brauner Rand, Tinte als Schrift
-local function pFocusOn(self) self:SetEdge(C.amberEdge) end
-local function pFocusOff(self) self:SetEdge(C.inkEdge) end
+-- Eingabezeile auf Pergament: keine dunkle Box, nur eine Linie darunter (wie Schreiben auf Papier)
+local function pFocus(self, on)
+	local c = on and { 0.55, 0.36, 0.05 } or C.inkEdge
+	self.rule:SetColorTexture(c[1], c[2], c[3], on and 0.95 or 0.6)
+	self.rule:SetHeight(on and 2 or 1)
+end
 function W.PaperInput(parent, w, letters)
 	local e = CreateFrame("EditBox", nil, parent)
 	e:SetSize(w or 120, 24)
 	e:SetAutoFocus(false)
-	e:SetFontObject(W.F("QuestFont"))
+	e:SetFontObject(W.F(TEXT_FONT))
 	e:SetTextColor(C.ink[1], C.ink[2], C.ink[3])
-	e:SetTextInsets(6, 6, 0, 0)
+	e:SetTextInsets(2, 2, 0, 0)
 	e:SetMaxLetters(letters or 200)
-	W.Fill(e, { 0.35, 0.22, 0.08, 0.14 })
-	W.Edge(e, C.inkEdge)
+	local rule = e:CreateTexture(nil, "ARTWORK")
+	rule:SetPoint("BOTTOMLEFT", 0, 1)
+	rule:SetPoint("BOTTOMRIGHT", 0, 1)
+	e.rule = rule
+	pFocus(e, false)
 	e:SetScript("OnEnterPressed", e.ClearFocus)
 	e:SetScript("OnEscapePressed", e.ClearFocus)
-	e:SetScript("OnEditFocusGained", pFocusOn)
-	e:SetScript("OnEditFocusLost", pFocusOff)
+	e:SetScript("OnEditFocusGained", function(self) pFocus(self, true) end)
+	e:SetScript("OnEditFocusLost", function(self) pFocus(self, false) end)
 	return e
 end
 function W.PaperPlaceholder(edit, text)
-	local p = W.Label(edit, text, "QuestFont")
+	local p = W.Label(edit, text, TEXT_FONT)
 	ink(p, C.inkSoft)
-	p:SetPoint("LEFT", 6, 0)
-	p:SetPoint("RIGHT", -6, 0)
+	p:SetPoint("LEFT", 2, 0)
+	p:SetPoint("RIGHT", -2, 0)
 	p:SetWordWrap(false)
 	local function refresh() p:SetShown(not edit:HasFocus() and edit:GetText() == "") end
 	edit:HookScript("OnTextChanged", refresh)
@@ -89,29 +157,72 @@ function W.PaperPlaceholder(edit, text)
 	return p
 end
 
--- Häkchen im Spiel-Stil mit Text in Tinte; Text bricht um, wenn :SetLabelWidth gesetzt ist
+-- Häkchen wie im Questlog (Kästchen "questlog-icon-ticksquare", gelbes Häkchen); Ersatz: Spiel-Kästchen
 local function pcLabelWidth(self, w)
 	self.label:SetWidth(w)
 	self.label:SetWordWrap(true)
 	self:SetHitRectInsets(0, -math.min(w, self.label:GetStringWidth()) - 6, 0, 0)
 end
 function W.PaperCheck(parent, text, size)
-	local c = W.NewFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-	size = size or 24
-	c:SetSize(size, size)
-	if c.text then c.text:SetText("") end
-	if c.Text then c.Text:SetText("") end
+	size = size or 20
+	local c
+	if hasAtlas("questlog-icon-ticksquare") and hasAtlas("questlog-icon-checkmark-yellow") then
+		c = CreateFrame("CheckButton", nil, parent)
+		c:SetSize(size, size)
+		local n = c:CreateTexture(nil, "ARTWORK")
+		n:SetAtlas("questlog-icon-ticksquare", false)
+		n:SetAllPoints()
+		c:SetNormalTexture(n)
+		local h = c:CreateTexture(nil, "HIGHLIGHT")
+		h:SetAtlas("questlog-icon-ticksquare", false)
+		h:SetAllPoints()
+		h:SetBlendMode("ADD")
+		h:SetAlpha(0.35)
+		local m = c:CreateTexture(nil, "OVERLAY")
+		m:SetAtlas("questlog-icon-checkmark-yellow", false)
+		m:SetPoint("CENTER", 1, 1)
+		m:SetSize(size * 0.9, size * 0.9)
+		c:SetCheckedTexture(m)
+	else
+		c = W.NewFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+		c:SetSize(size + 4, size + 4)
+		if c.text then c.text:SetText("") end
+		if c.Text then c.Text:SetText("") end
+	end
 	c.label = W.PaperText(c, text or "")
 	c.label:SetJustifyH("LEFT")
 	c.label:SetJustifyV("MIDDLE")
-	c.label:SetPoint("LEFT", c, "RIGHT", 2, 0)
+	c.label:SetPoint("LEFT", c, "RIGHT", 4, 0)
 	c.label:SetWordWrap(false)
 	c:SetHitRectInsets(0, -(c.label:GetStringWidth() + 6), 0, 0)
 	c.SetLabelWidth = pcLabelWidth
 	return c
 end
 
--- Dünne Linie in Tinte (z. B. unter einer Überschrift)
+-- Kleiner Knopf in Tinte (z. B. "x" zum Löschen), statt greller Spiel-Symbole
+function W.PaperTextButton(parent, text, tip)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(18, 18)
+	local fs = W.Label(b, text, TEXT_FONT, "CENTER")
+	fs:SetPoint("CENTER", 0, 1)
+	ink(fs, C.inkSoft)
+	b:SetScript("OnEnter", function(self)
+		ink(fs, { 0.6, 0.1, 0.05 })
+		if tip then
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:AddLine(tip)
+			GameTooltip:Show()
+		end
+	end)
+	b:SetScript("OnLeave", function()
+		ink(fs, C.inkSoft)
+		GameTooltip:Hide()
+	end)
+	b.text = fs
+	return b
+end
+
+-- Dünne Linie in Tinte
 function W.PaperRule(parent)
 	local t = parent:CreateTexture(nil, "ARTWORK")
 	t:SetColorTexture(C.inkEdge[1], C.inkEdge[2], C.inkEdge[3], 0.45)
@@ -119,26 +230,50 @@ function W.PaperRule(parent)
 	return t
 end
 
--- Dunkle Leiste unten wie "Belohnungen": Titel in Quest-Schrift, darunter Platz für Knöpfe
+-- Leiste unten wie "Belohnungen" (Kopfstück, Kachel, Abschluss); .title = große Beschriftung,
+-- .text = kleine Zeile darunter (wie "Ihr bekommt:")
 function W.PaperBand(parent, height, title)
 	local b = CreateFrame("Frame", nil, parent)
 	b:SetPoint("BOTTOMLEFT", 0, 0)
 	b:SetPoint("BOTTOMRIGHT", 0, 0)
-	b:SetHeight(height or 56)
-	W.Fill(b, C.band, "BORDER")
-	local top = b:CreateTexture(nil, "ARTWORK")
-	top:SetColorTexture(0.55, 0.42, 0.22, 0.9)
-	top:SetHeight(2)
-	top:SetPoint("TOPLEFT")
-	top:SetPoint("TOPRIGHT")
-	local shade = b:CreateTexture(nil, "BORDER", nil, 1)
-	shade:SetColorTexture(0, 0, 0, 0.25)
-	shade:SetHeight(6)
-	shade:SetPoint("BOTTOMLEFT", b, "TOPLEFT")
-	shade:SetPoint("BOTTOMRIGHT", b, "TOPRIGHT")
-	b.title = W.Label(b, title or "", "QuestTitleFont", "CENTER")
-	b.title:SetPoint("TOP", 0, -6)
-	b.title:SetTextColor(C.bandText[1], C.bandText[2], C.bandText[3])
+	b:SetHeight(height or 90)
+	if hasAtlas("questlog-reward-header-top") and hasAtlas("questlog-reward-tile-vertical") then
+		local top = b:CreateTexture(nil, "BORDER", nil, 1)
+		top:SetAtlas("questlog-reward-header-top", true)
+		local th = top:GetHeight() or 40
+		top:ClearAllPoints()
+		top:SetPoint("TOPLEFT")
+		top:SetPoint("TOPRIGHT")
+		top:SetHeight(th)
+		local tile = b:CreateTexture(nil, "BACKGROUND")
+		tile:SetAtlas("questlog-reward-tile-vertical", false)
+		tile:SetPoint("TOPLEFT", top, "BOTTOMLEFT")
+		tile:SetPoint("BOTTOMRIGHT")
+		if hasAtlas("questlog-reward-bottom") then
+			local bot = b:CreateTexture(nil, "BORDER", nil, 1)
+			bot:SetAtlas("questlog-reward-bottom", true)
+			local bh = bot:GetHeight() or 10
+			bot:ClearAllPoints()
+			bot:SetPoint("BOTTOMLEFT")
+			bot:SetPoint("BOTTOMRIGHT")
+			bot:SetHeight(bh)
+		end
+	else
+		W.Fill(b, C.band, "BORDER")
+		local line = b:CreateTexture(nil, "ARTWORK")
+		line:SetColorTexture(0.55, 0.42, 0.22, 0.9)
+		line:SetHeight(2)
+		line:SetPoint("TOPLEFT")
+		line:SetPoint("TOPRIGHT")
+	end
+	b.title = W.Label(b, title or "", BAND_FONT, "CENTER")
+	b.title:SetPoint("TOP", 0, -14)
+	ink(b.title, C.bandText)
+	b.text = W.Label(b, "", "GameFontHighlightSmall")
+	b.text:SetPoint("TOPLEFT", 12, -42)
+	b.text:SetPoint("RIGHT", -12, 0)
+	b.text:SetWordWrap(false)
+	ink(b.text, C.bandText)
 	return b
 end
 
@@ -148,7 +283,7 @@ function W.PaperNote(parent, letters)
 	local edit = CreateFrame("EditBox", nil, scroll)
 	edit:SetMultiLine(true)
 	edit:SetAutoFocus(false)
-	edit:SetFontObject(W.F("QuestFont"))
+	edit:SetFontObject(W.F(TEXT_FONT))
 	edit:SetTextColor(C.ink[1], C.ink[2], C.ink[3])
 	edit:SetMaxLetters(letters or 4000)
 	edit:SetWidth(200)
@@ -163,10 +298,8 @@ function W.PaperNote(parent, letters)
 	scroll:SetScript("OnMouseDown", function() edit:SetFocus() end)
 	scroll:SetScript("OnMouseWheel", function(self, d)
 		local range = self:GetVerticalScrollRange() or 0
-		local v = math.max(0, math.min(range, self:GetVerticalScroll() - d * 18))
-		self:SetVerticalScroll(v)
+		self:SetVerticalScroll(math.max(0, math.min(range, self:GetVerticalScroll() - d * 18)))
 	end)
-	-- Cursor sichtbar halten
 	edit:SetScript("OnCursorChanged", function(self, x, y, w, h)
 		local top = -y
 		local view = scroll:GetHeight() or 0

@@ -7,6 +7,7 @@ local N = KaboomNotes
 local ROW_H = 26
 
 local ui = {}
+local layout -- weiter unten belegt
 local editing -- Nummer der Aufgabe, die gerade im Eingabefeld geändert wird
 
 ---------------------------------------------------------------------------
@@ -110,24 +111,18 @@ local function makeRow(list)
 	local hl = r:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetAllPoints()
 	hl:SetColorTexture(0.45, 0.3, 0.1, 0.12)
-	local cb = W.NewFrame("CheckButton", nil, r, "UICheckButtonTemplate")
-	cb:SetSize(22, 22)
-	cb:SetPoint("LEFT", 0, 0)
+	local cb = W.PaperCheck(r, "", 18)
+	cb:SetPoint("LEFT", 2, 0)
 	cb:SetScript("OnClick", function()
 		if r.item then N:ToggleTodo(r.item.i) end
 	end)
 	r.check = cb
-	local del = CreateFrame("Button", nil, r)
-	del:SetSize(16, 16)
+	local del = W.PaperTextButton(r, "x", "Aufgabe löschen")
 	del:SetPoint("RIGHT", -2, 0)
-	del:SetNormalTexture("Interface\\Buttons\\UI-StopButton")
-	del:SetHighlightTexture("Interface\\Buttons\\UI-StopButton", "ADD")
-	del:SetAlpha(0.55)
 	del:SetScript("OnClick", function() if r.item then N:DeleteTodo(r.item.i) end end)
-	W.Tip(del, "Aufgabe löschen")
 	r.text = W.PaperText(r, "")
 	r.text:SetJustifyV("MIDDLE")
-	r.text:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+	r.text:SetPoint("LEFT", cb, "RIGHT", 6, 0)
 	r.text:SetPoint("RIGHT", del, "LEFT", -6, 0)
 	r.text:SetWordWrap(false)
 	r:SetScript("OnClick", function(self, button)
@@ -167,9 +162,10 @@ local function refresh()
 	end
 	ui.list:SetData(data)
 	ui.empty:SetShown(#data == 0)
-	ui.empty:SetText(#s.todos == 0 and "Noch keine Aufgaben. Oben eintippen und Enter drücken." or "Alles erledigt.")
+	ui.empty:SetText(#s.todos == 0 and "Noch keine Aufgaben." or "Alles erledigt.")
 	if not ui.text:HasFocus() and ui.text:GetText() ~= (s.text or "") then ui.text:SetText(s.text or "") end
-	ui.band.title:SetText(string.format("%d offen · %d erledigt", open, done))
+	ui.band.text:SetText(string.format("Offen: %d     Erledigt: %d", open, done))
+	layout()
 	ui.title:SetText(s.name)
 	ui.clear:SetEnabled(done > 0)
 	ui.hide:SetChecked(N.opt.hideDone)
@@ -179,15 +175,17 @@ local function refresh()
 end
 N.Refresh = refresh
 
-local BAND_H = 64
+local BAND_H = 92
+local TOP_H = 40
 
-local function layout()
+-- Aufgabenliste so hoch wie nötig (höchstens so, dass für Notizen noch Platz bleibt)
+function layout()
+	if not ui.list then return end
 	local h = ui.paper:GetHeight() or 0
-	-- Aufgaben bekommen gut die Hälfte des Platzes zwischen Eingabe und Leiste, der freie Text den Rest
-	local top, bottom = 74, BAND_H + 6
-	ui.split:ClearAllPoints()
-	ui.split:SetPoint("TOPLEFT", ui.paper, "TOPLEFT", 16, -math.floor(top + (h - top - bottom) * 0.55))
-	ui.split:SetPoint("RIGHT", ui.paper, "RIGHT", -16, 0)
+	local used = TOP_H + 34 + 32 + 30 + BAND_H + 80 -- Kopf, Titel, Eingabe, "Notizen", Leiste, Mindestplatz Notizen
+	local rows = math.max(1, #(ui.list.data or {}))
+	local want = rows * ROW_H + 4
+	ui.list:SetHeight(math.max(ROW_H + 4, math.min(want, h - used)))
 end
 
 local function buildSheet(p, win)
@@ -196,21 +194,29 @@ local function buildSheet(p, win)
 	paper:SetAllPoints()
 	ui.paper = paper
 
-	-- Titel = Name des Zettels, wie die Überschrift einer Quest
-	local title = W.PaperTitle(paper, "", true)
-	title:SetPoint("TOPLEFT", 16, -12)
-	title:SetPoint("RIGHT", -16, 0)
+	-- Kopfleiste wie hinter "Zurück": Zettel wählen
+	local top = W.PaperTop(paper, TOP_H)
+	local sheetBtn = W.Button(top, "Zettel: Allgemein", 150, 22)
+	sheetBtn:SetPoint("LEFT", 10, 2)
+	sheetBtn:SetScript("OnClick", function(self) sheetMenu(self) end)
+	W.Tip(sheetBtn, "Zettel wählen", "Mehrere Zettel, z. B. einen je Charakter oder Thema. Hier wechseln, neu anlegen, umbenennen oder löschen.")
+	ui.sheetBtn = sheetBtn
+
+	-- Titel = Name des Zettels (wie der Questname)
+	local title = W.PaperTitle(paper, "")
+	title:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 14, -10)
+	title:SetPoint("RIGHT", paper, "RIGHT", -14, 0)
 	title:SetWordWrap(false)
 	ui.title = title
 
-	-- Eingabe neue Aufgabe
+	-- Eingabe neue Aufgabe (eine Schreiblinie, kein Kasten)
 	local add = W.Button(paper, "Hinzufügen", 96, 22)
-	add:SetPoint("TOPRIGHT", -16, -40)
+	add:SetPoint("TOPRIGHT", top, "BOTTOMRIGHT", -14, -40)
 	ui.add = add
 	local input = W.PaperInput(paper, 200, 200)
-	input:SetPoint("TOPLEFT", 16, -39)
-	input:SetPoint("RIGHT", add, "LEFT", -6, 0)
-	W.PaperPlaceholder(input, "Neue Aufgabe …")
+	input:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
+	input:SetPoint("RIGHT", add, "LEFT", -10, 0)
+	W.PaperPlaceholder(input, "Neue Aufgabe eintippen, Enter …")
 	ui.input = input
 	local function submit()
 		local t = input:GetText()
@@ -231,54 +237,42 @@ local function buildSheet(p, win)
 	end)
 	add:SetScript("OnClick", submit)
 
-	-- Überschrift "Notizen" zwischen Aufgaben und freiem Text
-	local split = CreateFrame("Frame", nil, paper)
-	split:SetHeight(24)
-	ui.split = split
-	local head = W.PaperTitle(split, "Notizen")
-	head:SetPoint("BOTTOMLEFT", 0, 2)
+	-- Aufgabenliste (Höhe passt sich an, siehe layout)
+	local list = W.List(paper, ROW_H, makeRow, fillRow)
+	list:SetPoint("TOPLEFT", input, "BOTTOMLEFT", -4, -8)
+	list:SetPoint("RIGHT", paper, "RIGHT", -12, 0)
+	list:SetHeight(ROW_H + 4)
+	ui.list = list
+	local empty = W.PaperText(paper, "Noch keine Aufgaben.", true)
+	empty:SetPoint("TOPLEFT", list, "TOPLEFT", 4, -5)
+	empty:SetPoint("RIGHT", list, "RIGHT", -4, 0)
+	ui.empty = empty
+
+	-- Überschrift "Notizen" wie "Beschreibung"
+	local head = W.PaperTitle(paper, "Notizen")
+	head:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 4, -12)
+	ui.split = head
 
 	-- Leiste unten wie "Belohnungen"
-	local band = W.PaperBand(paper, BAND_H, "")
-	band:SetPoint("BOTTOMLEFT", 1, 1)
-	band:SetPoint("BOTTOMRIGHT", -1, 1)
+	local band = W.PaperBand(paper, BAND_H, "Fortschritt")
 	ui.band = band
 	local clear = W.Button(band, "Erledigte löschen", 120, 22)
-	clear:SetPoint("BOTTOMRIGHT", -10, 8)
+	clear:SetPoint("BOTTOMRIGHT", -10, 10)
 	clear:SetScript("OnClick", function() N:ClearDone() end)
 	ui.clear = clear
-	local hide = W.NewFrame("CheckButton", nil, band, "UICheckButtonTemplate")
-	hide:SetSize(22, 22)
-	hide:SetPoint("BOTTOMLEFT", 8, 8)
+	local hide = W.PaperCheck(band, "Erledigte ausblenden", 18)
+	hide:SetPoint("BOTTOMLEFT", 12, 12)
+	W.Ink(hide.label, C.bandText)
 	hide:SetScript("OnClick", function(self)
 		N.opt.hideDone = self:GetChecked() and true or false
 		refresh()
 	end)
 	ui.hide = hide
-	local hideLabel = W.Label(band, "Erledigte ausblenden", "GameFontHighlightSmall")
-	hideLabel:SetPoint("LEFT", hide, "RIGHT", 2, 0)
-	hideLabel:SetPoint("RIGHT", clear, "LEFT", -8, 0)
-	hideLabel:SetJustifyH("LEFT")
-	hideLabel:SetWordWrap(false)
-	hideLabel:SetTextColor(C.bandText[1], C.bandText[2], C.bandText[3])
-
-	-- Aufgabenliste
-	local list = W.List(paper, ROW_H, makeRow, fillRow)
-	list:SetPoint("TOPLEFT", input, "BOTTOMLEFT", -4, -8)
-	list:SetPoint("RIGHT", paper, "RIGHT", -12, 0)
-	list:SetPoint("BOTTOM", split, "TOP", 0, 2)
-	ui.list = list
-	local empty = W.PaperText(paper, "", true)
-	empty:SetJustifyH("CENTER")
-	empty:SetJustifyV("MIDDLE")
-	empty:SetPoint("TOPLEFT", list, "TOPLEFT", 10, 0)
-	empty:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", -10, 0)
-	ui.empty = empty
 
 	-- Freier Text (Mausrad blättert)
 	local scroll, text = W.PaperNote(paper, 4000)
-	scroll:SetPoint("TOPLEFT", split, "BOTTOMLEFT", 0, -4)
-	scroll:SetPoint("BOTTOMRIGHT", band, "TOPRIGHT", -16, 8)
+	scroll:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -6)
+	scroll:SetPoint("BOTTOMRIGHT", band, "TOPRIGHT", -14, 8)
 	text:SetScript("OnTextChanged", function(self, user)
 		if user then N:Current().text = self:GetText() end
 	end)
@@ -317,7 +311,7 @@ local function buildOptions(p)
 		local c = W.PaperCheck(paper, o.text)
 		if first then
 			-- unter den (evtl. umgebrochenen) Text der vorigen Zeile, links bündig
-			c:SetPoint("TOPLEFT", prev.label, "BOTTOMLEFT", -26, -8)
+			c:SetPoint("TOPLEFT", prev.label, "BOTTOMLEFT", -24, -8)
 		else
 			c:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", -2, -8)
 			first = c
@@ -330,7 +324,7 @@ local function buildOptions(p)
 		prev = c
 	end
 	local help = W.PaperTitle(paper, "Bedienung")
-	help:SetPoint("TOPLEFT", prev.label, "BOTTOMLEFT", -24, -16)
+	help:SetPoint("TOPLEFT", prev.label, "BOTTOMLEFT", -22, -16)
 	local note = W.PaperText(paper, "Die Zettel gelten für alle deine Charaktere.\nSchnell notieren: /notiz Text\nFenster öffnen: /notiz oder Klick auf die Schriftrolle.\nDie Schriftrolle lässt sich mit der Maus um die Minikarte ziehen.")
 	note:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -6)
 	note:SetPoint("RIGHT", -16, 0)
@@ -355,13 +349,6 @@ local win = Kit.NewWindow(N, {
 	icon = "Interface\\Icons\\INV_Scroll_03",
 	w = 400, h = 540, minW = 340, minH = 420,
 	store = function() return N.db and N.db.window end,
-	bar = function(bar, w)
-		local b = W.Button(bar, "Zettel: Allgemein", 150, 22)
-		b:SetScript("OnClick", function(self) sheetMenu(self) end)
-		W.Tip(b, "Zettel wählen", "Mehrere Zettel, z. B. einen je Charakter oder Thema. Hier wechseln, neu anlegen, umbenennen oder löschen.")
-		w:BarAdd(b)
-		ui.sheetBtn = b
-	end,
 })
 win:AddPage("Zettel", buildSheet, function(full) if full then refresh() end end)
 win:AddPage("Einstellungen", buildOptions, nil, function()
