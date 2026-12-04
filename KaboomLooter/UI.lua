@@ -93,7 +93,25 @@ local function line(parent, y, label)
 	v:SetPoint("TOPRIGHT", -12, y)
 	v:SetJustifyH("RIGHT")
 	v:SetWordWrap(false)
+	v.label, v.y = l, -y
 	return v
+end
+
+-- Kleiner ziehen (seit 0.5.0): Knöpfe schrumpfen mit, Zeilen, die nicht mehr passen, fallen von unten weg
+local MIN_W, MIN_H, BTN_W, GRIP = 170, 110, 62, 12
+local function layout()
+	local f = ui.frame
+	if not (f and ui.go) then return end
+	local w, h = f:GetWidth() or MAIN_W, f:GetHeight() or H
+	local bw = math.max(36, math.min(BTN_W, math.floor((w - 20 - 8 - GRIP) / 3)))
+	ui.go:SetWidth(bw)
+	ui.stop:SetWidth(math.max(34, bw - 4))
+	ui.reset:SetWidth(bw)
+	for _, v in ipairs(ui.lines) do
+		local fits = v.y + 14 <= h - 36
+		v:SetShown(fits)
+		v.label:SetShown(fits)
+	end
 end
 
 local function savePos(f)
@@ -161,6 +179,7 @@ local function build()
 	ui.items = line(main, -90, "Gegenstände")
 	ui.gph = line(main, -108, "Pro Stunde")
 	ui.best = line(main, -126, "Teuerster")
+	ui.lines = { ui.time, ui.gold, ui.items, ui.gph, ui.best }
 
 	local go = W.Button(main, "Start", 62, 22)
 	go:SetPoint("BOTTOMLEFT", 10, 10)
@@ -197,7 +216,9 @@ local function build()
 	side:SetSize(L.db.window.sideW or LIST_W, L.db.window.sideH or H)
 	ui.side = side
 	-- beide Teile getrennt in der Größe änderbar (Griff unten rechts), Größe wird gemerkt
-	W.SizeGrip(f, 226, 170, 520, 420, function(_, w, h)
+	f:SetScript("OnSizeChanged", function() L.Call("Größe", layout) end)
+	layout()
+	W.SizeGrip(f, MIN_W, MIN_H, 520, 420, function(_, w, h)
 		L.db.window.w, L.db.window.h = math.floor(w + 0.5), math.floor(h + 0.5)
 		savePos(f)
 		pinSide()

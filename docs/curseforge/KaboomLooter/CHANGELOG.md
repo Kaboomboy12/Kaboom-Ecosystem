@@ -1,5 +1,9 @@
 # Kaboom Looter – Änderungen
 
+## 0.5.0
+
+- Fenster lässt sich kleiner ziehen (bis 170×110): Knöpfe schrumpfen mit, Zeilen, die nicht mehr passen, werden ausgeblendet
+
 ## 0.4.4
 
 - Schneller: bei vielen nachgeladenen Gegenstandsdaten (AH, Taschen) zeichnet das Fenster höchstens zweimal pro Sekunde neu
