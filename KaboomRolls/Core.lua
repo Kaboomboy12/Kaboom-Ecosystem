@@ -173,38 +173,82 @@ function R:StartRoll(rollID, rollTime)
 	if (quality or 0) >= (self.opt.minQuality or 2) then self:Show(d) end
 end
 
+-- Ersatzmuster, falls der Server eigene Texte schickt, die nicht den Spieltexten entsprechen
+-- (z. B. Forever: "X hat für [Ding] Gier ausgewählt", "Wurf für eigenen Bedarf: 14 für [Ding] von X",
+-- "Gewonnen von X: [Ding]"). Liefert kind, player, item, choice, roll.
+local function choiceOf(word)
+	word = strlower(word or "")
+	if word:find("bedarf") or word:find("need") then return "need" end
+	if word:find("gier") or word:find("greed") then return "greed" end
+	if word:find("entzauber") or word:find("disenchant") then return "de" end
+	if word:find("pass") or word:find("verzicht") then return "pass" end
+end
+local LINK = "(|c.-|r)"
+local FALLBACKS = {
+	function(m) local w, item, c = m:match("^(.-) hat für " .. LINK .. " (.-) ausgewählt") if w then return "choice", w, item, choiceOf(c) end end,
+	function(m) local w, item = m:match("^(.-) hat für " .. LINK .. " gepasst") if w then return "choice", w, item, "pass" end end,
+	function(m) local w, item = m:match("^(.-) verzichtet auf " .. LINK) if w then return "choice", w, item, "pass" end end,
+	function(m) local c, r, item, w = m:match("^Wurf für (.-): (%d+) für " .. LINK .. " von (.-)%.?$") if c then return "roll", w, item, choiceOf(c), r end end,
+	function(m) local w, item = m:match("^Gewonnen von (.-): " .. LINK) if w then return "won", w, item end end,
+	function(m) local w, item = m:match("^(.-) gewinnt: " .. LINK) if w then return "won", w, item end end,
+	function(m) local item = m:match("^Alle haben für " .. LINK .. " gepasst") if item then return "allpass", nil, item end end,
+	function(m) local w, c, item = m:match("^(.-) has selected (.-) for: " .. LINK) if w then return "choice", w, item, choiceOf(c) end end,
+	function(m) local w, item = m:match("^(.-) passed on: " .. LINK) if w then return "choice", w, item, "pass" end end,
+	function(m) local c, r, item, w = m:match("^(.-) Roll %- (%d+) for " .. LINK .. " by (.-)%.?$") if c then return "roll", w, item, choiceOf(c), r end end,
+	function(m) local w, item = m:match("^(.-) won: " .. LINK) if w then return "won", w, item end end,
+}
+
+local function selfWord(w)
+	w = strlower(w or "")
+	return w == "ihr" or w == "du" or w == "you"
+end
+
+local function apply(kind, who, item, choice, roll)
+	if who and selfWord(who) then who = selfName() end
+	if kind == "allpass" then
+		local d = dropFor(item)
+		if d then d.done, d.allPassed = true, true end
+	elseif kind == "won" then
+		local d = dropFor(item)
+		if d then
+			local e = findEntry(d, who)
+			e.won = true
+			d.done, d.winner = true, e.name
+		end
+	elseif kind == "choice" then
+		if not choice then return false end
+		local d = dropFor(item, who, "choice")
+		if d then findEntry(d, who).choice = choice end
+	elseif kind == "roll" then
+		local d = dropFor(item, who, "roll")
+		if d then
+			local e = findEntry(d, who)
+			e.roll = tonumber(roll)
+			e.choice = e.choice or choice
+		end
+	end
+	return true
+end
+
 function R:ParseLoot(msg)
 	if type(msg) ~= "string" or not msg:find("item:") then return end
+	msg = strtrim((msg:gsub("^%[[^%]|]-%]:%s*", ""))) -- Kanal-Vorsatz wie "[Beute]: " entfernen
 	for _, p in ipairs(patterns()) do
 		local caps = { msg:match(p.pat) }
 		if caps[1] then
 			local v = {}
 			for i, f in ipairs(p.fields) do v[f] = caps[i] end
-			local item = v.item
 			local who = v.player and clean(v.player) or (p.kind ~= "allpass" and selfName() or nil)
-			if p.kind == "allpass" then
-				local d = dropFor(item)
-				if d then d.done, d.allPassed = true, true end
-			elseif p.kind == "won" then
-				local d = dropFor(item)
-				if d then
-					local e = findEntry(d, who)
-					e.won = true
-					d.done, d.winner = true, e.name
-				end
-			elseif p.kind == "choice" then
-				local d = dropFor(item, who, "choice")
-				if d then findEntry(d, who).choice = p.choice end
-			elseif p.kind == "roll" then
-				local d = dropFor(item, who, "roll")
-				if d then
-					local e = findEntry(d, who)
-					e.roll = tonumber(v.roll)
-					e.choice = e.choice or p.choice
-				end
-			end
+			apply(p.kind, who, v.item, p.choice, v.roll)
 			self:Fire("CHANGED")
 			return p.key
+		end
+	end
+	for i, f in ipairs(FALLBACKS) do
+		local kind, who, item, choice, roll = f(msg)
+		if kind and apply(kind, who and clean(who), item, choice, roll) then
+			self:Fire("CHANGED")
+			return "fallback" .. i
 		end
 	end
 end
