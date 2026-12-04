@@ -511,6 +511,11 @@ for key, m in pairs(out.goldBy) do out.chars[key] = (out.chars[key] or 0) + m en
 if out.total > 0 then
 R.pfDays = R.pfDays or {}
 R.pfDays[tonumber(date("%Y%m%d"))] = math.floor(out.total + 0.5)
+-- Stundenwerte für die 24-Std-Ansicht (2 Tage aufheben)
+local hour = FB.HourNow()
+R.pfHours = R.pfHours or {}
+R.pfHours[hour] = math.floor(out.total + 0.5)
+for h in pairs(R.pfHours) do if h < hour - 48 then R.pfHours[h] = nil end end
 end
 return out
 end
@@ -546,6 +551,38 @@ local key = tonumber(date("%Y%m%d", (firstDay + (d - 1) * 24 + 12) * 3600))
 snaps[d] = pf[key]
 end
 return vals, snaps, firstDay
+end
+-- Wie DaySeries, aber stündlich: Wert des heutigen Bestands zu jeder der letzten `hours` Stunden
+function I:HourSeries(hold, hours)
+local now = FB.HourNow()
+local firstHour = now - hours + 1
+local sums, has = {}, {}
+for k = 1, hours do sums[k] = 0 end
+for _, it in ipairs(hold.list) do
+local rows = H:Series(it.id, firstHour, now, "faction")
+local hourly = {}
+for k = 1, hours do
+local r = rows[k]
+hourly[k] = r and (r.avg or r.min) or nil
+end
+hourly[hours] = it.price or hourly[hours]
+local carry
+for k = 1, hours do if hourly[k] then carry = hourly[k] break end end
+for k = 1, hours do
+if hourly[k] then
+carry = hourly[k]
+has[k] = true
+end
+if carry then sums[k] = sums[k] + carry * it.n end
+end
+end
+local vals, snaps = {}, {}
+local pf = FB.R and FB.R.pfHours or {}
+for k = 1, hours do
+vals[k] = has[k] and (sums[k] + (hold.gold or 0) + (hold.misc and hold.misc.value or 0)) or nil
+snaps[k] = pf[firstHour + k - 1]
+end
+return vals, snaps, firstHour
 end
 -- Bekannte Rezepte: beim Öffnen eines Berufsfensters die Reagenzien der erlernten Rezepte merken (account-weit).
 local usedIndex

@@ -4,7 +4,7 @@ local C = W.C
 local H = FB.History
 local I = FB.Inventory
 local Label = W.Label
-local P = { range = 1, sort = "value", desc = true, dirty = true }
+local P = { range = 2, sort = "value", desc = true, dirty = true }
 FB.PortfolioUI = P
 local DAYS = 30
 local ROW_H = 24
@@ -456,11 +456,11 @@ c:EnableMouse(true)
 end
 local ct = Label(f, "|cffffd100--|r Dein Wert   |cff59a3ff--|r Ohne Käufe/Verkäufe, nur Preise  |cff9d9d9d(?)|r", "GameFontDisableSmall")
 ct:SetPoint("TOPLEFT", 12, -232)
-P.seg = W.Seg(f, { "7 Tage", "30 Tage" }, function(i)
+P.seg = W.Seg(f, { "24 Std", "7 Tage", "30 Tage" }, function(i)
 P.range = i
 P.dirty = true
 P:Refresh(true)
-end, { 60, 64 })
+end, { 56, 60, 64 })
 P.seg:SetPoint("TOPRIGHT", -10, -228)
 FB.TT.pfSeg = P.seg
 P.seg:Select(P.range)
@@ -631,6 +631,7 @@ if it.cost and it.price then cost, costVal = cost + it.cost, costVal + it.value 
 end
 local vals, snaps, firstDay = I:DaySeries(hold, DAYS)
 hold.vals, hold.snaps, hold.firstDay = vals, snaps, firstDay
+hold.hvals, hold.hsnaps, hold.firstHour = I:HourSeries(hold, 24)
 hold.cost, hold.costVal = cost, costVal
 local segs, byTag = {}, {}
 local untagged = { name = "Ohne Tag", color = NOTAG_COLOR, v = 0, items = {} }
@@ -691,8 +692,34 @@ h.label:SetText(h.text .. mark)
 end
 self.list:SetData(d.list)
 end
+local function drawHours(d)
+local vals, snaps = d.hvals, d.hsnaps
+local any = false
+for i = 1, 24 do if vals[i] or snaps[i] then any = true break end end
+if not any then
+P.chart:SetSpec({ empty = "Noch keine Preisdaten für deinen Bestand." })
+return
+end
+local function hourOf(i) return d.firstHour + i - 1 end
+local xl = {}
+for i = 1, 24 do
+if (i - 1) % 4 == 0 or i == 24 then xl[#xl + 1] = { i, date("%H", hourOf(i) * 3600) .. " Uhr" } end
+end
+P.chart:SetSpec({
+n = 24, floor0 = true,
+lines = { { vals = vals, color = C.lineBlue, dots = true }, { vals = snaps, color = C.gold, dots = true } },
+yFormat = gold, xLabels = xl,
+hover = function(i)
+local h = hourOf(i)
+return { FB.DAYS[FB.Weekday(h)] .. " " .. date("%d.%m. %H:00", h * 3600),
+{ "Heutiger Bestand", vals[i] and FB.MoneyPlain(vals[i]) or "-" },
+{ "Gespeichert", snaps[i] and FB.MoneyPlain(snaps[i]) or "-" } }
+end,
+})
+end
 local function drawChart(d)
-local days = P.range == 1 and 7 or 30
+if P.range == 1 then return drawHours(d) end
+local days = P.range == 2 and 7 or 30
 local off = DAYS - days
 local vals, snaps = {}, {}
 local any = false
