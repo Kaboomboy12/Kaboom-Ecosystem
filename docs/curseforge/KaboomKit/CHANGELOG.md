@@ -1,5 +1,9 @@
 # Kaboom Kit – Änderungen
 
+## 0.18.0
+
+- Taskmanager: eigene Zeile „Kaboom Taskmanager“. Was das offene Fenster selbst kostet, wird von Kaboom Kit abgezogen und extra gezeigt
+
 ## 0.17.3
 
 - Schneller: Ereignisse aller Kaboom-Addons werden ohne Zwischenfunktion und Tabelle je Aufruf weitergereicht

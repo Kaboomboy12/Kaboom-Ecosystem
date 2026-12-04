@@ -18,6 +18,9 @@ C_AddOnProfiler = {
 UpdateAddOnMemoryUsage = function() memCalls = memCalls + 1 end
 GetAddOnMemoryUsage = function(n) return ({ KaboomKit = 800, Details = 30000, WeakAuras = 120000 })[n] end
 ReloadUI = function() print("ReloadUI") end
+local clk = 0
+debugprofilestop = function() clk = clk + 0.6 return clk end
+GetFramerate = function() return 60 end
 for _, f in ipairs({ "Core", "Widgets", "Window", "Paper", "Tasks", "Hub" }) do assert(loadfile("../../KaboomKit/" .. f .. ".lua"))("KaboomKit") end
 M.fire("ADDON_LOADED", "KaboomKit")
 M.fire("PLAYER_LOGIN")
@@ -65,3 +68,9 @@ M.now = M.now + 5
 M.run(f, "OnUpdate", 2)
 for _, r in ipairs(L.data) do if r.name == "WeakAuras" then wa = r end end
 print("hänger nach Ladephase", wa.hang)
+-- Taskmanager als eigene Zeile, von der Kit-Zeile abgezogen
+local tm, kit
+for _, r in ipairs(L.data) do if r.virtual then tm = r elseif r.name == "KaboomKit" then kit = r end end
+print("taskmanager-zeile", tm and tm.title, tm and tm.cpu ~= nil, "kit", kit and kit.cpu, "summe kit+tm", kit and tm and (kit.cpu + (tm.cpu or 0)))
+for _, o in ipairs(M.objs) do if o.item and o.item.virtual then print("zeile", o.name:GetText()) end if o.item and o.item.name == "KaboomKit" then print("zeile", o.name:GetText()) end end
+print("errors", #(KaboomKitDB.errors or {}))
