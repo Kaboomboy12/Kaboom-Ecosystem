@@ -27,7 +27,7 @@ local COLS = {
 	{ key = "share", label = "Anteil", w = 52, tip = "Anteil an der Rechenzeit aller Addons zusammen." },
 	{ key = "avg", label = "Ø seit Laden", w = 74, tip = "Rechenzeit pro Bild im Schnitt seit dem Einloggen oder /reload." },
 	{ key = "peak", label = "Spitze", w = 62, tip = "Längste Zeit in einem einzigen Bild seit dem Laden." },
-	{ key = "hang", label = "Hänger", w = 54, tip = "Wie oft das Addon in einem Bild länger als 50 ms gebraucht hat (spürbares Ruckeln)." },
+	{ key = "hang", label = "Hänger", w = 54, tip = "Wie oft das Addon in einem Bild länger als 50 ms gebraucht hat (spürbares Ruckeln). Ohne die Ladephase nach Einloggen oder /reload: dort brauchen alle Addons kurz viel Zeit." },
 	{ key = "mem", label = "Speicher", w = 70, tip = "Arbeitsspeicher des Addons (Stand: letzte Messung, Knopf unten links)." },
 }
 
@@ -50,6 +50,25 @@ local function metric(name, m)
 end
 
 local rows, byName = {}, {}
+
+-- Hänger ohne Ladephase: 10 s nach dem Laden einmal den Zählerstand je Addon merken und später abziehen.
+-- Kostet einmalig ein paar Abfragen, danach nichts mehr.
+local hangBase
+local function takeBaseline()
+	if not HAS_CPU or not M.CountTimeOver50Ms then return end
+	hangBase = {}
+	for i = 1, numAddOns() do
+		local name = addonInfo(i)
+		if name and isLoaded(i) then
+			local ok, v = pcall(P.GetAddOnMetric, name, M.CountTimeOver50Ms)
+			if ok and type(v) == "number" then hangBase[name] = v end
+		end
+	end
+end
+Kit:On("PLAYER_ENTERING_WORLD", function()
+	if hangBase or not C_Timer then return end
+	C_Timer.After(10, function() Kit.Call("Taskmanager", takeBaseline) end)
+end)
 local pending = {} -- [name] = true (abschalten) / false (einschalten) beim nächsten Neuladen
 
 local function collect()
@@ -84,6 +103,7 @@ local function measureCPU()
 		r.avg = metric(r.name, M.SessionAverageTime)
 		r.peak = metric(r.name, M.PeakTime)
 		r.hang = metric(r.name, M.CountTimeOver50Ms)
+		if r.hang and hangBase then r.hang = math.max(0, r.hang - (hangBase[r.name] or 0)) end
 		sum = sum + (r.cpu or 0)
 	end
 	for _, r in ipairs(rows) do r.share = (r.cpu and sum > 0) and (r.cpu / sum * 100) or nil end
@@ -189,7 +209,10 @@ local function makeRow(list)
 		GameTooltip:AddLine(it.title)
 		GameTooltip:AddDoubleLine("Ordner", it.name, 0.8, 0.8, 0.8, 1, 1, 1)
 		if pending[it.name] then GameTooltip:AddLine("Wird beim nächsten Neuladen abgeschaltet.", 1, 0.38, 0.38, true) end
-		if it.name == "KaboomKit" then GameTooltip:AddLine("Enthält auch die Messungen dieses Fensters. Ohne offenen Taskmanager braucht das Kit fast nichts. Spitze und Hänger zählen seit dem letzten /reload.", 0.8, 0.8, 0.8, true) end
+		if it.name == "KaboomKit" then
+			GameTooltip:AddLine("Enthält die Messungen dieses Fensters und sehr wahrscheinlich auch die Spielereignisse aller Kaboom-Addons, die über das Kit laufen (Looter, Notizen, Würfel, Professions, Capital Lite): das Spiel rechnet sie dem Kit zu, weil das Kit sie verteilt.", 0.8, 0.8, 0.8, true)
+		end
+		if not hangBase then GameTooltip:AddLine("Hänger enthalten noch die Ladephase (wird 10 s nach dem Laden herausgerechnet).", 0.6, 0.6, 0.6, true) end
 		GameTooltip:AddLine("Rechtsklick: abschalten", 0.5, 0.8, 1)
 		GameTooltip:Show()
 	end)

@@ -1,5 +1,9 @@
 # Kaboom Kit – Änderungen
 
+## 0.17.2
+
+- Taskmanager: Hänger zählen ohne die Ladephase nach Einloggen oder /reload; Hinweis, dass die Kit-Zeile auch die Ereignisse der Kaboom-Addons enthält
+
 ## 0.17.1
 
 - Taskmanager: Speicher wird nur noch beim Öffnen und auf Knopfdruck gemessen (die Messung ließ das Spiel kurz stocken und erschien als „Hänger“ bei Kaboom Kit); zeigt jetzt, was der Taskmanager selbst kostet
