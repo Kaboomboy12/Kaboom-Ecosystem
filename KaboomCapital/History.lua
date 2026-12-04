@@ -138,7 +138,7 @@ local list = all(house or H.house)
 local e = list and list[id]
 local l = e and e.last
 if l and l.p and l.p <= 0 then l.p = nil end
-if not (l and l.p) and (not e or H.useFull[id]) then
+if not (l and l.p) and not e and H.useFull[id] then
 local f = H.FullStore and H.FullStore(house or H.house)
 f = f and f[id]
 if f and f.p then return { p = f.p, q = f.q, t = f.t } end
@@ -170,8 +170,9 @@ local list = all(house)
 local e = list and list[id]
 local s = e and e.h[hour]
 if s then return unpackRow(s) end
--- ohne eigenen Verlauf (nie auf der Liste gescannt): Tageswerte aus dem Komplettscan
-if not e or H.useFull[id] then return fullRow(id, hour, house) end
+-- ohne eigenen Verlauf (nie auf der Liste gescannt): Tageswerte aus dem Komplettscan.
+-- Nur für Gegenstände, die gerade angezeigt werden (H.useFull), damit Massenrechnungen schnell bleiben.
+if not e and H.useFull[id] then return fullRow(id, hour, house) end
 return nil
 end
 function H:Series(id, fromHour, toHour, house)

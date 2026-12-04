@@ -80,7 +80,6 @@ function A.AddPreview(itemID)
 local e, err = FB:AddAnalyse(itemID, FB.ItemName(itemID))
 if not e then FB.Print(err or "Konnte den Gegenstand nicht hinzufügen.") return end
 A.previews[itemID] = nil
-H.useFull[itemID] = nil
 if FB.QueueFavorite then FB:QueueFavorite(itemID) end
 FB.Print("%s zur Liste hinzugefügt (Ohne Tag).", FB.ItemName(itemID) or ("item:" .. itemID))
 A.Select(itemID)
@@ -1759,6 +1758,7 @@ end
 if not show then return end
 layoutCenter()
 local id = e.itemID
+H.useFull[id] = true
 headIcon:SetTexture(FB.ItemIcon(id) or W.QUESTION)
 headName:SetText(e.name or FB.ItemName(id) or ("item:" .. id))
 local tags = FB:TagText(e, "  ")
