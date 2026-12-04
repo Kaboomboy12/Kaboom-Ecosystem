@@ -1,0 +1,280 @@
+-- Kaboom Greed/Need Observer: beobachtet das Würfeln um Gruppenbeute (nur lesen, nichts wird gesendet).
+-- Quelle: START_LOOT_ROLL (neue Beute) und die Loot-Meldungen im Chat (CHAT_MSG_LOOT), deren Muster aus den
+-- Texten des Spiels gebaut werden (LOOT_ROLL_NEED usw.), damit es in jeder Sprache passt.
+local Kit = KaboomKit
+local ADDON = ...
+if type(Kit) ~= "table" or not Kit.NewAddon or (Kit.API or 0) < 1 then
+	DEFAULT_CHAT_FRAME:AddMessage("|cffff5040" .. tostring(ADDON) .. "|r braucht das Addon |cfff0c040KaboomKit|r (aktuelle Version). Bitte KaboomKit installieren bzw. aktualisieren.")
+	return
+end
+
+local R = Kit.NewAddon(ADDON, {
+	title = "Greed/Need Observer",
+	desc = "Wer hat Bedarf, Gier oder Passen gewählt, was wurde gewürfelt, wer fehlt noch. Öffnet sich ab grüner Beute.",
+	icon = "Interface\\Buttons\\UI-GroupLoot-Dice-Up",
+	open = function() KaboomRolls:Toggle() end,
+})
+_G.KaboomRolls = R
+
+local KEEP = 30 -- so viele Würfelrunden bleiben gespeichert
+local OPT_DEFAULTS = {
+	minQuality = 2, -- ab dieser Qualität öffnen (2 = grün)
+	button = true,  -- Knopf an der Minikarte
+}
+
+R.CHOICES = {
+	need = { text = "Bedarf", color = "ffff6040", order = 1 },
+	greed = { text = "Gier", color = "ff40d040", order = 2 },
+	de = { text = "Entzaubern", color = "ffb070ff", order = 3 },
+	pass = { text = "Passen", color = "ff9d9d9d", order = 4 },
+}
+
+---------------------------------------------------------------------------
+-- Muster aus den Spieltexten bauen (auch mit %1$s-Reihenfolge)
+---------------------------------------------------------------------------
+local function esc(s) return (s:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")) end
+local function build(fmt, order)
+	if type(fmt) ~= "string" or fmt == "" then return nil end
+	local out, fields, pos, seq = {}, {}, 1, 0
+	while true do
+		local s, e, n, kind = fmt:find("%%(%d*)%$?([sd])", pos)
+		if not s then break end
+		out[#out + 1] = esc(fmt:sub(pos, s - 1))
+		seq = seq + 1
+		fields[#fields + 1] = order[tonumber(n) or seq]
+		out[#out + 1] = kind == "d" and "(%d+)" or "(.-)"
+		pos = e + 1
+	end
+	out[#out + 1] = esc(fmt:sub(pos))
+	return { pat = "^" .. table.concat(out) .. "$", fields = fields }
+end
+
+local PATTERNS -- Reihenfolge wichtig: eigene ("Ihr ...") vor allgemeinen
+local function patterns()
+	if PATTERNS then return PATTERNS end
+	PATTERNS = {}
+	local function add(key, order, kind, choice)
+		local p = build(_G[key], order)
+		if p then
+			p.kind, p.choice, p.key = kind, choice, key
+			PATTERNS[#PATTERNS + 1] = p
+		end
+	end
+	add("LOOT_ROLL_YOU_WON", { "item" }, "won")
+	add("LOOT_ROLL_NEED_SELF", { "item" }, "choice", "need")
+	add("LOOT_ROLL_GREED_SELF", { "item" }, "choice", "greed")
+	add("LOOT_ROLL_DISENCHANT_SELF", { "item" }, "choice", "de")
+	add("LOOT_ROLL_PASSED_SELF", { "item" }, "choice", "pass")
+	add("LOOT_ROLL_PASSED_SELF_AUTO", { "item" }, "choice", "pass")
+	add("LOOT_ROLL_ALL_PASSED", { "item" }, "allpass")
+	add("LOOT_ROLL_ROLLED_NEED", { "roll", "item", "player" }, "roll", "need")
+	add("LOOT_ROLL_ROLLED_GREED", { "roll", "item", "player" }, "roll", "greed")
+	add("LOOT_ROLL_ROLLED_DE", { "roll", "item", "player" }, "roll", "de")
+	add("LOOT_ROLL_NEED", { "player", "item" }, "choice", "need")
+	add("LOOT_ROLL_GREED", { "player", "item" }, "choice", "greed")
+	add("LOOT_ROLL_DISENCHANT", { "player", "item" }, "choice", "de")
+	add("LOOT_ROLL_PASSED_AUTO", { "player", "item" }, "choice", "pass")
+	add("LOOT_ROLL_PASSED_AUTO_FEMALE", { "player", "item" }, "choice", "pass")
+	add("LOOT_ROLL_PASSED", { "player", "item" }, "choice", "pass")
+	add("LOOT_ROLL_WON", { "player", "item" }, "won")
+	return PATTERNS
+end
+R.BuildPattern = build -- für Tests
+
+---------------------------------------------------------------------------
+-- Namen
+---------------------------------------------------------------------------
+local function clean(name)
+	name = tostring(name or "")
+	name = name:gsub("|H.-|h(.-)|h", "%1"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[%[%]]", "")
+	return strtrim(name)
+end
+local function norm(name) return strlower((clean(name):gsub("%-.*$", ""))) end
+local function first(name) return (norm(name):match("^(%S+)")) end
+
+local function selfName() return clean(UnitName("player")) end
+
+-- Gruppenmitglieder: { name, class }
+local function members()
+	local out = {}
+	local function add(unit)
+		if UnitExists(unit) then
+			local n = GetUnitName and GetUnitName(unit, true) or UnitName(unit)
+			local _, class = UnitClass(unit)
+			if n then out[#out + 1] = { name = clean(n), class = class } end
+		end
+	end
+	if IsInRaid and IsInRaid() then
+		for i = 1, 40 do add("raid" .. i) end
+	else
+		add("player")
+		for i = 1, 4 do add("party" .. i) end
+	end
+	return out
+end
+
+-- Den Namen aus dem Chat einem Eintrag der Runde zuordnen
+local function findEntry(drop, name)
+	local n, f = norm(name), first(name)
+	for _, e in ipairs(drop.list) do
+		if norm(e.name) == n then return e end
+	end
+	for _, e in ipairs(drop.list) do
+		if first(e.name) == f then return e end
+	end
+	local e = { name = clean(name) }
+	drop.list[#drop.list + 1] = e
+	return e
+end
+
+---------------------------------------------------------------------------
+-- Würfelrunden
+-- drop = { rollID, link, itemID, icon, quality, name, count, at, ends, done, list = { { name, class, choice, roll, won } } }
+---------------------------------------------------------------------------
+function R:Drops() return self.db.drops end
+
+local function itemIDOf(link) return link and tonumber(link:match("item:(%d+)")) end
+
+-- jüngste noch offene Runde mit diesem Gegenstand (bei gleichen Gegenständen die, in der der Spieler noch fehlt)
+local function dropFor(link, who, need)
+	local id = itemIDOf(link)
+	if not id then return nil end
+	local fallback
+	for _, d in ipairs(R.db.drops) do
+		if d.itemID == id and not d.done then
+			if not who then return d end
+			local e
+			local n = norm(who)
+			for _, x in ipairs(d.list) do if norm(x.name) == n then e = x break end end
+			if not e or not e[need] then return d end
+			fallback = fallback or d
+		end
+	end
+	if fallback then return fallback end
+	-- schon beendet? dann die jüngste mit diesem Gegenstand (spät eintreffende Meldungen)
+	for _, d in ipairs(R.db.drops) do if d.itemID == id then return d end end
+end
+
+function R:StartRoll(rollID, rollTime)
+	if not (rollID and GetLootRollItemInfo) then return end
+	local icon, name, count, quality = GetLootRollItemInfo(rollID)
+	local link = GetLootRollItemLink and GetLootRollItemLink(rollID)
+	if not (link or name) then return end
+	for _, d in ipairs(self.db.drops) do if d.rollID == rollID and not d.done then return end end
+	local d = {
+		rollID = rollID, link = link, itemID = itemIDOf(link), icon = icon, quality = quality or 1, name = name,
+		count = count or 1, at = time(), ends = rollTime and (time() + math.floor(rollTime / 1000 + 0.5)) or nil, list = {},
+	}
+	for _, m in ipairs(members()) do d.list[#d.list + 1] = { name = m.name, class = m.class } end
+	table.insert(self.db.drops, 1, d)
+	self:Fire("NEWDROP")
+	for i = #self.db.drops, KEEP + 1, -1 do self.db.drops[i] = nil end
+	self:Fire("CHANGED")
+	if (quality or 0) >= (self.opt.minQuality or 2) then self:Show(d) end
+end
+
+function R:ParseLoot(msg)
+	if type(msg) ~= "string" or not msg:find("item:") then return end
+	for _, p in ipairs(patterns()) do
+		local caps = { msg:match(p.pat) }
+		if caps[1] then
+			local v = {}
+			for i, f in ipairs(p.fields) do v[f] = caps[i] end
+			local item = v.item
+			local who = v.player and clean(v.player) or (p.kind ~= "allpass" and selfName() or nil)
+			if p.kind == "allpass" then
+				local d = dropFor(item)
+				if d then d.done, d.allPassed = true, true end
+			elseif p.kind == "won" then
+				local d = dropFor(item)
+				if d then
+					local e = findEntry(d, who)
+					e.won = true
+					d.done, d.winner = true, e.name
+				end
+			elseif p.kind == "choice" then
+				local d = dropFor(item, who, "choice")
+				if d then findEntry(d, who).choice = p.choice end
+			elseif p.kind == "roll" then
+				local d = dropFor(item, who, "roll")
+				if d then
+					local e = findEntry(d, who)
+					e.roll = tonumber(v.roll)
+					e.choice = e.choice or p.choice
+				end
+			end
+			self:Fire("CHANGED")
+			return p.key
+		end
+	end
+end
+
+-- Zusammenfassung: Anzahl je Wahl und wie viele noch fehlen
+function R:Summary(d)
+	local s = { need = 0, greed = 0, de = 0, pass = 0, open = 0 }
+	for _, e in ipairs(d.list) do
+		if e.choice then s[e.choice] = s[e.choice] + 1 else s.open = s.open + 1 end
+	end
+	return s
+end
+
+R:On("START_LOOT_ROLL", function(rollID, rollTime) R:StartRoll(rollID, rollTime) end)
+R:On("CHAT_MSG_LOOT", function(msg) R:ParseLoot(msg) end)
+
+---------------------------------------------------------------------------
+-- Start, Knopf an der Minikarte, Befehle
+---------------------------------------------------------------------------
+R:On("ADDON_LOADED", function(name)
+	if name ~= ADDON then return end
+	KaboomRollsDB = KaboomRollsDB or {}
+	local db = KaboomRollsDB
+	db.version = 1
+	db.opt = db.opt or {}
+	for k, v in pairs(OPT_DEFAULTS) do
+		if db.opt[k] == nil then db.opt[k] = v end
+	end
+	db.drops = db.drops or {}
+	-- nach dem Neuladen gibt es zu alten Runden keine Meldungen mehr
+	for _, d in ipairs(db.drops) do d.done = true end
+	db.window = db.window or {}
+	db.minimap = db.minimap or {}
+	R.db, R.opt = db, db.opt
+	R:MakeButton()
+	R:Fire("LOADED")
+end)
+
+function R:MakeButton()
+	if self.button then
+		self.button:SetShown(self.opt.button)
+		return
+	end
+	if not self.opt.button then return end
+	self.button = Kit.W.MinimapButton({
+		name = "KaboomRollsMinimapButton",
+		icon = "Interface\\Buttons\\UI-GroupLoot-Dice-Up",
+		title = "Greed/Need Observer",
+		tip = "Klick: Würfelfenster öffnen oder schließen.",
+		angle = 250,
+		store = function() return R.db.minimap end,
+		onClick = function() R:Toggle() end,
+	})
+end
+function R:SetButton(on)
+	self.opt.button = on and true or false
+	self:MakeButton()
+end
+R:MinimapOption(function() return R.opt and R.opt.button and true or false end, function(on) R:SetButton(on) end)
+
+SLASH_KABOOMROLLS1 = "/wuerfel"
+SLASH_KABOOMROLLS2 = "/rolls"
+SlashCmdList.KABOOMROLLS = function(msg)
+	if not R.db then return end
+	msg = strlower(strtrim(msg or ""))
+	if msg == "leer" then
+		wipe(R.db.drops)
+		R:Fire("CHANGED")
+		R.Print("Liste geleert.")
+	else
+		R:Toggle()
+	end
+end

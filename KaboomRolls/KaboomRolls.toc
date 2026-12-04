@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Kaboom |cfff0c040Greed/Need Observer|r
+## Notes: Zeigt bei Gruppenbeute, wer Bedarf, Gier, Entzaubern oder Passen gewählt hat, was gewürfelt wurde und wer noch nicht gewürfelt hat. Öffnet sich ab grüner Qualität, schließen nur von Hand. |cffff8040Benötigt: Kaboom Kit.|r
+## Author: Kaboomboy12
+## Category: Kaboom
+## Version: 0.1.0
+## Dependencies: KaboomKit
+## SavedVariables: KaboomRollsDB
+
+Core.lua
+UI.lua
