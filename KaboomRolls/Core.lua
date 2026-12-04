@@ -134,14 +134,24 @@ end
 function R:Drops() return self.db.drops end
 
 local function itemIDOf(link) return link and tonumber(link:match("item:(%d+)")) end
+-- Name eines Gegenstands aus Link oder "[Name]"
+local function itemNameOf(item)
+	item = tostring(item or "")
+	return strlower(strtrim(item:match("%[(.-)%]") or clean(item)))
+end
+local function sameItem(d, item)
+	local id = itemIDOf(item)
+	if id and d.itemID then return d.itemID == id end
+	local n = itemNameOf(item)
+	return n ~= "" and (itemNameOf(d.link) == n or strlower(d.name or "") == n)
+end
 
 -- jüngste noch offene Runde mit diesem Gegenstand (bei gleichen Gegenständen die, in der der Spieler noch fehlt)
-local function dropFor(link, who, need)
-	local id = itemIDOf(link)
-	if not id then return nil end
+local function dropFor(item, who, need)
+	if not item then return nil end
 	local fallback
 	for _, d in ipairs(R.db.drops) do
-		if d.itemID == id and not d.done then
+		if not d.done and not d.test and sameItem(d, item) then
 			if not who then return d end
 			local e
 			local n = norm(who)
@@ -152,7 +162,7 @@ local function dropFor(link, who, need)
 	end
 	if fallback then return fallback end
 	-- schon beendet? dann die jüngste mit diesem Gegenstand (spät eintreffende Meldungen)
-	for _, d in ipairs(R.db.drops) do if d.itemID == id then return d end end
+	for _, d in ipairs(R.db.drops) do if not d.test and sameItem(d, item) then return d end end
 end
 
 function R:StartRoll(rollID, rollTime)
@@ -183,7 +193,8 @@ local function choiceOf(word)
 	if word:find("entzauber") or word:find("disenchant") then return "de" end
 	if word:find("pass") or word:find("verzicht") then return "pass" end
 end
-local LINK = "(|c.-|r)"
+local LINK = "(|c.-|r)" -- Gegenstand als Link
+local PLAIN = "(%[.-%])" -- oder nur als [Name]
 local FALLBACKS = {
 	function(m) local w, item, c = m:match("^(.-) hat für " .. LINK .. " (.-) ausgewählt") if w then return "choice", w, item, choiceOf(c) end end,
 	function(m) local w, item = m:match("^(.-) hat für " .. LINK .. " gepasst") if w then return "choice", w, item, "pass" end end,
@@ -197,6 +208,11 @@ local FALLBACKS = {
 	function(m) local c, r, item, w = m:match("^(.-) Roll %- (%d+) for " .. LINK .. " by (.-)%.?$") if c then return "roll", w, item, choiceOf(c), r end end,
 	function(m) local w, item = m:match("^(.-) won: " .. LINK) if w then return "won", w, item end end,
 }
+-- dieselben Muster noch einmal für Gegenstände ohne Link
+for i = 1, #FALLBACKS do
+	local f = FALLBACKS[i]
+	FALLBACKS[#FALLBACKS + 1] = function(m) return f((m:gsub("(%[.-%])", function(x) return "|cff000000" .. x .. "|r" end))) end
+end
 
 local function selfWord(w)
 	w = strlower(w or "")
@@ -230,9 +246,35 @@ local function apply(kind, who, item, choice, roll)
 	return true
 end
 
-function R:ParseLoot(msg)
-	if type(msg) ~= "string" or not msg:find("item:") then return end
-	msg = strtrim((msg:gsub("^%[[^%]|]-%]:%s*", ""))) -- Kanal-Vorsatz wie "[Beute]: " entfernen
+-- Vorspann wie "[Beute]: ", Kanal-Link oder Zeitstempel entfernen
+local function strip(msg)
+	msg = msg:gsub("|Hchannel:[^|]*|h(.-)|h", "%1")
+	for _ = 1, 4 do
+		local before = msg
+		msg = msg:gsub("^%s+", ""):gsub("^|c%x%x%x%x%x%x%x%x(%[[^%]|]-%])|r", "%1")
+		msg = msg:gsub("^%[[^%]|]-%]:?%s*", "", 1):gsub("^%d+:%d+:?%d*%s*", "", 1)
+		if msg == before then break end
+	end
+	return strtrim(msg)
+end
+
+-- Zeilen, die nach Würfeln aussehen, aber nicht erkannt wurden (für /wuerfel log)
+local HINTS = { "bedarf", "gier", "gepasst", "passt", "wurf", "gewonnen", "gewinnt", "need", "greed", "roll", "won" }
+local function remember(msg, src)
+	local low = strlower(msg)
+	for _, h in ipairs(HINTS) do
+		if low:find(h, 1, true) then
+			local u = R.db.unknown
+			table.insert(u, 1, { t = time(), src = src, msg = msg })
+			for i = #u, 20 + 1, -1 do u[i] = nil end
+			return
+		end
+	end
+end
+
+function R:ParseLoot(msg, src)
+	if type(msg) ~= "string" or msg == "" then return end
+	msg = strip(msg)
 	for _, p in ipairs(patterns()) do
 		local caps = { msg:match(p.pat) }
 		if caps[1] then
@@ -251,7 +293,21 @@ function R:ParseLoot(msg)
 			return "fallback" .. i
 		end
 	end
+	if self.db and self.db.unknown then remember(msg, src) end
 end
+
+-- Jede Zeile nur einmal auswerten, auch wenn sie über mehrere Wege oder in mehreren Chatfenstern ankommt
+local seen, printing = {}, false
+local function feed(msg, src)
+	if printing or type(msg) ~= "string" or msg == "" or not R.db then return end
+	if msg:find(R.title, 1, true) then return end -- eigene Ausgaben
+	local key = strip(msg)
+	local now = GetTime()
+	if seen[key] and now - seen[key] < 3 then return end
+	seen[key] = now
+	R:ParseLoot(msg, src)
+end
+R.Feed = feed -- für Tests
 
 -- Zusammenfassung: Anzahl je Wahl und wie viele noch fehlen
 function R:Summary(d)
@@ -263,7 +319,23 @@ function R:Summary(d)
 end
 
 R:On("START_LOOT_ROLL", function(rollID, rollTime) R:StartRoll(rollID, rollTime) end)
-R:On("CHAT_MSG_LOOT", function(msg) R:ParseLoot(msg) end)
+-- Der Forever-Server schickt die Würfelzeilen nicht immer als Beute-Meldung (z. B. "[Beute]: ..."),
+-- darum mehrere Chat-Ereignisse und zusätzlich alles, was im Chatfenster ankommt.
+for _, ev in ipairs({ "CHAT_MSG_LOOT", "CHAT_MSG_SYSTEM", "CHAT_MSG_CHANNEL", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER",
+	"CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING", "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_MONSTER_SAY" }) do
+	R:On(ev, function(msg) feed(msg, ev) end)
+end
+local hooked = {}
+local function hookFrames()
+	for i = 1, (NUM_CHAT_WINDOWS or 10) do
+		local f = _G["ChatFrame" .. i]
+		if f and f.AddMessage and not hooked[f] then
+			hooked[f] = true
+			hooksecurefunc(f, "AddMessage", function(_, text) feed(text, "Chatfenster") end)
+		end
+	end
+end
+R:On("PLAYER_LOGIN", hookFrames)
 
 ---------------------------------------------------------------------------
 -- Testwurf: 5 erfundene Spieler, zufällige Wahl (oder gar nicht), Würfe treffen nacheinander ein.
@@ -349,6 +421,7 @@ R:On("ADDON_LOADED", function(name)
 		if db.opt[k] == nil then db.opt[k] = v end
 	end
 	db.drops = db.drops or {}
+	db.unknown = db.unknown or {}
 	-- nach dem Neuladen gibt es zu alten Runden keine Meldungen mehr
 	for _, d in ipairs(db.drops) do d.done = true end
 	db.window = db.window or {}
@@ -387,6 +460,15 @@ SlashCmdList.KABOOMROLLS = function(msg)
 	msg = strlower(strtrim(msg or ""))
 	if msg == "test" then
 		R.Call("Testwurf", R.Test, R)
+	elseif msg == "log" then
+		local u = R.db.unknown
+		if #u == 0 then R.Print("Keine unerkannten Würfelzeilen.") return end
+		printing = true
+		R.Print("Unerkannte Würfelzeilen (älteste zuerst):")
+		for i = #u, 1, -1 do
+			DEFAULT_CHAT_FRAME:AddMessage(date("%H:%M ", u[i].t) .. "<" .. tostring(u[i].src) .. "> " .. (u[i].msg:gsub("|", "||")))
+		end
+		printing = false
 	elseif msg == "leer" then
 		wipe(R.db.drops)
 		R:Fire("CHANGED")
