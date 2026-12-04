@@ -156,6 +156,7 @@ function B:Add(id, want)
 	else
 		local items = self:List().items
 		e = { id = id, cat = self:GuessCategory(id) }
+		self:IndexItem(id)
 		items[#items + 1] = e
 		e.want = want or self:Step(id)
 	end
@@ -434,72 +435,119 @@ end
 -- Vorschläge beim Tippen: Namen aus Vorschlägen, allen Listen, Rezepten, Taschen/Bank
 -- und (falls geladen) allen Gegenständen mit Preisen aus Kaboom Capital / Capital Lite.
 ---------------------------------------------------------------------------
-local nameIndex, indexAt = nil, -1e9
-local function buildIndex()
-	local seen, list = {}, {}
-	local function add(id, prio)
-		if type(id) ~= "number" or seen[id] then return end
-		local name = Kit.ItemName(id)
-		if not name then Kit.RequestItem(id) return end
-		seen[id] = true
-		list[#list + 1] = { id = id, name = name, low = Kit.NormName(name), prio = prio }
+-- Sparsam: Der Index wird einmal aufgebaut, wenn das Eingabefeld den Fokus bekommt (nicht beim Tippen).
+-- Kleine Quellen sofort, die vielen Capital-Gegenstände in Häppchen über mehrere Bilder verteilt.
+-- Beim Tippen werden keine Gegenstandsdaten nachgeladen; eine längere Eingabe sucht nur in den
+-- Treffern der kürzeren weiter.
+local index = { list = {}, seen = {}, version = 0 }
+local CHUNK = 400
+local feeder = CreateFrame("Frame")
+feeder:Hide()
+
+local function addName(id, prio, request)
+	if type(id) ~= "number" or index.seen[id] then return end
+	local name = Kit.ItemName(id)
+	if not name then
+		if request then Kit.RequestItem(id) index.retry = true end
+		return
 	end
-	for _, cat in ipairs(B.CATALOG) do for _, id in ipairs(cat.items) do add(id, 1) end end
-	for _, l in ipairs(B.db.lists) do for _, e in ipairs(l.items) do add(e.id, 1) end end
+	index.seen[id] = true
+	index.list[#index.list + 1] = { id = id, low = Kit.NormName(name), prio = prio }
+	index.version = index.version + 1
+end
+B.IndexItem = function(_, id) addName(id, 1, false) end
+
+local function smallSources()
+	for _, cat in ipairs(B.CATALOG) do for _, id in ipairs(cat.items) do addName(id, 1, true) end end
+	for _, l in ipairs(B.db.lists) do for _, e in ipairs(l.items) do addName(e.id, 1, true) end end
 	for out, r in pairs(B.db.recipes) do
-		add(out, 2)
-		for _, rg in ipairs(r.r) do add(rg.id, 3) end
+		addName(out, 2)
+		for _, rg in ipairs(r.r) do addName(rg.id, 3) end
 	end
-	for id in pairs(B.bagCount or {}) do add(id, 2) end
-	for _, b in pairs(B.db.bank) do for id in pairs(b.items or {}) do add(id, 2) end end
+	for id in pairs(B.bagCount or {}) do addName(id, 2) end
+	for _, b in pairs(B.db.bank) do for id in pairs(b.items or {}) do addName(id, 2) end end
+end
+
+-- große Quellen: nur Gegenstände, deren Name das Spiel schon kennt; nichts nachladen
+local function bigQueue()
+	local q = {}
 	local FB = _G.ScalableLoot
 	local R = FB and FB.R
 	if R then
 		for _, t in ipairs({ R.full, R.fullNeutral, R.hist }) do
-			if type(t) == "table" then for id in pairs(t) do add(id, 4) end end
+			if type(t) == "table" then for id in pairs(t) do q[#q + 1] = id end end
 		end
 	end
 	local lite = _G.KaboomCapitalLite
 	if lite and lite.db and lite.Realm then
 		local ok, r = pcall(lite.Realm, lite)
-		if ok and r and r.p then for id in pairs(r.p) do add(id, 4) end end
+		if ok and r and r.p then for id in pairs(r.p) do q[#q + 1] = id end end
 	end
-	return list
+	return q
+end
+feeder:SetScript("OnUpdate", B.SafeUpdate("Vorschläge", function(self)
+	local q, i = index.queue, index.qi or 1
+	if not q then self:Hide() return end
+	local stop = math.min(#q, i + CHUNK - 1)
+	for k = i, stop do addName(q[k], 4, false) end
+	index.qi = stop + 1
+	if index.qi > #q then index.queue, index.qi = nil, nil self:Hide() end
+end))
+
+function B:PrepareIndex()
+	if not self.db then return end
+	if not index.small or index.retry then
+		index.retry = nil
+		smallSources()
+		index.small = true
+	end
+	if not index.big then
+		index.big = true
+		index.queue, index.qi = bigQueue(), 1
+		feeder:Show()
+	end
 end
 
+local last = { text = nil, hits = nil, version = -1 }
 function B:Suggestions(text)
-	local t = GetTime()
-	if not nameIndex or t - indexAt > 30 then
-		nameIndex, indexAt = buildIndex(), t
-	end
+	self:PrepareIndex()
+	local low = Kit.NormName(text)
 	local words = {}
-	for w in Kit.NormName(text):gmatch("%S+") do words[#words + 1] = w end
+	for w in low:gmatch("%S+") do words[#words + 1] = w end
 	if #words == 0 then return {} end
+	-- weitergetippt? dann nur in den letzten Treffern suchen
+	local pool = index.list
+	if last.text and last.version == index.version and low:sub(1, #last.text) == last.text then pool = last.hits end
 	local hits = {}
-	for _, e in ipairs(nameIndex) do
+	for _, e in ipairs(pool) do
 		local ok = true
 		for _, w in ipairs(words) do
 			if not e.low:find(w, 1, true) then ok = false break end
 		end
 		if ok then hits[#hits + 1] = e end
 	end
+	last.text, last.hits, last.version = low, hits, index.version
 	local first = words[1]
-	table.sort(hits, function(a, b)
-		local sa, sb = a.low:sub(1, #first) == first, b.low:sub(1, #first) == first
-		if sa ~= sb then return sa end
-		if a.prio ~= b.prio then return a.prio < b.prio end
-		return a.low < b.low
-	end)
+	local sorted = hits
+	if #hits > 1 then
+		sorted = {}
+		for i, h in ipairs(hits) do sorted[i] = h end
+		table.sort(sorted, function(a, b)
+			local sa, sb = a.low:sub(1, #first) == first, b.low:sub(1, #first) == first
+			if sa ~= sb then return sa end
+			if a.prio ~= b.prio then return a.prio < b.prio end
+			return a.low < b.low
+		end)
+	end
 	local out = {}
-	for i = 1, math.min(10, #hits) do
-		local h = hits[i]
-		local cat = self:GuessCategory(h.id)
+	for i = 1, math.min(10, #sorted) do
+		local h = sorted[i]
 		local onList = self:Entry(h.id) and "  |cff40e040(auf der Liste)|r" or ""
-		out[i] = { text = Kit.ColoredName(h.id) .. "  |cff9d9d9d" .. cat .. "|r" .. onList, icon = Kit.ItemIcon(h.id), value = h.id }
+		out[i] = { text = Kit.ColoredName(h.id) .. "  |cff9d9d9d" .. self:GuessCategory(h.id) .. "|r" .. onList, icon = Kit.ItemIcon(h.id), value = h.id }
 	end
 	return out
 end
-function B:ForgetIndex() nameIndex = nil end
+function B:ForgetIndex() index.retry = true end
 
 ---------------------------------------------------------------------------
 -- Start

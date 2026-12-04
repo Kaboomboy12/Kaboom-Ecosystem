@@ -1,5 +1,9 @@
 # Kaboom Abenteuerrucksack – Änderungen
 
+## 0.3.1
+
+- Vorschläge beim Tippen ruckeln nicht mehr: erst ab 5 Buchstaben, erst wenn kurz Ruhe ist, Namensliste wird einmal (verteilt) vorbereitet, keine Nachladeflut mehr
+
 ## 0.3.0
 
 - Zahlen stimmen: Taschen werden selbst gezählt, die Bank wird beim Besuch gemerkt (auch später, ohne offene Bank)

@@ -1480,10 +1480,12 @@ end
 -- source(text) -> { { text, icon, value }, ... } (höchstens 10 werden gezeigt), onPick(entry).
 -- Pfeil hoch/runter wählt, Enter nimmt die markierte (sonst die erste), Esc schließt.
 -- Erst nach OnEnterPressed/OnEscapePressed des Feldes aufrufen (die werden umhüllt). Gibt das Listenfeld zurück.
+-- delay (seit 0.19.1, Standard 0,25 s): gesucht wird erst, wenn so lange keine Taste mehr kam.
 ---------------------------------------------------------------------------
 local SUGGEST_ROWS, SUGGEST_H = 10, 20
-function W.Suggest(edit, source, onPick, minChars)
+function W.Suggest(edit, source, onPick, minChars, delay)
 	minChars = minChars or 2
+	delay = delay or 0.25
 	local drop = CreateFrame("Frame", nil, UIParent)
 	drop:SetFrameStrata("FULLSCREEN_DIALOG")
 	drop:SetClampedToScreen(true)
@@ -1551,7 +1553,15 @@ function W.Suggest(edit, source, onPick, minChars)
 		drop:SetHeight(n * SUGGEST_H + 4)
 		drop:Show()
 	end
-	edit:HookScript("OnTextChanged", function(_, byUser) if byUser then update() end end)
+	-- erst suchen, wenn kurz Ruhe ist (nicht bei jedem Tastendruck); zu kurz: sofort zu, ohne Suche
+	local typed = 0
+	edit:HookScript("OnTextChanged", function(_, byUser)
+		if not byUser then return end
+		typed = typed + 1
+		if #strtrim(edit:GetText() or "") < minChars then drop:Hide() return end
+		local mine = typed
+		C_Timer.After(delay, function() if mine == typed then update() end end)
+	end)
 	edit:HookScript("OnEditFocusLost", function()
 		-- kurz warten, damit ein Klick in die Liste noch ankommt
 		C_Timer.After(0.2, function() if not edit:HasFocus() then drop:Hide() end end)
@@ -1566,6 +1576,7 @@ function W.Suggest(edit, source, onPick, minChars)
 	local enter, escape = edit:GetScript("OnEnterPressed"), edit:GetScript("OnEscapePressed")
 	edit:SetScript("OnEnterPressed", function(self, ...)
 		if drop:IsShown() and #entries > 0 then return pick(sel or 1) end
+		typed = typed + 1 -- eine noch wartende Suche verwerfen
 		if enter then return enter(self, ...) end
 	end)
 	edit:SetScript("OnEscapePressed", function(self, ...)
