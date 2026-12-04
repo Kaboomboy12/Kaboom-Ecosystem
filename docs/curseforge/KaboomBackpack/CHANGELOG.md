@@ -1,5 +1,12 @@
 # Kaboom Abenteuerrucksack – Änderungen
 
+## 0.3.0
+
+- Zahlen stimmen: Taschen werden selbst gezählt, die Bank wird beim Besuch gemerkt (auch später, ohne offene Bank)
+- Mehrere Listen: Knopf „+ Neue Liste“, Name direkt eintippen; umbenennen über das Listenmenü
+- Vorschläge beim Tippen (z. B. „erheblicher“ zeigt Heil- und Manatrank)
+- Kategorien (Fläschchen, Elixiere, Tränke, Buff-Essen, Essen & Trinken …), zuklappbar; Rechtsklick ändert die Kategorie
+
 ## 0.2.0
 
 - Einkaufen: Menge je Gegenstand selbst eintragen; der Rucksack kauft immer die günstigsten Angebote, bis die Menge erreicht ist (Massenware mit einem Klick, Einzelauktionen ein Klick je Auktion)

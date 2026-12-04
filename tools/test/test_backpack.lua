@@ -53,6 +53,7 @@ bags[-1][2] = { id = 13931, n = 20 }
 bags[-1][3] = { id = 13510, n = 2 }
 bags[-1][4] = { id = 8846, n = 7 }
 
+UnitGUID = function() return "Player-1" end
 for _, f in ipairs({ "Core", "Widgets", "Window", "Paper", "Tasks", "Hub" }) do assert(loadfile("../../KaboomKit/" .. f .. ".lua"))("KaboomKit") end
 M.fire("ADDON_LOADED", "KaboomKit")
 for _, f in ipairs({ "Core", "Data", "Bank", "Shop", "UI" }) do assert(loadfile("../../KaboomBackpack/" .. f .. ".lua"))("KaboomBackpack") end
@@ -64,6 +65,7 @@ local function show(tag)
 	for _, s in ipairs(B:Statuses()) do t[#t + 1] = ("%d:%d/%d bank%d post%d fehlt%d"):format(s.id, s.bags, s.want, s.bank, s.post, s.missing) end
 	print(tag, table.concat(t, " | "))
 end
+M.fire("PLAYER_ENTERING_WORLD")
 B:Add(13931)              -- Essen: Schritt = Stapel 20
 B:Change(13931, 1)        -- 40
 B:Add(13510)              -- Fläschchen: 1
@@ -146,8 +148,33 @@ for _, o in ipairs(M.objs) do
 end
 B:NewList("MC") B:CopyList() B:DeleteList(2) B:RenameList(1, "BWL")
 print("Listen", #B:Lists(), B:List().name)
+B:SelectList(1)
+B:AskListName("new") _G.KaboomBackpackFrame:GetChildren() -- Feld offen
+for _, o in ipairs(M.objs) do if o.mode == "new" then o:SetText("Geschmolzener Kern") M.run(o, "OnEnterPressed") end end
+print("Listen nach Neu", #B:Lists(), B:List().name)
+B:SelectList(1)
+print("Bank bekannt", B:BankKnown(), "Bank Suppe", B:BankCount(13931))
+for _, r in ipairs(B:Grouped()) do print(" Gruppe", r.head or "", r.id or "", r.missing or "", r.collapsed) end
+for _, e in ipairs(B:Suggestions("erhebl")) do print(" Vorschlag", e.value, e.text) end
+for _, e in ipairs(B:Suggestions("flä tit")) do print(" Vorschlag2", e.value, e.text) end
+B:ToggleCollapsed("Tränke")
+for _, r in ipairs(B:Grouped()) do print(" Gruppe zu", r.head or "", r.id or "") end
+B:SetCategory(13510, "Sonstiges")
+print("Kategorie", B:CategoryOf(B:Entry(13510)))
 SlashCmdList.KABOOMBACKPACK("13446")
 B:Help()
+
+B:ShowPage("pack")
+local add
+for _, o in ipairs(M.objs) do if o._type == "EditBox" and o._scripts.OnArrowPressed then add = o end end
+add:SetFocus() add:SetText("erhebl")
+M.run(add, "OnTextChanged", true)
+local shown = 0
+for _, o in ipairs(M.objs) do if o._props.Text and type(o._props.Text[1])=="string" and o._props.Text[1]:find("Erheblicher") and o._parent and o._parent._parent and o._parent._parent._props.FrameStrata then shown = shown + 1 end end
+print("Vorschlagszeilen", shown)
+M.run(add, "OnArrowPressed", "DOWN")
+M.run(add, "OnEnterPressed")
+print("nach Enter Liste hat", #B:List().items)
 print("Chat:") for _, c in ipairs(M.chat or {}) do print(" ", c) end
 print("errors", #(KaboomKitDB.errors or {}))
 for _, e in ipairs(KaboomKitDB.errors or {}) do print(e.where, e.msg) end
