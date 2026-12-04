@@ -12,7 +12,7 @@ if type(Kit) ~= "table" or not Kit.NewAddon then return end
 local W = FB.W
 local KA = Kit.NewAddon("KaboomCapital", {
 	title = "Kaboom Capital",
-	desc = "Auktionshaus-Analyse: Preise und Verlauf, Portfolio, Kaufgelegenheiten, Preiswarnung, Tooltip.",
+	desc = "Auktionshaus-Analyse: Preise und Verlauf, Portfolio, Kauf- und Verkaufsgelegenheiten, Preiswarnung, Tooltip.",
 	icon = "Interface\\Icons\\INV_Misc_Coin_02",
 	open = function() if FB.ShowWindow then FB:ShowWindow() end end,
 })

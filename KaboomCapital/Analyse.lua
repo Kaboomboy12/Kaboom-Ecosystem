@@ -417,6 +417,35 @@ for _, l in ipairs(lines) do out[#out + 1] = { dealEmpty = true, text = l } end
 end
 end
 end
+-- Verkaufsgelegenheiten: Preis deutlich über dem Schnitt, eigener Bestand zuerst (seit 1.4.0)
+if not searching and FB.opt.deals ~= false then
+local sells, sst = H:Deals(25, FB.opt.dealRange, FB.opt.dealScope, "up")
+out[#out + 1] = { head = true, sells = true, section = 7, key = "sells", name = "Verkaufsgelegenheiten", n = #sells, open = not A.sellsClosed }
+if not A.sellsClosed then
+local maxOff = math.max(0, #sells - 5)
+A.sellOffset = math.max(0, math.min(A.sellOffset or 0, maxOff))
+A.sellMax = maxOff
+for i = A.sellOffset + 1, math.min(#sells, A.sellOffset + 5) do
+local d = sells[i]
+out[#out + 1] = { deal = d, sell = true, itemID = d.itemID, rank = i }
+end
+if #sells > 5 then
+out[#out + 1] = { dealEmpty = true, dealScroll = true, sell = true, text = string.format("%d–%d von %d · Mausrad hier zum Blättern", A.sellOffset + 1, math.min(#sells, A.sellOffset + 5), #sells) }
+end
+if #sells == 0 then
+sst = sst or { fresh = 0, hist = 0 }
+local lines
+if sst.fresh == 0 then
+lines = { "Keine frischen Preise (höchstens 6 Std. alt).", "Öffne das AH und drücke „Alles scannen“." }
+elseif sst.hist == 0 then
+lines = { "Noch zu wenig Verlauf für den Vergleich." }
+else
+lines = { "Nichts mindestens 15 % über Schnitt.", FB.Num(sst.hist) .. " von " .. FB.Num(sst.fresh) .. " mit frischem Preis geprüft." }
+end
+for _, l in ipairs(lines) do out[#out + 1] = { dealEmpty = true, sell = true, text = l } end
+end
+end
+end
 if not searching then
 local alerts, hit = A.Alerts()
 out[#out + 1] = { head = true, alerts = true, section = 7, key = "alerts", name = "Preiswarnung", n = hit, total = #alerts, open = not A.alertsClosed }
@@ -553,6 +582,13 @@ r.extra:Hide()
 r:EnableMouseWheel(true)
 r:SetScript("OnMouseWheel", function(self, delta)
 local it = self.item
+if it and (it.deal or it.dealScroll) and it.sell then
+if (A.sellMax or 0) > 0 then
+A.sellOffset = math.max(0, math.min(A.sellMax, (A.sellOffset or 0) - delta))
+A.dirtyList = true
+end
+return
+end
 if it and (it.deal or it.dealScroll) and (A.dealMax or 0) > 0 then
 A.dealOffset = math.max(0, math.min(A.dealMax, (A.dealOffset or 0) - delta))
 A.dirtyList = true
@@ -573,6 +609,11 @@ end
 if it.spacer or it.dealEmpty then return end
 if it.deals then
 A.dealsClosed = not A.dealsClosed or nil
+A.dirtyList = true
+return
+end
+if it.sells then
+A.sellsClosed = not A.sellsClosed or nil
 A.dirtyList = true
 return
 end
@@ -627,6 +668,14 @@ GameTooltip:AddLine("Alle Gegenstände mit Preiswarnung: Spalten Preiswarnung, a
 GameTooltip:Show()
 return
 end
+if self.item.sells or (self.item.dealEmpty and self.item.sell) then
+GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+GameTooltip:AddLine("Verkaufsgelegenheiten")
+GameTooltip:AddLine("Gegenstände, deren Preis jetzt ungewöhnlich hoch über dem Schnitt der letzten 24 Std oder 7 Tage liegt (rechts umschaltbar). Was du besitzt (Taschen, Bank, Post aller Charaktere), steht oben, mit dem möglichen Erlös nach 5 % AH-Gebühr. „Liste“ prüft deine Gegenstände und deinen Bestand, „Alle“ zusätzlich wertvolle Gegenstände aus dem Komplettscan. Es wird nichts verkauft.", 1, 1, 1, true)
+GameTooltip:AddLine("Bedingungen: Preis höchstens 6 Std. alt, mindestens 5 im Angebot, mindestens 10 Silber, mindestens 15 % über Schnitt (bei „Alle“ 30 %). Ein hoher Preis bei wenig Angebot kann schnell wieder fallen.", 0.8, 0.8, 0.8, true)
+GameTooltip:Show()
+return
+end
 if self.item.deals or self.item.dealEmpty then
 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 GameTooltip:AddLine("Kaufgelegenheiten")
@@ -655,7 +704,16 @@ GameTooltip:AddLine(" ")
 GameTooltip:AddDoubleLine("Jetzt", FB.MoneyPlain(d.p), 1, 0.82, 0, 1, 1, 1)
 GameTooltip:AddDoubleLine((FB.opt.dealRange == "24h" and "Schnitt 24 Std" or ("Schnitt " .. d.days .. " Tage")) .. (d.src == "auc" and " (Auctionator)" or ""), FB.MoneyPlain(d.ref), 1, 0.82, 0, 1, 1, 1)
 GameTooltip:AddDoubleLine("Im Angebot", FB.Num(d.q or 0) .. " St.", 1, 0.82, 0, 1, 1, 1)
-GameTooltip:AddLine(FB:FindAnalyse(d.itemID) and "Klick: öffnen · Rechtsklick: Im AH kaufen" or "Nicht auf deiner Liste. Klick: Menü (zur Liste hinzufügen, Im AH kaufen)", 0.6, 0.6, 0.6, true)
+if d.sell then
+GameTooltip:AddDoubleLine("Über Schnitt", "+" .. A.ShortPct(d.drop):gsub("^%+", ""), 1, 0.82, 0, 0.25, 1, 0.25)
+if d.own then
+GameTooltip:AddDoubleLine("Dein Bestand", FB.Num(d.own) .. " St.", 1, 0.82, 0, 1, 1, 1)
+GameTooltip:AddDoubleLine("Erlös nach 5 % Gebühr", FB.MoneyPlain(d.proceeds), 1, 0.82, 0, 1, 1, 1)
+else
+GameTooltip:AddLine("Nicht in deinem Bestand.", 0.6, 0.6, 0.6)
+end
+end
+GameTooltip:AddLine(FB:FindAnalyse(d.itemID) and "Klick: öffnen · Rechtsklick: Menü" or "Nicht auf deiner Liste. Klick: Menü (zur Liste hinzufügen, Im AH kaufen)", 0.6, 0.6, 0.6, true)
 end
 GameTooltip:Show()
 end)
@@ -725,6 +783,17 @@ r.headCount:SetText((e.n > 0 and ("|cff40ff40" .. e.n .. "|r") or "0") .. "|cff9
 r.sort:Hide()
 return
 end
+if e.sells then
+r.bg:SetColorTexture(0.12, 0.26, 0.12, 0.95)
+r.headText:SetText("|cff8fe08fVerkaufsgelegenheiten|r")
+r.headCount:SetText("")
+r.sort:Hide()
+r.range:Show()
+r.range.text:SetText(FB.opt.dealRange == "24h" and "24 Std" or "7 Tage")
+r.scope:Show()
+r.scope.text:SetText(FB.opt.dealScope == "all" and "|cffff9933Alle|r" or "Liste")
+return
+end
 if e.deals then
 r.bg:SetColorTexture(0.10, 0.22, 0.30, 0.95)
 r.headText:SetText("|cff7fd4ffKaufgelegenheiten|r")
@@ -781,7 +850,16 @@ if e.deal then
 r.check:Hide()
 r.bg:SetColorTexture(unpack(C.rowAlt))
 r.value:SetText(A.ShortPrice(e.deal.p))
+if e.sell then
+r.change:SetText("|cff40ff40+" .. A.ShortPct(e.deal.drop):gsub("^%+", "") .. "|r")
+if e.deal.own then
+r.name:SetPoint("RIGHT", -176, 0)
+r.extra:Show()
+r.extra:SetText("|cffffd100" .. A.ShortPrice(e.deal.proceeds) .. "|r")
+end
+else
 r.change:SetText("|cffff6060" .. A.ShortPct(e.deal.drop) .. "|r")
+end
 local qual = C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id)
 local qc = qual and _G.ITEM_QUALITY_COLORS and _G.ITEM_QUALITY_COLORS[qual]
 local nm = e.name or FB.ItemName(id) or ("item:" .. id)
