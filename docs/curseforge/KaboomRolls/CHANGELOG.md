@@ -1,5 +1,9 @@
 # Kaboom Greed/Need Observer – Änderungen
 
+## 0.3.1
+
+- Erkennt jetzt die deutschen Beute-Meldungen des Forever-Servers (Gier/Bedarf ausgewählt, Wurf, Gewonnen von …), auch mit „[Beute]:“ davor
+
 ## 0.3.0 – erste Veröffentlichung
 
 - Fenster zur Würfelrunde bei Gruppenbeute: Bedarf, Gier, Entzaubern, Passen, Wurf und Gewinner
