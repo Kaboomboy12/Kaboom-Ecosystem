@@ -1,329 +1,418 @@
+-- Kaboom Capital: Zusatzzeilen im Gegenstands-Tooltip.
+-- Liest nur gespeicherte Daten (Verlauf, Bestände, eigene Geschäfte), fragt nie das Auktionshaus.
+-- Welche Zeilen erscheinen und in welcher Reihenfolge, steht in FB.opt.tooltip.lines = { { key, on } }.
 local FB = ScalableLoot
-local H = FB.History
-local T = {}
-FB.Tooltip = T
-local function labelRGB()
-local key = FB.opt.tooltip.labelColor
-for _, lc in ipairs(FB.LABEL_COLORS or {}) do
-if lc.key == key then return lc.rgb end
+local History = FB.History
+local Tip = {}
+FB.Tooltip = Tip
+
+local GREY, GREEN, RED = "|cff9d9d9d", "|cff40ff40", "|cffff6060"
+local SUB_LABEL, SUB_VALUE = "|cffbfbfbf", "|cffd0d0d0"
+local DIVIDER = "|cff3a4560- - - - - - - - - -|r"
+local BRAND = "|cffffd100Kaboom Capital|r"
+local AH_CUT = 0.95 -- Erlös nach 5 % Gebühr
+
+-- Beschriftungen der Zeilen (auch für die Optionen)
+FB.TOOLTIP_LABELS = {}
+for key, text in pairs({
+	kurs = "Kurs jetzt",
+	avg7 = "Ø 7 Tage",
+	avg30 = "Ø 30 Tage",
+	range7 = "Tief / Hoch 7 Tage",
+	stock = "Bestand",
+	cheap = "Billigste Zeit",
+	age = "Stand",
+	wish = "Preiswarnung",
+	vendor = "Händler",
+	overvendor = "AH statt Händler",
+	trend = "Trend 14 Tage",
+	inv = "Dein Bestand",
+	worth = "Wert",
+	breakeven = "Deine Kosten",
+	usedin = "Verwendet in",
+	tags = "Tags",
+	ekavg = "Ø Einkauf",
+	vkavg = "Ø Verkauf",
+	ekqty = "Eingekauft",
+	vkqty = "Verkauft",
+	profit = "Gewinn je Stück",
+}) do FB.TOOLTIP_LABELS[key] = text end
+local TRADE_LINES = { ekavg = true, vkavg = true, ekqty = true, vkqty = true, profit = true }
+
+local function labelColorCode()
+	local rgb = { 0.64, 0.67, 0.73 }
+	local want = FB.opt.tooltip.labelColor
+	for _, c in ipairs(FB.LABEL_COLORS or {}) do
+		if c.key == want then rgb = c.rgb break end
+	end
+	return string.format("|cff%02x%02x%02x", math.floor(rgb[1] * 255), math.floor(rgb[2] * 255), math.floor(rgb[3] * 255))
 end
-return { 0.64, 0.67, 0.73 }
+
+local function gold(copper)
+	if not copper then return nil end
+	return FB.opt.tooltip.coins and FB.MoneyColored(copper) or FB.MoneyPlain(copper)
 end
-local function moneyText(v)
-if not v then return nil end
-if FB.opt.tooltip.coins then return FB.MoneyColored(v) end
-return FB.MoneyPlain(v)
+local function signedGold(copper)
+	return (copper >= 0 and GREEN .. "+" or RED .. "-") .. FB.MoneyPlain(math.abs(copper)) .. "|r"
 end
-local function tracked(id)
-return FB:FindAnalyse(id) or FB.Trades:Has(id)
+local function vendorSell(id) return select(11, FB.GetItemInfo(id)) end
+local function houseName(house)
+	if house == "neutral" then return "Neutral" end
+	return select(2, UnitFactionGroup("player")) or "Fraktion"
 end
-function T:Build(id, stack)
-local o = FB.opt.tooltip
-local out = {}
-if not (FB.R and id) then return out end
-local mult = 1
-if stack then mult = math.max(1, FB.MaxStack(id) or 1) end
--- Preis aus dem gewählten Auktionshaus; hat es keinen, das andere nehmen,
--- damit der Tooltip nicht leer bleibt, nur weil zuletzt das neutrale AH offen war.
-local house = H.house or "faction"
-local other = house == "neutral" and "faction" or "neutral"
-local price, priceAt, priceQ = H:Price(id, house)
-local p2 = H:Price(id, other)
-if not price and p2 then
-house, other = other, house
-price, priceAt, priceQ = H:Price(id, house)
-p2 = H:Price(id, other)
+
+---------------------------------------------------------------------------
+-- Zeilen bauen. ctx enthält alles, was mehrere Zeilen brauchen; jede Funktion liefert
+-- einen Wert (Text) oder fügt selbst Zeilen über ctx.add hinzu.
+---------------------------------------------------------------------------
+local producers = {}
+
+producers.kurs = function(c)
+	if not c.price then return nil end
+	local text = c.per(c.price)
+	if c.otherPrice then
+		text = text .. " " .. GREY .. houseName(c.house) .. "|r   " .. c.per(c.otherPrice) .. " " .. GREY .. houseName(c.other) .. "|r"
+	end
+	return text
 end
-local function short(h) return h == "neutral" and "Neutral" or (select(2, UnitFactionGroup("player")) or "Fraktion") end
-local I = FB.Inventory
-local s7 = H:Stats(id, 168, house)
-local s30
-local entry = FB:FindAnalyse(id)
-local trades
-local values = {}
-local function m(v) return v and moneyText(v * mult) or nil end
-local function q(v) return v and (FB.Num(v * mult) .. " St.") or nil end
-for _, l in ipairs(o.lines) do
-if l.on then
-local k, v = l.key, nil
-if k == "kurs" then
-if price then
-v = m(price) .. (p2 and (" |cff9d9d9d" .. short(house) .. "|r   " .. m(p2) .. " |cff9d9d9d" .. short(other) .. "|r") or "")
+producers.avg7 = function(c) return c.per(c.week().avg) end
+producers.avg30 = function(c) return c.per(History:Stats(c.id, 720, c.house).avg) end
+producers.range7 = function(c)
+	local w = c.week()
+	if w.low and w.high then return c.per(w.low) .. " / " .. c.per(w.high) end
 end
-elseif k == "avg7" then
-v = m(s7.avg)
-elseif k == "avg30" then
-s30 = s30 or H:Stats(id, 720, house)
-v = m(s30.avg)
-elseif k == "range7" then
-if s7.low and s7.high then v = m(s7.low) .. " / " .. m(s7.high) end
-elseif k == "stock" then
-if priceQ then
-local _, qs = H:Daily(id, 7, house)
-local sum, n = 0, 0
-for _, x in pairs(qs) do if type(x) == "number" then sum, n = sum + x, n + 1 end end
-v = FB.Num(priceQ) .. " St." .. (n > 1 and ("  |cff9d9d9dØ " .. FB.Num(sum / n) .. "|r") or "")
+producers.stock = function(c)
+	if not c.supply then return nil end
+	local _, perDay = History:Daily(c.id, 7, c.house)
+	local total, days = 0, 0
+	for _, n in pairs(perDay) do
+		if type(n) == "number" then total, days = total + n, days + 1 end
+	end
+	local text = FB.Num(c.supply) .. " St."
+	if days > 1 then text = text .. "  " .. GREY .. "Ø " .. FB.Num(total / days) .. "|r" end
+	return text
 end
-elseif k == "cheap" then
-local p = H:Profile(id, house)
-v = p.cheap and p.cheap.label or nil
-elseif k == "age" then
-v = priceAt and FB.Ago(time() - priceAt) or nil
-elseif k == "wish" then
-v = entry and (entry.wish or 0) > 0 and m(entry.wish) or nil
-elseif k == "vendor" then
-local sell = select(11, FB.GetItemInfo(id))
-v = (sell and sell > 0) and m(sell) or nil
-elseif k == "overvendor" then
-local sell = select(11, FB.GetItemInfo(id))
-if price and sell and sell > 0 then
-local d = price * 0.95 - sell
-v = (d >= 0 and "|cff40ff40+" or "|cffff6060-") .. FB.MoneyPlain(math.abs(d * mult)) .. "|r" .. (d >= 0 and "  |cff9d9d9dlieber ins AH|r" or "  |cff9d9d9dlieber zum Händler|r")
+producers.cheap = function(c)
+	local prof = History:Profile(c.id, c.house)
+	return prof.cheap and prof.cheap.label or nil
 end
-elseif k == "trend" then
-local days = H:Daily(id, 14, house)
-local first, last, cnt = nil, nil, 0
-for i = 1, 14 do if days[i] then first = first or days[i] last = days[i] cnt = cnt + 1 end end
-if cnt >= 2 and first > 0 then
-local pc = (last - first) / first * 100
-local col = math.abs(pc) < 0.05 and "|cff9d9d9d" or (pc > 0 and "|cff40ff40" or "|cffff6060")
-values[#values + 1] = { key = k, label = FB.TOOLTIP_LABELS[k], value = col .. FB.Pct(pc) .. "|r", spark = days }
+producers.age = function(c) return c.seenAt and FB.Ago(time() - c.seenAt) or nil end
+producers.wish = function(c)
+	local wish = c.entry and c.entry.wish
+	if wish and wish > 0 then return c.per(wish) end
 end
-elseif k == "inv" then
-local where, total = I:Where(id)
-if total > 0 then
-values[#values + 1] = { key = k, label = FB.TOOLTIP_LABELS[k], value = FB.Num(total) .. " St." }
-for _, b in ipairs(where) do
-local parts = {}
-if b.bags > 0 then parts[#parts + 1] = "Taschen " .. FB.Num(b.bags) end
-if b.bank > 0 then parts[#parts + 1] = "Bank " .. FB.Num(b.bank) end
-if b.mail > 0 then parts[#parts + 1] = "Post " .. FB.Num(b.mail) end
-if b.ah > 0 then parts[#parts + 1] = "AH " .. FB.Num(b.ah) end
-values[#values + 1] = { key = k, label = "   " .. I.CharColored(b.key), value = "|cffd0d0d0" .. table.concat(parts, " · ") .. "|r", sub = true }
+producers.vendor = function(c)
+	local sell = vendorSell(c.id)
+	if sell and sell > 0 then return c.per(sell) end
 end
+producers.overvendor = function(c)
+	local sell = vendorSell(c.id)
+	if not (c.price and sell and sell > 0) then return nil end
+	local diff = c.price * AH_CUT - sell
+	local hint = diff >= 0 and "lieber ins AH" or "lieber zum Händler"
+	return signedGold(diff * c.mult) .. "  " .. GREY .. hint .. "|r"
 end
-elseif k == "worth" then
-local _, total = I:Where(id)
-if total > 0 and price then v = FB.Num(total) .. " St. = " .. moneyText(price * total) end
-elseif k == "breakeven" then
-local c = FB.Trades:Cost(id)
-if c then
-local _, total = I:Where(id)
-local cover = math.min(c.held, total or 0)
-local note = ""
-if (total or 0) > 0 and cover < total then
-note = "  |cff9d9d9d(" .. FB.Num(cover) .. " von " .. FB.Num(total) .. " gekauft)|r"
+producers.trend = function(c)
+	local days = History:Daily(c.id, 14, c.house)
+	local first, last, seen = nil, nil, 0
+	for i = 1, 14 do
+		local v = days[i]
+		if v then
+			first = first or v
+			last, seen = v, seen + 1
+		end
+	end
+	if seen < 2 or first <= 0 then return nil end
+	local change = (last - first) / first * 100
+	local col = GREY
+	if math.abs(change) >= 0.05 then col = change > 0 and GREEN or RED end
+	c.add({ key = "trend", label = FB.TOOLTIP_LABELS.trend, value = col .. FB.Pct(change) .. "|r", spark = days })
 end
-values[#values + 1] = { key = k, label = FB.TOOLTIP_LABELS[k], value = m(c.avg) .. (stack and "" or " |cff9d9d9dpro Stück|r") .. note }
-local be = c.avg / 0.95
-local col = ""
-if price then col = price >= be and "|cff40ff40" or "|cffff6060" end
-local vs = ""
-if price then
-local d = (price - be) / be * 100
-vs = "  |cff9d9d9dAH " .. (d >= 0 and "+" or "") .. string.format("%.0f", d) .. " %|r"
+producers.inv = function(c)
+	local places, total = c.owned()
+	if total <= 0 then return nil end
+	c.add({ key = "inv", label = FB.TOOLTIP_LABELS.inv, value = FB.Num(total) .. " St." })
+	for _, p in ipairs(places) do
+		local bits = {}
+		local function put(n, word) if n > 0 then bits[#bits + 1] = word .. " " .. FB.Num(n) end end
+		put(p.bags, "Taschen") put(p.bank, "Bank") put(p.mail, "Post") put(p.ah, "AH")
+		c.add({ key = "inv", sub = true, label = "   " .. FB.Inventory.CharColored(p.key), value = SUB_VALUE .. table.concat(bits, " · ") .. "|r" })
+	end
 end
-values[#values + 1] = { key = k, label = "Gewinnschwelle", value = col .. moneyText(be * mult) .. (col ~= "" and "|r" or "") .. vs }
+producers.worth = function(c)
+	local _, total = c.owned()
+	if total > 0 and c.price then return FB.Num(total) .. " St. = " .. gold(c.price * total) end
 end
-elseif k == "usedin" then
-local list = I:UsedIn(id)
-if list and #list > 0 then
-values[#values + 1] = { key = k, label = FB.TOOLTIP_LABELS[k], value = #list .. (#list == 1 and " Rezept" or " Rezepte") }
-for i, r in ipairs(list) do
-if i > 4 then
-values[#values + 1] = { key = k, label = "   |cff9d9d9d... und " .. (#list - 4) .. " weitere|r", value = "", sub = true }
-break
+producers.breakeven = function(c)
+	local cost = FB.Trades:Cost(c.id)
+	if not cost then return nil end
+	local _, total = c.owned()
+	total = total or 0
+	local bought = math.min(cost.held, total)
+	local note = ""
+	if total > 0 and bought < total then
+		note = "  " .. GREY .. "(" .. FB.Num(bought) .. " von " .. FB.Num(total) .. " gekauft)|r"
+	end
+	c.add({ key = "breakeven", label = FB.TOOLTIP_LABELS.breakeven, value = c.per(cost.avg) .. (c.stack and "" or " " .. GREY .. "pro Stück|r") .. note })
+	-- ab diesem AH-Preis bleibt nach der Gebühr der Einkaufspreis übrig
+	local threshold = cost.avg / AH_CUT
+	local open, close, compare = "", "", ""
+	if c.price then
+		open, close = (c.price >= threshold and GREEN or RED), "|r"
+		local pct = (c.price - threshold) / threshold * 100
+		compare = "  " .. GREY .. "AH " .. (pct >= 0 and "+" or "") .. string.format("%.0f", pct) .. " %|r"
+	end
+	c.add({ key = "breakeven", label = "Gewinnschwelle", value = open .. gold(threshold * c.mult) .. close .. compare })
 end
-values[#values + 1] = { key = k, label = "   " .. r.n, value = "|cff9d9d9d" .. (r.p or "") .. "|r", sub = true }
+producers.usedin = function(c)
+	local recipes = FB.Inventory:UsedIn(c.id)
+	if not recipes or #recipes == 0 then return nil end
+	c.add({ key = "usedin", label = FB.TOOLTIP_LABELS.usedin, value = #recipes .. (#recipes == 1 and " Rezept" or " Rezepte") })
+	local SHOW = 4
+	for i = 1, math.min(#recipes, SHOW) do
+		c.add({ key = "usedin", sub = true, label = "   " .. recipes[i].n, value = GREY .. (recipes[i].p or "") .. "|r" })
+	end
+	if #recipes > SHOW then
+		c.add({ key = "usedin", sub = true, label = "   " .. GREY .. "... und " .. (#recipes - SHOW) .. " weitere|r", value = "" })
+	end
 end
+producers.tags = function(c)
+	local text = c.entry and FB:TagText(c.entry, ", ")
+	if text and text ~= "" then return text end
 end
-elseif k == "tags" then
-local t = entry and FB:TagText(entry, ", ")
-v = (t and t ~= "") and t or nil
-else
-trades = trades or FB.Trades:Summary(id)
-if k == "ekavg" then v = m(trades.buyAvg)
-elseif k == "vkavg" then v = m(trades.sellAvg)
-elseif k == "ekqty" then
-if trades.buyQ > 0 then v = FB.Num(trades.buyQ) .. " St. für " .. moneyText(trades.buyM) end
-elseif k == "vkqty" then
-if trades.sellQ > 0 then v = FB.Num(trades.sellQ) .. " St. für " .. moneyText(trades.sellM) end
-elseif k == "profit" then
-if trades.profit then
-local val = trades.profit * mult
-v = (val >= 0 and "|cff40ff40+" or "|cffff6060-") .. FB.MoneyPlain(math.abs(val)) .. "|r"
+producers.ekavg = function(c) return c.per(c.deals().buyAvg) end
+producers.vkavg = function(c) return c.per(c.deals().sellAvg) end
+producers.ekqty = function(c)
+	local d = c.deals()
+	if d.buyQ > 0 then return FB.Num(d.buyQ) .. " St. für " .. gold(d.buyM) end
 end
+producers.vkqty = function(c)
+	local d = c.deals()
+	if d.sellQ > 0 then return FB.Num(d.sellQ) .. " St. für " .. gold(d.sellM) end
 end
+producers.profit = function(c)
+	local p = c.deals().profit
+	if p then return signedGold(p * c.mult) end
 end
-if v then values[#values + 1] = { key = k, label = FB.TOOLTIP_LABELS[k], value = v } end
+
+-- Liefert { {links, rechts}, ..., { spark = Tageswerte } } für den Tooltip
+function Tip:Build(id, stack)
+	local rows = {}
+	if not (FB.R and id) then return rows end
+	local opt = FB.opt.tooltip
+	local ctx = { id = id, stack = stack, mult = stack and math.max(1, FB.MaxStack(id) or 1) or 1, entry = FB:FindAnalyse(id) }
+	function ctx.per(v) return v and gold(v * ctx.mult) or nil end
+
+	-- Preis aus dem zuletzt genutzten AH; fehlt er dort, das andere nehmen
+	local house = History.house or "faction"
+	local other = house == "neutral" and "faction" or "neutral"
+	if not History:Price(id, house) and History:Price(id, other) then house, other = other, house end
+	ctx.house, ctx.other = house, other
+	ctx.price, ctx.seenAt, ctx.supply = History:Price(id, house)
+	ctx.otherPrice = History:Price(id, other)
+
+	local weekStats, tradeSum, ownedPlaces, ownedTotal
+	function ctx.week() weekStats = weekStats or History:Stats(id, 168, house) return weekStats end
+	function ctx.deals() tradeSum = tradeSum or FB.Trades:Summary(id) return tradeSum end
+	function ctx.owned()
+		if not ownedPlaces then ownedPlaces, ownedTotal = FB.Inventory:Where(id) end
+		return ownedPlaces, ownedTotal
+	end
+	ctx.week() -- wie bisher immer berechnet
+
+	local items = {}
+	function ctx.add(item) items[#items + 1] = item end
+	for _, line in ipairs(opt.lines) do
+		local make = line.on and producers[line.key]
+		if make then
+			local value = make(ctx)
+			if value then ctx.add({ key = line.key, label = FB.TOOLTIP_LABELS[line.key], value = value }) end
+		end
+	end
+	if #items == 0 then return rows end
+
+	local lc = labelColorCode()
+	if opt.compact then
+		local parts = {}
+		for _, it in ipairs(items) do
+			if not it.sub then parts[#parts + 1] = lc .. it.label .. "|r " .. it.value end
+		end
+		local head = ""
+		if opt.header then head = BRAND .. (stack and (" (Stapel " .. ctx.mult .. ")") or "") .. ": " end
+		rows[1] = { head .. table.concat(parts, "  ·  ") }
+		return rows
+	end
+	if opt.header then
+		rows[#rows + 1] = { BRAND .. (stack and ("  " .. GREY .. "Stapel (" .. ctx.mult .. ")|r") or "") }
+	end
+	local divided = false
+	for i, it in ipairs(items) do
+		if opt.sep and not divided and i > 1 and TRADE_LINES[it.key] then
+			rows[#rows + 1] = { DIVIDER }
+			divided = true
+		end
+		rows[#rows + 1] = { (it.sub and SUB_LABEL or lc) .. it.label .. "|r", it.value }
+		if it.spark then rows[#rows + 1] = { spark = it.spark } end
+	end
+	return rows
 end
-end
-if #values == 0 then return out end
-local rgb = labelRGB()
-local lc = string.format("|cff%02x%02x%02x", math.floor(rgb[1] * 255), math.floor(rgb[2] * 255), math.floor(rgb[3] * 255))
-if o.compact then
-local parts = {}
-for _, x in ipairs(values) do if not x.sub then parts[#parts + 1] = lc .. x.label .. "|r " .. x.value end end
-local head = o.header and ("|cffffd100Kaboom Capital|r" .. (stack and (" (Stapel " .. mult .. ")") or "") .. ": ") or ""
-out[1] = { head .. table.concat(parts, "  ·  ") }
-return out
-end
-if o.header then
-out[#out + 1] = { "|cffffd100Kaboom Capital|r" .. (stack and ("  |cff9d9d9dStapel (" .. mult .. ")|r") or "") }
-end
-local tradeKeys = { ekavg = true, vkavg = true, ekqty = true, vkqty = true, profit = true }
-local sepDone = false
-for i, x in ipairs(values) do
-if o.sep and not sepDone and tradeKeys[x.key] and i > 1 then
-out[#out + 1] = { "|cff3a4560- - - - - - - - - -|r" }
-sepDone = true
-end
-if x.sub then
-out[#out + 1] = { "|cffbfbfbf" .. x.label .. "|r", x.value }
-else
-out[#out + 1] = { lc .. x.label .. "|r", x.value }
-end
-if x.spark then out[#out + 1] = { spark = x.spark } end
-end
-return out
-end
-FB.TOOLTIP_LABELS = {
-vendor = "Händler", overvendor = "AH statt Händler", trend = "Trend 14 Tage", inv = "Dein Bestand",
-worth = "Wert", breakeven = "Deine Kosten", usedin = "Verwendet in",
-kurs = "Kurs jetzt", avg7 = "Ø 7 Tage", avg30 = "Ø 30 Tage", range7 = "Tief / Hoch 7 Tage",
-stock = "Bestand", cheap = "Billigste Zeit", age = "Stand", wish = "Preiswarnung",
-tags = "Tags", ekavg = "Ø Einkauf", vkavg = "Ø Verkauf", ekqty = "Eingekauft", vkqty = "Verkauft",
-profit = "Gewinn je Stück",
-}
-local function stackKeyDown(o)
-if o.when == "shift" then return IsAltKeyDown() end
-return IsShiftKeyDown()
-end
--- Zähler für den Fehlerbericht: wie oft wurde der Tooltip gefragt, wie oft ergänzt, warum nicht
-T.stat = { calls = 0, added = 0, skip = {} }
-local function skip(why)
-T.stat.skip[why] = (T.stat.skip[why] or 0) + 1
-T.stat.last = why
-end
-local function addTo(tooltip, id)
-local st = T.stat
-st.calls = st.calls + 1
-if not FB.opt then return skip("Einstellungen fehlen") end
-if not FB.R then return skip("noch nicht eingeloggt") end
-if not id then return skip("kein Gegenstand") end
-local o = FB.opt.tooltip
-if o.when == "never" then return skip("Einstellung: nie") end
-if o.when == "shift" and not IsShiftKeyDown() then return skip("Einstellung: nur mit Umschalttaste") end
-local anyOn = false
-for _, l in ipairs(o.lines) do if l.on then anyOn = true break end end
-if not anyOn then return skip("alle Zeilen ausgeschaltet") end
-if o.onlyTracked and not tracked(id) then return skip("nur Gegenstände der Liste") end
-local lines = T:Build(id, o.stack and stackKeyDown(o))
-if #lines == 0 then return skip("keine Daten zum Gegenstand") end
-tooltip:AddLine(" ")
-for _, l in ipairs(lines) do
-if l.spark then
-T.AddSpark(tooltip, l.spark)
-elseif l[2] then
-tooltip:AddDoubleLine(l[1], l[2], 1, 1, 1, 1, 1, 1)
-else
-tooltip:AddLine(l[1], 1, 1, 1, true)
-end
-end
-tooltip:Show()
-st.added = st.added + 1
-st.last = "ergänzt"
-end
-local sparks = {}
+
+---------------------------------------------------------------------------
+-- Kleines Balkendiagramm (Trend) direkt im Tooltip
+---------------------------------------------------------------------------
 local SPARK_W, SPARK_H = 140, 22
-function T.AddSpark(tooltip, vals)
-local name = tooltip.GetName and tooltip:GetName()
-if not name then return end
-tooltip:AddLine(" ")
-tooltip:AddLine(" ")
-local n = tooltip:NumLines()
-local anchor = _G[name .. "TextLeft" .. (n - 1)]
-if not anchor then return end
-local sp = sparks[tooltip]
-if not sp then
-sp = CreateFrame("Frame", nil, tooltip)
-sp:SetSize(SPARK_W, SPARK_H)
-sp.bars = {}
-sparks[tooltip] = sp
-local function reset()
-sp:Hide()
-if sp.widened and tooltip.SetMinimumWidth then tooltip:SetMinimumWidth(0) sp.widened = nil end
+local sparkFrames = {}
+
+local function sparkFor(tooltip)
+	local f = sparkFrames[tooltip]
+	if f then return f end
+	f = CreateFrame("Frame", nil, tooltip)
+	f:SetSize(SPARK_W, SPARK_H)
+	f.bars = {}
+	local function clear()
+		f:Hide()
+		if f.widened and tooltip.SetMinimumWidth then
+			tooltip:SetMinimumWidth(0)
+			f.widened = nil
+		end
+	end
+	tooltip:HookScript("OnHide", clear)
+	pcall(tooltip.HookScript, tooltip, "OnTooltipCleared", clear)
+	sparkFrames[tooltip] = f
+	return f
 end
-tooltip:HookScript("OnHide", reset)
-pcall(tooltip.HookScript, tooltip, "OnTooltipCleared", reset)
+
+function Tip.AddSpark(tooltip, values)
+	local tipName = tooltip.GetName and tooltip:GetName()
+	if not tipName then return end
+	-- zwei leere Zeilen als Platz, das Diagramm liegt über der ersten
+	tooltip:AddLine(" ")
+	tooltip:AddLine(" ")
+	local anchor = _G[tipName .. "TextLeft" .. (tooltip:NumLines() - 1)]
+	if not anchor then return end
+	local f = sparkFor(tooltip)
+	f:ClearAllPoints()
+	f:SetPoint("TOPLEFT", anchor, "TOPLEFT", 2, -2)
+	local low, high, start
+	for i = 1, #values do
+		local v = values[i]
+		if v then
+			if not low or v < low then low = v end
+			if not high or v > high then high = v end
+			start = start or v
+		end
+	end
+	if not low then f:Hide() return end
+	local range = math.max(high - low, high * 0.02, 1)
+	local width = SPARK_W / #values
+	for i = 1, #values do
+		local bar = f.bars[i]
+		if not bar then
+			bar = f:CreateTexture(nil, "OVERLAY")
+			f.bars[i] = bar
+		end
+		bar:ClearAllPoints()
+		bar:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", (i - 1) * width + 1, 0)
+		local v = values[i]
+		if v then
+			bar:SetSize(math.max(1, width - 2), 3 + (v - low) / range * (SPARK_H - 3))
+			local alpha = i == #values and 1 or 0.7
+			if v >= start then bar:SetColorTexture(0.25, 0.81, 0.44, alpha) else bar:SetColorTexture(1, 0.37, 0.29, alpha) end
+		else
+			-- Tag ohne Daten: flacher grauer Strich
+			bar:SetSize(math.max(1, width - 2), 2)
+			bar:SetColorTexture(0.4, 0.4, 0.4, 0.5)
+		end
+		bar:Show()
+	end
+	for i = #values + 1, #f.bars do f.bars[i]:Hide() end
+	if tooltip.SetMinimumWidth and (tooltip:GetWidth() or 0) < SPARK_W + 24 then
+		tooltip:SetMinimumWidth(SPARK_W + 24)
+		f.widened = true
+	end
+	f:Show()
 end
-sp:ClearAllPoints()
-sp:SetPoint("TOPLEFT", anchor, "TOPLEFT", 2, -2)
-local lo, hi, first, last
-for i = 1, #vals do
-local v = vals[i]
-if v then
-lo = (not lo or v < lo) and v or lo
-hi = (not hi or v > hi) and v or hi
-first = first or v
-last = v
+
+---------------------------------------------------------------------------
+-- In die Tooltips einhängen
+---------------------------------------------------------------------------
+-- Zähler für den Fehlerbericht: Aufrufe, ergänzte Tooltips, Gründe fürs Auslassen
+Tip.stat = { calls = 0, added = 0, skip = {} }
+local function skipped(reason)
+	local st = Tip.stat
+	st.skip[reason] = (st.skip[reason] or 0) + 1
+	st.last = reason
 end
+
+local function stackWanted(opt)
+	-- Stapelpreis mit der Taste, die nicht schon zum Einblenden dient
+	if opt.when == "shift" then return IsAltKeyDown() end
+	return IsShiftKeyDown()
 end
-if not lo then sp:Hide() return end
-local span = math.max(hi - lo, hi * 0.02, 1)
-local bw = SPARK_W / #vals
-for i = 1, #vals do
-local b = sp.bars[i]
-if not b then
-b = sp:CreateTexture(nil, "OVERLAY")
-sp.bars[i] = b
+
+local function anyLineOn(opt)
+	for _, line in ipairs(opt.lines) do
+		if line.on then return true end
+	end
+	return false
 end
-b:ClearAllPoints()
-local v = vals[i]
-if v then
-local h = 3 + (v - lo) / span * (SPARK_H - 3)
-b:SetPoint("BOTTOMLEFT", sp, "BOTTOMLEFT", (i - 1) * bw + 1, 0)
-b:SetSize(math.max(1, bw - 2), h)
-local up = v >= first
-b:SetColorTexture(up and 0.25 or 1, up and 0.81 or 0.37, up and 0.44 or 0.29, i == #vals and 1 or 0.7)
+
+local function decorate(tooltip, id)
+	local st = Tip.stat
+	st.calls = st.calls + 1
+	if not FB.opt then return skipped("Einstellungen fehlen") end
+	if not FB.R then return skipped("noch nicht eingeloggt") end
+	if not id then return skipped("kein Gegenstand") end
+	local opt = FB.opt.tooltip
+	if opt.when == "never" then return skipped("Einstellung: nie") end
+	if opt.when == "shift" and not IsShiftKeyDown() then return skipped("Einstellung: nur mit Umschalttaste") end
+	if not anyLineOn(opt) then return skipped("alle Zeilen ausgeschaltet") end
+	if opt.onlyTracked and not (FB:FindAnalyse(id) or FB.Trades:Has(id)) then return skipped("nur Gegenstände der Liste") end
+	local rows = Tip:Build(id, opt.stack and stackWanted(opt))
+	if #rows == 0 then return skipped("keine Daten zum Gegenstand") end
+	tooltip:AddLine(" ")
+	for _, row in ipairs(rows) do
+		if row.spark then
+			Tip.AddSpark(tooltip, row.spark)
+		elseif row[2] then
+			tooltip:AddDoubleLine(row[1], row[2], 1, 1, 1, 1, 1, 1)
+		else
+			tooltip:AddLine(row[1], 1, 1, 1, true)
+		end
+	end
+	tooltip:Show()
+	st.added = st.added + 1
+	st.last = "ergänzt"
+end
+
+local function idOf(tooltip, data)
+	if data and data.id then return data.id end
+	if not tooltip.GetItem then return nil end
+	local _, link = tooltip:GetItem()
+	local id = link and link:match("item:(%d+)")
+	return id and tonumber(id)
+end
+
+local modern = TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType
+if modern then
+	Tip.stat.hook = "TooltipDataProcessor"
+	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
+		if tooltip.IsForbidden and tooltip:IsForbidden() then return end
+		FB.Call("Tooltip", decorate, tooltip, idOf(tooltip, data))
+	end)
 else
-b:SetPoint("BOTTOMLEFT", sp, "BOTTOMLEFT", (i - 1) * bw + 1, 0)
-b:SetSize(math.max(1, bw - 2), 2)
-b:SetColorTexture(0.4, 0.4, 0.4, 0.5)
+	Tip.stat.hook = "OnTooltipSetItem"
+	for _, frameName in ipairs({ "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2" }) do
+		local frame = _G[frameName]
+		if frame and frame.HookScript then
+			frame:HookScript("OnTooltipSetItem", function(self) FB.Call("Tooltip", decorate, self, idOf(self)) end)
+		end
+	end
 end
-b:Show()
-end
-for i = #vals + 1, #sp.bars do sp.bars[i]:Hide() end
-if tooltip.SetMinimumWidth and (tooltip:GetWidth() or 0) < SPARK_W + 24 then tooltip:SetMinimumWidth(SPARK_W + 24) sp.widened = true end
-sp:Show()
-end
-local function itemIDFrom(tooltip, data)
-if data and data.id then return data.id end
-if tooltip.GetItem then
-local _, link = tooltip:GetItem()
-return link and tonumber(link:match("item:(%d+)"))
-end
-return nil
-end
-if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-T.stat.hook = "TooltipDataProcessor"
-TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
-if tooltip.IsForbidden and tooltip:IsForbidden() then return end
-FB.Call("Tooltip", addTo, tooltip, itemIDFrom(tooltip, data))
-end)
-else
-T.stat.hook = "OnTooltipSetItem"
-for _, name in ipairs({ "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2" }) do
-local tip = _G[name]
-if tip and tip.HookScript then
-tip:HookScript("OnTooltipSetItem", function(self)
-FB.Call("Tooltip", addTo, self, itemIDFrom(self))
-end)
-end
-end
-end
+
+-- Umschalttaste gedrückt/losgelassen: offenen Tooltip neu aufbauen (Stapelpreis, „nur mit Umschalttaste“)
 FB:On("MODIFIER_STATE_CHANGED", function()
-if not (FB.opt and FB.opt.tooltip and FB.opt.tooltip.when ~= "never") then return end
-local tip = GameTooltip
-if tip and tip:IsShown() and tip.RefreshData then pcall(tip.RefreshData, tip) end
+	local opt = FB.opt and FB.opt.tooltip
+	if not opt or opt.when == "never" then return end
+	if GameTooltip and GameTooltip:IsShown() and GameTooltip.RefreshData then pcall(GameTooltip.RefreshData, GameTooltip) end
 end)
