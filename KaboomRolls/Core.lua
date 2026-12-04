@@ -20,6 +20,8 @@ local KEEP = 30 -- so viele Würfelrunden bleiben gespeichert
 local OPT_DEFAULTS = {
 	minQuality = 2, -- ab dieser Qualität öffnen (2 = grün)
 	button = true,  -- Knopf an der Minikarte
+	alpha = 1,      -- Deckkraft des Fensters (0,4–1), seit 0.6.0
+	fade = 120,     -- Sekunden nach der letzten fertigen Runde, dann blendet das Fenster aus (0 = nie), seit 0.6.0
 }
 
 R.CHOICES = {
