@@ -84,3 +84,7 @@ print("weg", f:IsShown())
 R:Toggle(true) M.now = M.now + 300 R.FadeTick()
 print("von Hand offen bleibt", f:IsShown(), a())
 for _, e in ipairs(KaboomKitDB.errors or {}) do if not e.msg:find("Minimap") then print("ERR", e.msg) end end
+print("größe standard", M.dump(_G.KaboomRollsFrame._props.Scale))
+R:Menu(_G.KaboomRollsFrame)
+for _, it in ipairs(KaboomKitMenu.items) do if it:IsShown() and it.entry and it.entry.text and it.entry.text:find("80 %%") then it.entry.onClick() end end
+print("größe 80", M.dump(_G.KaboomRollsFrame._props.Scale), R.opt.scale)
