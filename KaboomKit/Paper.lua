@@ -304,23 +304,27 @@ end
 -- tabs:SetItems({ "Name 1", "Name 2" }, selectedIndex, { "(3)", ... } )
 -- parent bestimmt die Sichtbarkeit (z. B. die Seite), anchor ist das Fenster, an dessen rechter Kante sie sitzen.
 ---------------------------------------------------------------------------
--- Gedämpfte, "gealterte" Töne; sie färben die Wimpel-Grafik Media/tab.tga ein
+-- Kräftige Farben; sie färben die helle, verwitterte Wimpel-Fläche (Media/tab_fill.tga) ein.
+-- Rand und Goldlinie (Media/tab_edge.tga) liegen ungefärbt darüber. Erzeugt mit tools/make-tab.py.
 C.tabTints = {
-	{ 1.00, 0.94, 0.80 }, -- Pergament
-	{ 0.80, 0.90, 0.70 }, -- Moos
-	{ 0.76, 0.84, 0.92 }, -- Taubenblau
-	{ 0.96, 0.76, 0.68 }, -- Rötel
-	{ 0.86, 0.78, 0.92 }, -- Flieder
-	{ 1.00, 0.88, 0.56 }, -- Ocker
+	{ 0.82, 0.10, 0.08 }, -- Scharlachrot
+	{ 0.14, 0.32, 0.85 }, -- Königsblau
+	{ 0.05, 0.58, 0.32 }, -- Smaragd
+	{ 0.92, 0.66, 0.08 }, -- Gold
+	{ 0.52, 0.16, 0.66 }, -- Purpur
+	{ 0.88, 0.40, 0.10 }, -- Kupfer
 }
-local TAB_W, TAB_H, TAB_GAP = 128, 36, 4
-W.TAB_TEX = "Interface\\AddOns\\KaboomKit\\Media\\tab"
+C.tabText = { 1, 0.94, 0.80, 1 }
+C.tabTextOff = { 0.90, 0.84, 0.72, 1 }
+local TAB_W, TAB_H, TAB_GAP = 112, 42, 4
+W.TAB_FILL = "Interface\\AddOns\\KaboomKit\\Media\\tab_fill"
+W.TAB_EDGE = "Interface\\AddOns\\KaboomKit\\Media\\tab_edge"
 local function tabLook(b, on)
 	local c = b.tint
-	local k = on and 1 or 0.72
+	local k = on and 1 or 0.78
 	b.paper:SetVertexColor(c[1] * k, c[2] * k, c[3] * k, 1)
 	b:SetWidth(on and TAB_W + 12 or TAB_W)
-	ink(b.text, on and C.inkTitle or C.inkSoft)
+	ink(b.text, on and C.tabText or C.tabTextOff)
 end
 
 function W.PaperTabs(parent, anchor, opts)
@@ -336,24 +340,28 @@ function W.PaperTabs(parent, anchor, opts)
 		local b = CreateFrame("Button", nil, holder)
 		b:SetSize(TAB_W, TAB_H)
 		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-		-- Pergament-Lasche als Wimpel: eigene Grafik (Media/tab.tga, erzeugt mit tools/make-tab.py),
-		-- hell gehalten und per SetVertexColor eingefärbt; dunkler Lederrand und Goldlinie sind eingezeichnet
+		-- Wimpel: helle, verwitterte Fläche (eingefärbt) + Lederrand und Goldlinie darüber
 		local paper = b:CreateTexture(nil, "BACKGROUND")
 		paper:SetAllPoints()
-		if paper:SetTexture(W.TAB_TEX) == false then
-			paper:SetTexture(W.PAPER_TEX)
-			paper:SetTexCoord(0.02, 0.30, 0.05, 0.12)
-		end
+		paper:SetTexture(W.TAB_FILL)
+		paper:SetTexCoord(0, 1, 0.125, 0.875)
 		b.paper = paper
+		local edge = b:CreateTexture(nil, "BORDER")
+		edge:SetAllPoints()
+		edge:SetTexture(W.TAB_EDGE)
+		edge:SetTexCoord(0, 1, 0.125, 0.875)
 		local hl = b:CreateTexture(nil, "HIGHLIGHT")
 		hl:SetAllPoints()
-		hl:SetTexture(W.TAB_TEX)
+		hl:SetTexture(W.TAB_FILL)
+		hl:SetTexCoord(0, 1, 0.125, 0.875)
 		hl:SetBlendMode("ADD")
-		hl:SetVertexColor(0.35, 0.28, 0.15, 1)
+		hl:SetVertexColor(0.25, 0.22, 0.15, 1)
 		b.text = W.Label(b, "", TEXT_FONT)
 		b.text:SetPoint("LEFT", 16, 0)
-		b.text:SetPoint("RIGHT", -30, 0)
+		b.text:SetPoint("RIGHT", -28, 0)
 		b.text:SetWordWrap(false)
+		b.text:SetShadowColor(0, 0, 0, 0.9)
+		b.text:SetShadowOffset(1, -1)
 		b:SetScript("OnClick", function(self, button)
 			if self.isNew then
 				if T.opts.onNew then Kit.Call("Register", T.opts.onNew) end
@@ -389,11 +397,11 @@ function W.PaperTabs(parent, anchor, opts)
 				tabLook(b, i == selected)
 			else
 				b.isNew, b.index = true, nil
-				b.tint = { 0.70, 0.58, 0.42 }
+				b.tint = { 0.45, 0.32, 0.20 }
 				b.full = self.opts.newText or "+ Neu"
 				b.text:SetText(b.full)
 				tabLook(b, false)
-				b:SetWidth(96)
+				b:SetWidth(88)
 			end
 			b:Show()
 		end
