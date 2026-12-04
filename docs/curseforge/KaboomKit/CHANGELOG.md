@@ -1,5 +1,9 @@
 # Kaboom Kit – Änderungen
 
+## 0.16.2
+
+- Kern und Baukasten (Widgets) von Grund auf neu geschrieben, Punkt- und Strichgrafik neu erzeugt (gleiche Funktion, gleiche gespeicherte Daten)
+
 ## 0.15.0 – erste Veröffentlichung
 
 - Gemeinsamer Baukasten aller Kaboom-Addons: Stil Klassisch (Pergament/Leder) und Modern (flach/dunkel)
