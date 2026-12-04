@@ -3,6 +3,7 @@
 -- M.uidump() gibt alle Elemente in Erzeugungsreihenfolge aus → Vergleich alt/neu.
 local M = dofile("mock.lua")
 M.objs = {}
+geterrorhandler = function() return function(e) if M.logf then M.logf("ERRHANDLER " .. tostring(e)) end end end
 M.log = {}
 local function log(s) M.log[#M.log + 1] = s end
 M.logf = log
@@ -36,6 +37,11 @@ function Obj:SetPoint(point, a, b, c, d)
 	end
 	if type(rel) == "string" then rel = _G[rel] or rel end
 	self._points[point] = { ref(rel or self._parent or "?"), relPoint or point, x or 0, y or 0 }
+end
+function Obj:RegisterEvent(ev)
+	if M.badEvents and M.badEvents[ev] then error("unbekanntes Ereignis " .. ev) end
+	M.events[ev] = M.events[ev] or {}
+	table.insert(M.events[ev], self)
 end
 function Obj:ClearAllPoints() self._points = {} end
 function Obj:SetAllPoints(rel)
@@ -71,6 +77,8 @@ function Obj:HasScript() return true end
 function Obj:SetText(t)
 	local old = self._props.Text and self._props.Text[1]
 	self._props.Text = { t }
+	local fs = rawget(self, "_fontString")
+	if fs then fs:SetText(t) end
 	if self._type == "EditBox" then
 		local s = self._scripts.OnTextChanged
 		if s then s(self, M.userInput or false) end
@@ -78,8 +86,6 @@ function Obj:SetText(t)
 end
 function Obj:SetFormattedText(fmt, ...) self:SetText(fmt:format(...)) end
 function Obj:GetText()
-	local fs = rawget(self, "_fontString")
-	if fs then return fs:GetText() end
 	local v = self._props.Text
 	if v then return v[1] end
 	if self._type == "EditBox" then return "" end
