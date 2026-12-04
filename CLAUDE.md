@@ -29,9 +29,9 @@ Familie von WoW-Addons im selben Look. Grundlage ist der Baukasten aus Kaboom Ca
 - **Keine Kommunikation nach außen:** keine Addon-Nachrichten, kein Chat an andere, keine Post, kein Ausführen von empfangenem Code.
 - **Keine automatischen Käufe/Verkäufe:** Addons beobachten nur.
 - **Sprache:** Oberfläche Deutsch.
-- **Testen:** Claude kann nicht im Spiel testen. Syntax mit `luac5.1 -p` prüfen. Geänderte .lua → `/reload`; neue Dateien oder neues Addon → WoW-Neustart. Fehler mit `/kaboom fehler`.
+- **Testen:** Claude kann nicht im Spiel testen. Syntax mit `luac5.1 -p` prüfen. Geänderte .lua, Grafiken → `/reload`; neue .lua in der .toc oder neues Addon → WoW-Neustart. Fehler mit `/kaboom fehler`.
 - **Versionen:** Jedes Addon hat eine eigene Versionsnummer `Major.Minor.Patch` (z. B. 1.2.3) in `## Version:` der .toc und hängt nicht an der WoW-Version. Fehlerbehebung → Patch +1, neue Funktion → Minor +1, große Umstellung → Major +1. Die Spielversion steht nur in `## Interface: 16001` (Forever-Client, alle TOCs gleich). Erst im Spiel testen, dann als Version markieren.
-- **Lieferung an Dave:** Änderungen direkt in Daves AddOns-Ordner schreiben (Rechner „basis“, Ordnerzugriff `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns`, mit `device_commit_files` oder `device_bash`), nur die geänderten Addon-Ordner/Dateien. Keine ZIPs, außer Dave fragt danach. Danach nur kurz sagen, ob `/reload` reicht (nur .lua geändert) oder ein WoW-Neustart nötig ist (neue Datei in einer .toc, .toc geändert, neues Addon). Nichts in den Ordner legen außer Addon-Dateien.
+- **Lieferung an Dave:** Änderungen direkt in Daves AddOns-Ordner schreiben (Rechner „basis“, Ordnerzugriff `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns`, mit `device_commit_files` oder `device_bash`), nur die geänderten Addon-Ordner/Dateien. Keine ZIPs, außer Dave fragt danach. Danach nur kurz sagen: Standard ist `/reload` (reicht auch für neue Grafiken und geänderte .toc-Werte, im Spiel bestätigt). Neustart nur verlangen, wenn sicher nötig (neues Addon, neue .lua-Datei in der .toc-Liste); im Zweifel „/reload, falls nicht sichtbar: Neustart“. Nichts in den Ordner legen außer Addon-Dateien.
 - **Baukasten-Änderungen** dürfen bestehende Addons nicht brechen: Schnittstelle nur erweitern; wenn doch nötig, `Kit.API` erhöhen.
 
 ## Addons
