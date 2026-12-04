@@ -189,7 +189,7 @@ end
 local function choiceOf(word)
 	word = strlower(word or "")
 	if word:find("bedarf") or word:find("need") then return "need" end
-	if word:find("gier") or word:find("greed") then return "greed" end
+	if word:find("gier") or word:find("greed") or word:find("gold") then return "greed" end
 	if word:find("entzauber") or word:find("disenchant") then return "de" end
 	if word:find("pass") or word:find("verzicht") then return "pass" end
 end
@@ -261,6 +261,7 @@ end
 -- Zeilen, die nach Würfeln aussehen, aber nicht erkannt wurden (für /wuerfel log)
 local HINTS = { "bedarf", "gier", "gepasst", "passt", "wurf", "gewonnen", "gewinnt", "need", "greed", "roll", "won" }
 local function remember(msg, src)
+	if msg:find("Kaboom", 1, true) then return end
 	local low = strlower(msg)
 	for _, h in ipairs(HINTS) do
 		if low:find(h, 1, true) then
@@ -299,8 +300,11 @@ end
 -- Jede Zeile nur einmal auswerten, auch wenn sie über mehrere Wege oder in mehreren Chatfenstern ankommt
 local seen, printing = {}, false
 local function feed(msg, src)
-	if printing or type(msg) ~= "string" or msg == "" or not R.db then return end
-	if msg:find(R.title, 1, true) then return end -- eigene Ausgaben
+	if printing or not R.db or type(msg) ~= "string" then return end
+	-- geschützte Werte ("secret strings") darf ein Addon weder vergleichen noch lesen: überspringen
+	if issecretvalue and issecretvalue(msg) then return end
+	if canaccessvalue and not canaccessvalue(msg) then return end
+	if msg == "" or msg:find("Kaboom", 1, true) then return end -- eigene Ausgaben und Fehlermeldungen
 	local key = strip(msg)
 	local now = GetTime()
 	if seen[key] and now - seen[key] < 3 then return end
