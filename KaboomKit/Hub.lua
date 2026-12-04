@@ -259,7 +259,7 @@ Kit:Listen("PRICES", function() if hub.current == "Addons" then hub:Refresh(true
 -- Reiter "Hilfe" (seit 0.16.0): kopierbarer Bericht mit Versionen und Fehlern zum Melden.
 -- Sendet nichts: der Spieler kopiert den Text selbst und schickt ihn, wohin er will.
 ---------------------------------------------------------------------------
-Kit.ISSUES_URL = "https://github.com/Kaboomboy12/Kaboom-Ecosystem/issues" -- Platzhalter, siehe docs/CurseForge.md
+Kit.ISSUES_URL = "https://github.com/Kaboomboy12/kaboom-support/issues" -- öffentliches Repo nur für Meldungen
 local helpPage = {}
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or _G.GetAddOnMetadata
 local NumAddOns = (C_AddOns and C_AddOns.GetNumAddOns) or _G.GetNumAddOns

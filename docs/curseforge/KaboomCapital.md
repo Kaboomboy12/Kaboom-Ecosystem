@@ -17,3 +17,6 @@ Auktionshaus-Analyse: Preis- und Bestandsverlauf, Wunschpreis, Portfolio, eigene
 - **Kaboom Kit** (`KaboomKit`) – gemeinsames Aussehen und Übersicht mit den anderen Kaboom-Addons. Capital läuft auch allein.
 
 Nur lesen: keine Nachrichten an andere, keine automatischen Käufe oder Verkäufe.
+
+## Hilfe & Fehler melden
+Im Spiel `/kaboom bericht` eingeben, Bericht kopieren und unter https://github.com/Kaboomboy12/kaboom-support/issues als „Fehler melden“ einfügen. Wünsche und Ideen ebenfalls dort.

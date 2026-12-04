@@ -16,3 +16,6 @@ To-do-Listen und Notizen im Quest-Stil, Erinnerung beim Einloggen und im Ruhegeb
 - nichts
 
 Nur lesen: keine Nachrichten an andere, keine automatischen Käufe oder Verkäufe.
+
+## Hilfe & Fehler melden
+Im Spiel `/kaboom bericht` eingeben, Bericht kopieren und unter https://github.com/Kaboomboy12/kaboom-support/issues als „Fehler melden“ einfügen. Wünsche und Ideen ebenfalls dort.

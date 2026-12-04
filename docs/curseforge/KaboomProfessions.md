@@ -16,3 +16,6 @@ Im Berufefenster: Preise der Zutaten, Herstellungskosten, AH-Preis des fertigen 
 - oder **Kaboom Capital Lite** (`KaboomCapitalLite`) – nur die AH-Preise, ohne Analyse.
 
 Nur lesen: keine Nachrichten an andere, keine automatischen Käufe oder Verkäufe.
+
+## Hilfe & Fehler melden
+Im Spiel `/kaboom bericht` eingeben, Bericht kopieren und unter https://github.com/Kaboomboy12/kaboom-support/issues als „Fehler melden“ einfügen. Wünsche und Ideen ebenfalls dort.
