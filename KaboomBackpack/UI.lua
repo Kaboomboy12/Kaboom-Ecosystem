@@ -1,0 +1,652 @@
+-- Kaboom Abenteuerrucksack: Fenster im echten WoW-Rahmen (W.GameFrame), zwei Seiten:
+-- „Packliste“ (Liste mit Plus/Minus, Taschen/Bank/Fehlt, Knopf „Aus der Bank holen“) und
+-- „Einkaufen“ (am AH: was fehlt bzw. die Zutaten, Preise, Kauf-Knopf mit einem Klick pro Kauf).
+local Kit = KaboomKit
+if not (type(Kit) == "table" and Kit.addons and Kit.addons.KaboomBackpack) then return end
+local B = Kit.addons.KaboomBackpack
+local W = Kit.W
+
+local WIN_W, WIN_H, ROW_H = 540, 500, 24
+local ui = { page = "pack" }
+
+local READY = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t"
+local GREY, RED, GREEN, YELLOW, BLUE = "|cff9d9d9d", "|cffff5040", "|cff40e040", "|cffffd100", "|cff80c0ff"
+
+local function money(c) return Kit.MoneyColored(math.floor((c or 0) + 0.5)) end
+local function shortName(id, max)
+	local n = Kit.ItemName(id) or ("item:" .. id)
+	max = max or 22
+	if #n > max then n = n:sub(1, max - 1) .. "…" end
+	return n
+end
+local function iconButton(parent, tex, tip, size)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(size or 18, size or 18)
+	b:SetNormalTexture(tex)
+	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	W.Tip(b, tip)
+	return b
+end
+local function label(parent, text, font, justify)
+	local l = W.Label(parent, text, font or "GameFontHighlightSmall", justify)
+	l:SetWordWrap(false)
+	return l
+end
+
+---------------------------------------------------------------------------
+-- Namen eingeben (neue Liste, umbenennen) und Löschen bestätigen
+---------------------------------------------------------------------------
+StaticPopupDialogs = StaticPopupDialogs or {}
+StaticPopupDialogs.KABOOMBACKPACK_NAME = {
+	text = "%s",
+	button1 = OKAY or "OK",
+	button2 = CANCEL or "Abbrechen",
+	hasEditBox = true,
+	maxLetters = 40,
+	OnShow = function(self, data)
+		local eb = self.editBox or self.EditBox
+		if eb then eb:SetText(data and data.text or "") eb:HighlightText() eb:SetFocus() end
+	end,
+	OnAccept = function(self, data)
+		local eb = self.editBox or self.EditBox
+		if data and data.done and eb then B.Call("Name", data.done, eb:GetText()) end
+	end,
+	EditBoxOnEnterPressed = function(self)
+		local p = self:GetParent()
+		local data = p.data
+		if data and data.done then B.Call("Name", data.done, self:GetText()) end
+		p:Hide()
+	end,
+	EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+	timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+StaticPopupDialogs.KABOOMBACKPACK_DELETE = {
+	text = "Liste „%s“ wirklich löschen?",
+	button1 = YES or "Ja",
+	button2 = NO or "Nein",
+	OnAccept = function(_, data) if data then B:DeleteList(data) end end,
+	timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+local function askName(title, text, done)
+	if StaticPopup_Show then StaticPopup_Show("KABOOMBACKPACK_NAME", title, nil, { text = text, done = done }) end
+end
+
+---------------------------------------------------------------------------
+-- Menüs
+---------------------------------------------------------------------------
+function B:ListMenu(anchor)
+	local entries = {}
+	for i, l in ipairs(self:Lists()) do
+		entries[#entries + 1] = {
+			text = l.name .. GREY .. "  (" .. #l.items .. ")|r",
+			checked = i == self.db.cur,
+			onClick = function() self:SelectList(i) end,
+		}
+	end
+	entries[#entries + 1] = { text = YELLOW .. "+ Neue Liste|r", onClick = function()
+		askName("Name der neuen Liste (z. B. Geschmolzener Kern):", "", function(t) B:NewList(t) end)
+	end }
+	entries[#entries + 1] = { text = "Diese Liste umbenennen", onClick = function()
+		local cur = B.db.cur
+		askName("Neuer Name der Liste:", B:List().name, function(t) B:RenameList(cur, t) end)
+	end }
+	entries[#entries + 1] = { text = "Diese Liste kopieren", onClick = function() B:CopyList() end }
+	entries[#entries + 1] = { text = RED .. "Diese Liste löschen|r", onClick = function()
+		if StaticPopup_Show then
+			local dlg = StaticPopup_Show("KABOOMBACKPACK_DELETE", B:List().name)
+			if dlg then dlg.data = B.db.cur end
+		end
+	end }
+	W.Menu(anchor, entries)
+end
+
+local function categoryMenu(anchor, cat)
+	W.Menu(anchor, function()
+		local entries = { {
+			text = YELLOW .. "Alle aus „" .. cat.name .. "“ hinzufügen|r",
+			onClick = function() for _, id in ipairs(cat.items) do if not B:Entry(id) then B:Add(id) end end end,
+		} }
+		for _, id in ipairs(cat.items) do
+			local icon = Kit.ItemIcon(id)
+			entries[#entries + 1] = {
+				text = (icon and ("|T" .. icon .. ":16:16|t ") or "") .. Kit.ColoredName(id),
+				checked = B:Entry(id) ~= nil,
+				keepOpen = true,
+				onClick = function() if B:Entry(id) then B:Remove(id) else B:Add(id) end end,
+			}
+		end
+		return entries
+	end)
+end
+function B:SuggestMenu(anchor)
+	for _, cat in ipairs(self.CATALOG) do for _, id in ipairs(cat.items) do Kit.RequestItem(id) end end
+	local entries = {}
+	for _, cat in ipairs(self.CATALOG) do
+		local n = 0
+		for _, id in ipairs(cat.items) do if self:Entry(id) then n = n + 1 end end
+		entries[#entries + 1] = {
+			text = cat.name .. (n > 0 and (GREY .. "  (" .. n .. " auf der Liste)|r") or "") .. "  >",
+			onClick = function() C_Timer.After(0, function() categoryMenu(anchor, cat) end) end,
+		}
+	end
+	W.Menu(anchor, entries)
+end
+
+function B:OptionsMenu(anchor)
+	local o = self.opt
+	W.Menu(anchor, {
+		{ text = "An der Bank von selbst öffnen", checked = o.autoBank, onClick = function() o.autoBank = not o.autoBank end },
+		{ text = "Am Auktionshaus von selbst öffnen", checked = o.autoAH, onClick = function() o.autoAH = not o.autoAH end },
+		{ text = "Knopf an der Minikarte", checked = o.button and true or false, onClick = function() self:SetButton(not o.button) end },
+		{ text = "Kurze Hilfe im Chat", onClick = function() self:Help() end },
+	})
+end
+
+function B:Help()
+	self.Print("1. Liste anlegen (oben links), Sachen über „Vorschläge“ oder das Eingabefeld (Name, Shift-Klick auf einen Gegenstand) hinzufügen.")
+	self.Print("2. Mit + und − die Menge einstellen: Essen, Munition usw. in ganzen Stapeln, Tränke einzeln (Umschalt = 5 Schritte). Oder die Zahl direkt eintippen.")
+	self.Print("3. An der Bank: „Aus der Bank holen“ – alles, was fehlt, kommt in die Taschen.")
+	self.Print("4. Am Auktionshaus, Seite „Einkaufen“: der Rucksack sucht selbst das günstigste Angebot. Jeder Klick auf „Kaufen“ kauft eine Sache. Gekauftes kommt wie immer per Post.")
+	self.Print("„Zutaten kaufen“ nutzt Rezepte, die der Rucksack beim Öffnen deines Berufefensters gelernt hat.")
+end
+
+---------------------------------------------------------------------------
+-- Zeilen der Packliste
+---------------------------------------------------------------------------
+local COLS = { miss = 46, bank = 46, bags = 58 }
+
+local function packTooltip(row)
+	local s = row.item
+	if not s then return end
+	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+	GameTooltip:SetHyperlink("item:" .. s.id)
+	GameTooltip:AddLine(" ")
+	GameTooltip:AddDoubleLine("Mitnehmen", Kit.Num(s.want), 1, 0.82, 0, 1, 1, 1)
+	GameTooltip:AddDoubleLine("In den Taschen", Kit.Num(s.bags), 0.8, 0.8, 0.8, 1, 1, 1)
+	if s.post > 0 then GameTooltip:AddDoubleLine("Gekauft, in der Post", Kit.Num(s.post), 0.5, 0.75, 1, 1, 1, 1) end
+	GameTooltip:AddDoubleLine("In der Bank", Kit.Num(s.bank), 0.8, 0.8, 0.8, 1, 1, 1)
+	if s.missing > 0 then
+		GameTooltip:AddDoubleLine("Fehlt", Kit.Num(s.missing), 1, 0.3, 0.25, 1, 0.3, 0.25)
+		if s.fromBank > 0 then GameTooltip:AddLine("Davon " .. s.fromBank .. " aus der Bank holbar.", 1, 0.82, 0) end
+	end
+	local p = Kit.Price(s.id)
+	if p then GameTooltip:AddDoubleLine("AH-Preis je Stück", money(p), 0.8, 0.8, 0.8, 1, 1, 1) end
+	local r = B:Recipe(s.id)
+	if r then
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddLine("Rezept bekannt" .. (r.p and (" (" .. r.p .. ")") or "") .. ", ergibt " .. r.m .. " Stück:", 0.5, 0.9, 0.5)
+		local cost, known = 0, true
+		for _, rg in ipairs(r.r) do
+			local each = (Kit.VendorBuy and Kit.VendorBuy(rg.id)) or Kit.Price(rg.id)
+			if each then cost = cost + each * rg.n else known = false end
+			GameTooltip:AddDoubleLine(rg.n .. "× " .. Kit.ColoredName(rg.id), each and money(each * rg.n) or "–", 1, 1, 1, 1, 1, 1)
+		end
+		if known then GameTooltip:AddDoubleLine("Selbst herstellen je Stück", money(cost / math.max(1, r.m)), 0.5, 0.9, 0.5, 1, 1, 1) end
+	end
+	GameTooltip:AddLine(" ")
+	GameTooltip:AddLine("+ / −: Menge ändern (Umschalt = 5 Schritte). Rechtsklick: entfernen.", 0.6, 0.6, 0.6, true)
+	GameTooltip:Show()
+end
+
+local function makePackRow(list)
+	local r = CreateFrame("Button", nil, list)
+	r:RegisterForClicks("RightButtonUp")
+	local hl = r:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints()
+	hl:SetColorTexture(1, 1, 1, 0.06)
+	r.icon = r:CreateTexture(nil, "ARTWORK")
+	r.icon:SetSize(ROW_H - 4, ROW_H - 4)
+	r.icon:SetPoint("LEFT", 2, 0)
+	r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	r.del = iconButton(r, "Interface\\Buttons\\UI-StopButton", "Von der Liste nehmen", 14)
+	r.del:SetPoint("RIGHT", -2, 0)
+	r.del:SetScript("OnClick", function() if r.item then B:Remove(r.item.id) end end)
+	r.miss = label(r, "", "GameFontHighlight", "CENTER")
+	r.miss:SetPoint("RIGHT", r.del, "LEFT", -4, 0)
+	r.miss:SetWidth(COLS.miss)
+	r.bank = label(r, "", "GameFontHighlightSmall", "CENTER")
+	r.bank:SetPoint("RIGHT", r.miss, "LEFT", 0, 0)
+	r.bank:SetWidth(COLS.bank)
+	r.bags = label(r, "", "GameFontHighlightSmall", "CENTER")
+	r.bags:SetPoint("RIGHT", r.bank, "LEFT", 0, 0)
+	r.bags:SetWidth(COLS.bags)
+	r.plus = W.Button(r, "+", 20, 20)
+	r.plus:SetPoint("RIGHT", r.bags, "LEFT", -4, 0)
+	r.want = W.Input(r, 40, true, 5)
+	r.want:SetHeight(20)
+	r.want:SetJustifyH("CENTER")
+	r.want:SetTextInsets(2, 2, 0, 0)
+	r.want:SetPoint("RIGHT", r.plus, "LEFT", -2, 0)
+	r.minus = W.Button(r, "-", 20, 20)
+	r.minus:SetPoint("RIGHT", r.want, "LEFT", -2, 0)
+	local function step(dir) if r.item then B:Change(r.item.id, dir, IsShiftKeyDown() and 5 or 1) end end
+	r.plus:SetScript("OnClick", function() step(1) end)
+	r.minus:SetScript("OnClick", function() step(-1) end)
+	W.Tip(r.plus, "Mehr mitnehmen", "Ein Schritt: Essen und Munition ein Stapel, Tränke eins. Umschalt = 5 Schritte.")
+	W.Tip(r.minus, "Weniger mitnehmen", "Umschalt = 5 Schritte.")
+	local function apply(self)
+		if r.item then B:SetWant(r.item.id, self:GetText()) end
+	end
+	r.want:SetScript("OnEnterPressed", function(self) apply(self) self:ClearFocus() end)
+	r.want:HookScript("OnEditFocusLost", apply)
+	r.name = label(r, "", "GameFontHighlight")
+	r.name:SetPoint("LEFT", r.icon, "RIGHT", 5, 0)
+	r.name:SetPoint("RIGHT", r.minus, "LEFT", -6, 0)
+	r:SetScript("OnEnter", packTooltip)
+	r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	r:SetScript("OnClick", function(self, button)
+		if button == "RightButton" and self.item then B:Remove(self.item.id) end
+	end)
+	return r
+end
+local function fillPackRow(r, s)
+	r.icon:SetTexture(Kit.ItemIcon(s.id) or W.QUESTION)
+	r.name:SetText(Kit.ColoredName(s.id))
+	if not r.want:HasFocus() then r.want:SetText(tostring(s.want)) end
+	r.bags:SetText((s.bags > 0 and Kit.Num(s.bags) or (GREY .. "0|r")) .. (s.post > 0 and (" " .. BLUE .. "+" .. s.post .. "|r") or ""))
+	r.bank:SetText(s.bank > 0 and ((s.fromBank > 0 and YELLOW or "") .. Kit.Num(s.bank) .. "|r") or (GREY .. "–|r"))
+	if s.want == 0 then
+		r.miss:SetText(GREY .. "–|r")
+	elseif s.missing == 0 then
+		r.miss:SetText(READY)
+	else
+		r.miss:SetText(RED .. Kit.Num(s.missing) .. "|r")
+	end
+end
+
+---------------------------------------------------------------------------
+-- Zeilen der Einkaufsseite
+---------------------------------------------------------------------------
+local STATE_TEXT = {
+	wait = GREY .. "sucht …|r",
+	none = RED .. "nicht im AH|r",
+	vendor = YELLOW .. "beim Händler|r",
+	skip = GREY .. "übersprungen|r",
+}
+
+local function shopTooltip(row)
+	local l = row.item
+	if not l then return end
+	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+	GameTooltip:SetHyperlink("item:" .. l.id)
+	GameTooltip:AddLine(" ")
+	GameTooltip:AddDoubleLine("Zu kaufen", Kit.Num(l.n), 1, 0.82, 0, 1, 1, 1)
+	if l["for"] then
+		local names = {}
+		for _, id in ipairs(l["for"]) do names[#names + 1] = Kit.ItemName(id) or "?" end
+		GameTooltip:AddLine("Zutat für: " .. table.concat(names, ", "), 0.5, 0.9, 0.5, true)
+	end
+	if l.have and l.have > 0 then GameTooltip:AddLine("Schon da (Taschen, Bank, Post): " .. l.have, 0.8, 0.8, 0.8) end
+	if l.vendor then GameTooltip:AddDoubleLine("Händlerpreis je Stück", money(l.vendor), 0.8, 0.8, 0.8, 1, 1, 1) end
+	if l.unit then GameTooltip:AddDoubleLine("Günstigstes Angebot je Stück", money(l.unit), 0.8, 0.8, 0.8, 1, 1, 1) end
+	local p = Kit.Price(l.id)
+	if p then GameTooltip:AddDoubleLine("Üblicher AH-Preis", money(p), 0.8, 0.8, 0.8, 1, 1, 1) end
+	if l.dear then GameTooltip:AddLine("Gerade mehr als doppelt so teuer wie üblich.", 1, 0.3, 0.25, true) end
+	GameTooltip:AddLine(" ")
+	GameTooltip:AddLine("Klick: als Nächstes kaufen. Rechtsklick: überspringen / wieder aufnehmen.", 0.6, 0.6, 0.6, true)
+	GameTooltip:Show()
+end
+
+local function makeShopRow(list)
+	local r = CreateFrame("Button", nil, list)
+	r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	r.sel = r:CreateTexture(nil, "BACKGROUND")
+	r.sel:SetAllPoints()
+	r.sel:SetColorTexture(1, 0.82, 0, 0.15)
+	local hl = r:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints()
+	hl:SetColorTexture(1, 1, 1, 0.06)
+	r.icon = r:CreateTexture(nil, "ARTWORK")
+	r.icon:SetSize(ROW_H - 4, ROW_H - 4)
+	r.icon:SetPoint("LEFT", 2, 0)
+	r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	r.state = label(r, "", "GameFontHighlightSmall", "RIGHT")
+	r.state:SetPoint("RIGHT", -4, 0)
+	r.state:SetWidth(96)
+	r.total = label(r, "", "GameFontHighlightSmall", "RIGHT")
+	r.total:SetPoint("RIGHT", r.state, "LEFT", -4, 0)
+	r.total:SetWidth(96)
+	r.unit = label(r, "", "GameFontHighlightSmall", "RIGHT")
+	r.unit:SetPoint("RIGHT", r.total, "LEFT", -4, 0)
+	r.unit:SetWidth(84)
+	r.n = label(r, "", "GameFontHighlight", "RIGHT")
+	r.n:SetPoint("RIGHT", r.unit, "LEFT", -4, 0)
+	r.n:SetWidth(44)
+	r.name = label(r, "", "GameFontHighlight")
+	r.name:SetPoint("LEFT", r.icon, "RIGHT", 5, 0)
+	r.name:SetPoint("RIGHT", r.n, "LEFT", -6, 0)
+	r:SetScript("OnEnter", shopTooltip)
+	r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	r:SetScript("OnClick", function(self, button)
+		local l = self.item
+		if not l then return end
+		if button == "RightButton" then B:Skip(l.id, l.state ~= "skip") else B:SelectBuy(l.id) end
+	end)
+	return r
+end
+local function fillShopRow(r, l)
+	r.icon:SetTexture(Kit.ItemIcon(l.id) or W.QUESTION)
+	r.name:SetText(Kit.ColoredName(l.id))
+	r.n:SetText(Kit.Num(l.n) .. "×")
+	r.sel:SetShown(ui.next and ui.next.id == l.id)
+	if l.state == "vendor" then
+		r.unit:SetText(money(l.vendor))
+		r.total:SetText(money(l.vendor * l.n))
+	elseif l.cost then
+		r.unit:SetText((l.dear and RED or "") .. money(l.unit) .. (l.dear and "|r" or ""))
+		r.total:SetText(money(l.cost))
+	else
+		local p = Kit.Price(l.id)
+		r.unit:SetText(p and (GREY .. "ca. |r" .. money(p)) or (GREY .. "–|r"))
+		r.total:SetText(p and (GREY .. "ca. |r" .. money(p * l.n)) or "")
+	end
+	if l.state == "part" then
+		r.state:SetText(YELLOW .. "nur " .. l.got .. " da|r")
+	else
+		r.state:SetText(STATE_TEXT[l.state] or "")
+	end
+end
+
+---------------------------------------------------------------------------
+-- Fenster
+---------------------------------------------------------------------------
+local function savePos(f)
+	local p, _, _, x, y = f:GetPoint()
+	B.db.window.point, B.db.window.x, B.db.window.y = p, x, y
+end
+
+local function header(parent, y, cols)
+	for _, c in ipairs(cols) do
+		local l = label(parent, c[1], "GameFontNormalSmall", c[4] or "CENTER")
+		l:SetPoint("TOPRIGHT", parent, "TOPRIGHT", c[2], y)
+		l:SetWidth(c[3])
+	end
+end
+
+local function buildPack(page)
+	local add = W.Input(page, 230, false, 120)
+	add:SetPoint("TOPLEFT", 6, -6)
+	W.Placeholder(add, "Hinzufügen: Name, Nummer oder Shift-Klick")
+	W.SearchClear(add)
+	local function addText(self)
+		local text = self:GetText()
+		if strtrim(text or "") == "" then self:ClearFocus() return end
+		local id = Kit.ParseItem(text)
+		if id then
+			B:Add(id)
+			self:SetText("")
+		else
+			B.Print("Nicht gefunden: %s (der Gegenstand muss dem Spiel bekannt sein – Shift-Klick geht immer).", text)
+		end
+	end
+	add:SetScript("OnEnterPressed", addText)
+	W.AcceptLinks(add, function(id) B:Add(id) add:SetText("") add:ClearFocus() end)
+	W.Tip(add, "Gegenstand hinzufügen", "Namen tippen und Enter, oder bei offenem Feld Shift-Klick auf einen Gegenstand (Taschen, Chat, AH). Auch Hineinziehen geht.")
+	local sug = W.Button(page, "Vorschläge", 100, 22)
+	sug:SetPoint("LEFT", add, "RIGHT", 6, 0)
+	sug:SetScript("OnClick", function(self) B:SuggestMenu(self) end)
+	W.Tip(sug, "Vorschläge", "Übliche Raid-Verbrauchsgüter nach Gruppen: Fläschchen, Elixiere, Tränke, Essen, Öle, Reagenzien …")
+
+	header(page, -36, {
+		{ "Fehlt", -20, COLS.miss },
+		{ "Bank", -20 - COLS.miss, COLS.bank },
+		{ "Dabei", -20 - COLS.miss - COLS.bank, COLS.bags },
+		{ "Mitnehmen", -20 - COLS.miss - COLS.bank - COLS.bags - 4, 90 },
+	})
+	local list = W.List(page, ROW_H, makePackRow, fillPackRow)
+	list:SetPoint("TOPLEFT", 4, -52)
+	list:SetPoint("BOTTOMRIGHT", -4, 36)
+	ui.packList = list
+	ui.packEmpty = W.Label(page, "Die Liste ist noch leer.\n\nOben über „Vorschläge“ übliche Tränke, Fläschchen und Essen auswählen oder einen Gegenstand per Name bzw. Shift-Klick hinzufügen.", "GameFontHighlight")
+	ui.packEmpty:SetPoint("TOPLEFT", 16, -70)
+	ui.packEmpty:SetPoint("RIGHT", -16, 0)
+	ui.packEmpty:SetJustifyH("LEFT")
+
+	local bank = W.Button(page, "Aus der Bank holen", 170, 24)
+	bank:SetPoint("BOTTOMRIGHT", -6, 6)
+	bank:SetScript("OnClick", function() B:Fetch() end)
+	W.Tip(bank, "Aus der Bank holen", "An der Bank: holt mit einem Klick alles in die Taschen, was auf der Liste fehlt. Im Modus „Zutaten kaufen“ auch die Zutaten dafür.")
+	ui.bankBtn = bank
+	local shop = W.Button(page, "Einkaufen", 100, 24)
+	shop:SetPoint("RIGHT", bank, "LEFT", -6, 0)
+	shop:SetScript("OnClick", function() B:ShowPage("shop") end)
+	ui.toShop = shop
+	ui.packStatus = label(page, "", "GameFontHighlight")
+	ui.packStatus:SetPoint("BOTTOMLEFT", 8, 12)
+	ui.packStatus:SetPoint("RIGHT", shop, "LEFT", -8, 0)
+end
+
+local function buildShop(page)
+	local seg = W.Seg(page, { "Fertig kaufen", "Zutaten kaufen" }, function(i)
+		B.opt.mode = i == 2 and "mats" or "ready"
+		B:Fire("CHANGED")
+	end)
+	seg:SetPoint("TOPLEFT", 6, -8)
+	W.Tip(seg.buttons[2], "Zutaten kaufen", "Für Sachen, deren Rezept der Rucksack kennt, die Zutaten zum Selbermachen (Rezepte lernt er, wenn du dein Berufefenster öffnest).")
+	ui.seg = seg
+	local again = W.Button(page, "Neu suchen", 100, 22)
+	again:SetPoint("TOPRIGHT", -6, -6)
+	again:SetScript("OnClick", function() B:Research() end)
+	W.Tip(again, "Neu suchen", "Sucht alle Preise noch einmal und nimmt Übersprungenes wieder auf.")
+
+	header(page, -36, {
+		{ "Status", -4, 96, "RIGHT" },
+		{ "Gesamt", -104, 96, "RIGHT" },
+		{ "Je Stück", -204, 84, "RIGHT" },
+		{ "Menge", -292, 44, "RIGHT" },
+	})
+	local list = W.List(page, ROW_H, makeShopRow, fillShopRow)
+	list:SetPoint("TOPLEFT", 4, -52)
+	list:SetPoint("BOTTOMRIGHT", -4, 64)
+	ui.shopList = list
+	ui.shopEmpty = W.Label(page, "", "GameFontHighlight")
+	ui.shopEmpty:SetPoint("TOPLEFT", 16, -70)
+	ui.shopEmpty:SetPoint("RIGHT", -16, 0)
+	ui.shopEmpty:SetJustifyH("LEFT")
+
+	local buy = W.Button(page, "Kaufen", 240, 26)
+	buy:SetPoint("BOTTOMRIGHT", -6, 6)
+	buy:SetScript("OnClick", function() B:BuyClick() end)
+	W.Tip(buy, "Kaufen – ein Klick pro Kauf", "Das Spiel erlaubt Addons keine Käufe ohne Mausklick. Darum: der Rucksack sucht das günstigste Angebot, du klickst, er kauft. Gekauftes kommt per Post.")
+	ui.buy = buy
+	local skip = W.Button(page, "Überspringen", 100, 26)
+	skip:SetPoint("RIGHT", buy, "LEFT", -6, 0)
+	skip:SetScript("OnClick", function() if ui.next then B:Skip(ui.next.id, true) end end)
+	ui.skip = skip
+	ui.shopStatus = label(page, "", "GameFontHighlight")
+	ui.shopStatus:SetPoint("BOTTOMLEFT", 8, 40)
+	ui.shopStatus:SetPoint("RIGHT", -8, 0)
+	ui.shopHint = label(page, "", "GameFontHighlightSmall")
+	ui.shopHint:SetPoint("BOTTOMLEFT", 8, 12)
+	ui.shopHint:SetPoint("RIGHT", skip, "LEFT", -8, 0)
+end
+
+local function build()
+	if ui.frame then return end
+	W.ApplyStyle()
+	local s = B.db.window
+	local f = W.GameFrame({
+		name = "KaboomBackpackFrame",
+		title = "Kaboom Abenteuerrucksack",
+		icon = "Interface\\Icons\\INV_Misc_Bag_08",
+		w = s.w or WIN_W, h = s.h or WIN_H,
+		onClose = function() B:Toggle(false) end,
+	})
+	f:SetPoint(s.point or "CENTER", UIParent, s.point or "CENTER", s.x or 0, s.y or 40)
+	f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() savePos(self) end)
+	if not f.kitReal then
+		f.inset:ClearAllPoints()
+		f.inset:SetPoint("TOPLEFT", 6, -62)
+		f.inset:SetPoint("BOTTOMRIGHT", -8, 8)
+	end
+	ui.frame = f
+	if _G.UISpecialFrames then table.insert(_G.UISpecialFrames, "KaboomBackpackFrame") end -- Esc schließt
+	f:HookScript("OnHide", function() B:ShopActive(false) end)
+	f:HookScript("OnShow", function() B:ShopActive(ui.page == "shop") end)
+
+	-- Kopfzeile neben dem Porträt: Liste wählen, Seiten, Einstellungen
+	local listBtn = W.Button(f, "Liste", 170, 22)
+	listBtn:SetPoint("TOPLEFT", f.kitReal and 62 or 10, -32)
+	listBtn:SetScript("OnClick", function(self) B:ListMenu(self) end)
+	W.Tip(listBtn, "Packlisten", "Mehrere Listen, z. B. eine je Raid. Hier wechseln, neu anlegen, umbenennen, kopieren oder löschen.")
+	ui.listBtn = listBtn
+	local gear = iconButton(f, "Interface\\Buttons\\UI-OptionsButton", "Einstellungen", 16)
+	gear:SetPoint("TOPRIGHT", -12, -35)
+	gear:SetScript("OnClick", function(self) B:OptionsMenu(self) end)
+	local pages = W.Seg(f, { "Packliste", "Einkaufen" }, function(i) B:ShowPage(i == 2 and "shop" or "pack") end)
+	pages:SetPoint("RIGHT", gear, "LEFT", -8, 0)
+	ui.pages = pages
+
+	local pack = CreateFrame("Frame", nil, f.inset)
+	pack:SetAllPoints()
+	buildPack(pack)
+	ui.pack = pack
+	local shop = CreateFrame("Frame", nil, f.inset)
+	shop:SetAllPoints()
+	buildShop(shop)
+	ui.shop = shop
+
+	W.SizeGrip(f, 470, 340, 900, 900, function(_, w, h)
+		B.db.window.w, B.db.window.h = math.floor(w + 0.5), math.floor(h + 0.5)
+		savePos(f)
+		B:Refresh()
+	end)
+end
+
+function B:ShowPage(page)
+	ui.page = page == "shop" and "shop" or "pack"
+	if not ui.frame then return end
+	ui.pages:Select(ui.page == "shop" and 2 or 1)
+	ui.pack:SetShown(ui.page == "pack")
+	ui.shop:SetShown(ui.page == "shop")
+	self:ShopActive(ui.page == "shop" and ui.frame:IsShown())
+	self:Refresh()
+end
+
+---------------------------------------------------------------------------
+-- Anzeigen
+---------------------------------------------------------------------------
+local function refreshPack()
+	local list = B:Statuses()
+	ui.packList:SetData(list)
+	ui.packEmpty:SetShown(#list == 0)
+	local miss, fromBank, post = 0, 0, 0
+	for _, s in ipairs(list) do
+		if s.missing > 0 then miss = miss + 1 end
+		if s.fromBank > 0 then fromBank = fromBank + 1 end
+		post = post + s.post
+	end
+	local text
+	if #list == 0 then
+		text = ""
+	elseif miss == 0 then
+		text = GREEN .. "Alles eingepackt!|r" .. (post > 0 and (BLUE .. "  (" .. post .. " Stück noch in der Post)|r") or "")
+	else
+		text = RED .. "Es fehlen " .. miss .. (miss == 1 and " Sache" or " Sachen") .. "|r"
+		if fromBank > 0 then text = text .. YELLOW .. ", " .. fromBank .. " davon in der Bank|r" end
+	end
+	ui.packStatus:SetText(text)
+	if B:Fetching() then
+		ui.bankBtn:SetText("Hole …")
+		ui.bankBtn:SetEnabled(false)
+	else
+		ui.bankBtn:SetText("Aus der Bank holen")
+		ui.bankBtn:SetEnabled(B:BankOpen() and fromBank > 0 or (B:BankOpen() and B.opt.mode == "mats"))
+	end
+	ui.toShop:SetEnabled(miss > 0)
+end
+
+local function refreshShop()
+	ui.seg:Select(B.opt.mode == "mats" and 2 or 1)
+	local lines = B:ShopLines()
+	ui.next = B:NextBuy(lines)
+	ui.shopList:SetData(lines)
+	local sum, unknown = 0, 0
+	local vendor = 0
+	for _, l in ipairs(lines) do
+		if l.state == "vendor" then
+			vendor = vendor + 1
+		elseif l.state ~= "skip" then
+			local c = l.cost or (Kit.Price(l.id) and Kit.Price(l.id) * l.n)
+			if c then sum = sum + c else unknown = unknown + 1 end
+		end
+	end
+	if #lines == 0 then
+		ui.shopEmpty:SetText(#B:List().items == 0 and "Die Liste ist noch leer." or (GREEN .. "Nichts zu kaufen – alles da (oder in der Bank)." .. "|r"))
+		ui.shopStatus:SetText("")
+	else
+		local t = "Kosten ca. " .. money(sum)
+		if unknown > 0 then t = t .. GREY .. " (" .. unknown .. " ohne Preis)|r" end
+		if vendor > 0 then t = t .. YELLOW .. "  ·  " .. vendor .. " beim Händler|r" end
+		ui.shopStatus:SetText(t)
+	end
+	ui.shopEmpty:SetShown(#lines == 0)
+
+	local p = B:Buying()
+	local buy = ui.buy
+	if not B:AHOpen() then
+		buy:SetText("Geh zum Auktionshaus")
+		buy:SetEnabled(false)
+		ui.shopHint:SetText(GREY .. "Preise sind Schätzungen. Am AH sucht der Rucksack die echten Angebote.|r")
+	elseif p and p.confirm then
+		buy:SetText("Bestätigen: " .. money(p.confirm))
+		buy:SetEnabled(true)
+		ui.shopHint:SetText(YELLOW .. "Preis ist gestiegen – nochmal klicken zum Kaufen.|r")
+	elseif p then
+		buy:SetText("Kauft …")
+		buy:SetEnabled(false)
+		ui.shopHint:SetText("")
+	elseif ui.next then
+		local l = ui.next
+		local qty = l.state == "part" and l.got or l.n
+		local o = B.Shop.offers[l.id]
+		local price = l.cost
+		if o and o.kind == "i" and o.rows[1] then qty, price = o.rows[1].qty, o.rows[1].total end
+		buy:SetText(("Kaufen: %d× %s (%s)"):format(qty, shortName(l.id, 18), money(price)))
+		buy:SetEnabled(true)
+		ui.shopHint:SetText(GREY .. "Ein Klick = ein Kauf (Regel des Spiels). Kommt per Post.|r")
+	else
+		local searching = false
+		for _, l in ipairs(lines) do if l.state == "wait" then searching = true end end
+		buy:SetText(searching and "Suche Angebote …" or "Nichts zu kaufen")
+		buy:SetEnabled(false)
+		ui.shopHint:SetText("")
+	end
+	ui.skip:SetEnabled(ui.next ~= nil and not p)
+end
+
+function B:Refresh()
+	if not (ui.frame and ui.frame:IsShown()) then return end
+	ui.listBtn:SetText("Liste: " .. self:List().name)
+	if ui.page == "shop" then refreshShop() else refreshPack() end
+end
+
+function B:Toggle(show, page)
+	if not self.db then return end
+	build()
+	if show == nil then show = not ui.frame:IsShown() end
+	ui.frame:SetShown(show)
+	if show then self:ShowPage(page or ui.page) end
+end
+
+-- viele Änderungen kurz hintereinander: einmal pro Bild neu zeichnen
+local soon = CreateFrame("Frame")
+soon:Hide()
+soon:SetScript("OnUpdate", function(self)
+	self:Hide()
+	B.Call("Fenster", B.Refresh, B)
+end)
+local function refreshSoon() soon:Show() end
+B:Listen("CHANGED", refreshSoon)
+B:Listen("FETCH", refreshSoon)
+Kit:Listen("PRICES", refreshSoon)
+local infoSoon = false
+B:On("GET_ITEM_INFO_RECEIVED", function()
+	if infoSoon or not (ui.frame and ui.frame:IsShown()) then return end
+	infoSoon = true
+	C_Timer.After(0.5, function() infoSoon = false refreshSoon() end)
+end)
+B:On("PLAYER_LOGIN", function()
+	if not B.db then return end
+	for _, l in ipairs(B.db.lists) do for _, e in ipairs(l.items) do Kit.RequestItem(e.id) end end
+end)

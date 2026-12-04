@@ -36,6 +36,12 @@ Logo/Projektbild: kommt aus dem gewählten Kaboom-K (400×400), je Addon mit eig
 2. Rezeptliste links mit der Gewinnspalte (grün/rot), ab Version 0.2.2.
 3. Maus über die Preiszeilen: Tooltip mit Einzelpreisen der Zutaten.
 
+## Kaboom Abenteuerrucksack
+1. `/rucksack`, Liste „Geschmolzener Kern“ mit 6–8 Sachen (Fläschchen, Tränke, Essen), einige mit grünem Haken, einige rot „fehlt“.
+2. An der Bank, Knopf „Aus der Bank holen“ sichtbar, gelbe Bank-Zahlen.
+3. Am AH, Seite „Einkaufen“ mit Preisen und dem Knopf „Kaufen: …“.
+4. Menü „Vorschläge“ mit einer offenen Gruppe (z. B. Tränke).
+
 ## Kaboom Greed/Need Observer
 1. Zahnrad → Testwurf, nach 10 Sekunden Ergebnis: neues Fenster im WoW-Rahmen (0.3.0), Gewinner mit Münze. Die Namen sind erfunden, also unbedenklich.
 2. Testwurf während der 10 Sekunden: einige „noch nicht“, Restzeit sichtbar.
