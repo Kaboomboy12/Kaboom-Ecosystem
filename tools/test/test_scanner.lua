@@ -112,3 +112,4 @@ show("AH zu") FB.Event("AUCTION_HOUSE_CLOSED") L("driver", tostring(driver._show
 show("AH auf auto") H.houseChanged = true FB.R.fullAt = 0 FB.Event("AUCTION_HOUSE_SHOW") M.advance(7)
 show("ImportFavorites zu") FB.Event("AUCTION_HOUSE_CLOSED") FB:ImportFavorites(true)
 for _, l in ipairs(log) do print(l) end
+print("scanAt", ScalableLoot.R and ScalableLoot.R.scanAt and M.dump(ScalableLoot.R.scanAt))

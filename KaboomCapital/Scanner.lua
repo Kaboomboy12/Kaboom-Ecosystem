@@ -102,6 +102,13 @@ local function askNextGroup(t)
 	end
 end
 
+-- Letzter Scan je AH (seit 1.6.2, gespeichert): R.scanAt = { faction = time(), neutral = time() }
+function FB.MarkScan(house)
+	if not (FB.R and house) then return end
+	FB.R.scanAt = FB.R.scanAt or {}
+	FB.R.scanAt[house] = time()
+end
+
 local function takeAnswer()
 	local msg = Scan.msg
 	if not msg then return end
@@ -109,7 +116,7 @@ local function takeAnswer()
 	Scan.lastRoundAt = time()
 	msg.seen = msg.seen or {}
 	-- AH gewechselt: Ergebnisse gehören nicht zu dieser Anfrage
-	if msg.house ~= FB.History.scanHouse then msg.spoiled = true end
+	if msg.house ~= FB.History.scanHouse then msg.spoiled = true else FB.MarkScan(msg.house) end
 	local results = (AH.GetBrowseResults and AH.GetBrowseResults()) or {}
 	local ours = 0
 	for _, row in ipairs(results) do
@@ -497,6 +504,7 @@ local function fullDone()
 	end
 	full.state, full.agg = "idle", nil
 	full.doneAt = time()
+	FB.MarkScan(house)
 	FB.Print("Komplettscan fertig: %s Gegenstände (%s).", FB.Num(count), History.HouseName(house))
 	FB:Fire("DATA")
 end
