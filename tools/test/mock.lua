@@ -60,7 +60,7 @@ end
 
 C_Timer = {
 	After = function(sec, fn) table.insert(M.timers, { at = M.now + sec, fn = fn }) end,
-	NewTicker = function(sec, fn) local t = { Cancel = function() end } return t end,
+	NewTicker = function(sec, fn) M.tickers = M.tickers or {} table.insert(M.tickers, fn) return { Cancel = function() end } end,
 	NewTimer = function(sec, fn) table.insert(M.timers, { at = M.now + sec, fn = fn }) return { Cancel = function() end } end,
 }
 -- Zeit vorlaufen lassen und fällige Timer ausführen
@@ -113,6 +113,27 @@ function M.near(got, want, what, tol)
 	if got and math.abs(got - want) <= (tol or 0.01) then M.passes = M.passes + 1 return true end
 	M.fails = M.fails + 1
 	print(("  FALSCH: %s: erwartet ~%s, bekommen %s"):format(what, tostring(want), tostring(got)))
+end
+-- Tabelle sortiert und eindeutig als Text (für Vergleichstests)
+function M.dump(v, depth)
+	depth = depth or 0
+	if type(v) == "number" then
+		if v == math.floor(v) then return string.format("%d", v) end
+		return string.format("%.6g", v)
+	end
+	if type(v) ~= "table" then return tostring(v) end
+	if depth > 8 then return "{...}" end
+	local keys = {}
+	for k in pairs(v) do keys[#keys + 1] = k end
+	table.sort(keys, function(a, b)
+		if type(a) == type(b) and (type(a) == "number" or type(a) == "string") then return a < b end
+		return type(a) < type(b)
+	end)
+	local parts = {}
+	for _, k in ipairs(keys) do
+		if type(v[k]) ~= "function" then parts[#parts + 1] = tostring(k) .. "=" .. M.dump(v[k], depth + 1) end
+	end
+	return "{" .. table.concat(parts, ",") .. "}"
 end
 function M.done(name)
 	print(("%s: %d ok, %d falsch"):format(name, M.passes, M.fails))
