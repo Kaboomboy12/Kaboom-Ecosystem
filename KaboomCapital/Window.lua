@@ -638,10 +638,12 @@ local function makeWindow()
 
 	-- Knopfleiste links: AH-Umschalter, AH-Vergleich
 	local hist = FB.History
-	-- Der Vergleich zeigt beide Häuser: ein Klick auf ein AH schließt ihn und wechselt zu diesem AH (seit 1.6.1)
+	-- Der Vergleich zeigt beide Häuser: ein Klick auf ein AH schließt ihn (und die Optionen) und wechselt zu diesem AH (seit 1.6.1)
 	local houseSeg = W.Seg(bar, { hist.HouseName("faction"), hist.HouseName("neutral") }, function(i)
 		if compare.panel and compare.panel:IsShown() then compare.panel:Hide() end
 		hist:SetHouse((i == 2) and "neutral" or "faction")
+		-- Aus den Optionen heraus: zurück zur Hauptseite mit dem gewählten AH (seit 1.6.3)
+		if UI.current ~= "Analyse" and UI.pages.Analyse then UI:ShowPage("Analyse") end
 	end, { 96, 96 })
 	houseSeg:SetPoint("LEFT", 0, 0)
 	W.Tip(houseSeg, "Auktionshaus", "Zeigt Preise und Verlauf getrennt für das Auktionshaus deiner Fraktion und das neutrale (Gadgetzan, Beutebucht, Ewige Warte). Am offenen Auktionshaus wird automatisch das richtige gewählt.")

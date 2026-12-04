@@ -8,7 +8,9 @@ local C = W.C
 local H = FB.History
 local Label = W.Label
 
-local A = { view = 1, range = 3, search = "", editing = false, checked = {}, open = {}, previews = {} }
+-- Kauf-/Verkaufsgelegenheiten und Preiswarnung starten zugeklappt (wie die Tag-Gruppen), seit 1.6.3
+local A = { view = 1, range = 3, search = "", editing = false, checked = {}, open = {}, previews = {},
+	dealsClosed = true, sellsClosed = true, alertsClosed = true }
 FB.AnalyseUI = A
 
 local LIST_WIDTH, SIDE_WIDTH = 290, 270
@@ -551,9 +553,16 @@ local function buildTree()
 		end
 	end
 	if not searching then
+		-- Noch keine Artikel auf der Liste: Leerzeile als Puffer zwischen den Abschnitten, sonst rücken
+		-- die Hinweistexte der Gelegenheiten zu dicht an die nächste Überschrift (seit 1.6.3)
+		local empty = #FB:Analyse() == 0
+		local function pad() if empty then rows[#rows + 1] = { spacer = true } end end
 		if FB.opt.deals ~= false then
+			pad()
 			addOpportunities(rows, BUY)
+			if not A.dealsClosed then pad() end
 			addOpportunities(rows, SELL)
+			if not A.sellsClosed then pad() end
 		end
 		addAlertRows(rows)
 	end

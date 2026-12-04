@@ -120,6 +120,11 @@ local enabled = FB.TT.houseSeg.buttons[2]:IsEnabled()
 local before = cmp:IsShown()
 M.run(FB.TT.houseSeg.buttons[2], "OnClick")
 log("vergleich offen " .. tostring(before) .. " knopf aktiv " .. tostring(enabled) .. " nach Klick offen " .. tostring(cmp:IsShown()) .. " haus " .. tostring(houseLog[#houseLog]))
+-- 1.6.3: aus den Optionen führt ein AH-Knopf zurück zur Hauptseite
+FB.UI:ShowPage("Optionen")
+local was = FB.UI.current
+M.run(FB.TT.houseSeg.buttons[1], "OnClick")
+log("optionen -> " .. was .. " nach AH-Klick " .. tostring(FB.UI.current) .. " haus " .. tostring(houseLog[#houseLog]))
 FB.History.SetHouse = setHouse
 for _, l in ipairs(M.log) do print(l) end
 for _, l in ipairs(M.uidump()) do print(l) end
