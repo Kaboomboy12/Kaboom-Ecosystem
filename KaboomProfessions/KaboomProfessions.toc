@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Kaboom |cfff0c040Professions|r
+## Notes: Zeigt im Berufefenster unter dem Rezept die Preise der Zutaten, die Herstellungskosten, den AH-Preis des fertigen Gegenstands und den Unterschied. Nur lesen.
+## Author: Kaboomboy12
+## Version: 0.1.0
+## Dependencies: KaboomKit
+## OptionalDeps: KaboomCapital
+## SavedVariables: KaboomProfessionsDB
+
+Core.lua
+UI.lua
