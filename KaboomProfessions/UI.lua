@@ -29,25 +29,16 @@ local function makePanel(key, parent, width)
 	local f = CreateFrame("Frame", nil, parent)
 	f:SetSize(width, ROW_H * 3)
 	f:EnableMouse(true)
-	local function row(i)
-		local l = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	-- je Zeile ein Text: goldene Beschriftung, Betrag direkt dahinter (wie die Zeilen des Fensters)
+	f.lines = {}
+	for i = 1, 5 do
+		local l = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		l:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
+		l:SetPoint("RIGHT", f, "RIGHT", 0, 0)
 		l:SetJustifyH("LEFT")
-		local v = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		v:SetPoint("TOPLEFT", 120, -(i - 1) * ROW_H)
-		v:SetJustifyH("LEFT")
-		return l, v
+		l:SetWordWrap(false)
+		f.lines[i] = l
 	end
-	f.costL, f.costV = row(1)
-	f.outL, f.outV = row(2)
-	f.diffL, f.diffV = row(3)
-	f.note = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	f.note:SetPoint("TOPLEFT", 0, -3 * ROW_H - 1)
-	f.note:SetPoint("RIGHT", f, "RIGHT", 0, 0)
-	f.note:SetJustifyH("LEFT")
-	f.note:SetWordWrap(true)
-	f.costL:SetText("Herstellungskosten:")
-	f.diffL:SetText("Gewinn:")
 	-- Einzelpreise der Zutaten im Tooltip
 	f:SetScript("OnEnter", function(self)
 		local c = self.calc
@@ -72,36 +63,48 @@ local function makePanel(key, parent, width)
 end
 
 -- Zeilen mit Rechnung füllen; gibt die Höhe zurück
+local GOLD_L = "|cffffd100"
+local function put(f, i, label, value)
+	f.lines[i]:SetText(GOLD_L .. label .. "|r " .. value)
+	f.lines[i]:Show()
+end
 local function fillPanel(f, c)
 	f.calc = c
 	if not c then f:Hide() return 0 end
+	for _, l in ipairs(f.lines) do l:Hide() end
+	local n = 0
+	local cost
 	if c.missing > 0 then
-		f.costV:SetText(c.cost > 0 and (GREY .. "mind.|r " .. money(c.cost)) or (GREY .. "–|r"))
+		cost = c.cost > 0 and (GREY .. "mind.|r " .. money(c.cost)) or (GREY .. "–|r")
 	else
-		f.costV:SetText(money(c.cost))
+		cost = money(c.cost)
 	end
+	n = n + 1 put(f, n, "Herstellungskosten:", cost)
 	if c.out then
 		local made = c.made or 1
-		f.outL:SetText(made ~= 1 and ("AH-Preis (" .. (made % 1 == 0 and tostring(made) or string.format("%.1f", made)) .. " St.):") or "AH-Preis:")
-		f.outV:SetText(c.outTotal and money(c.outTotal) or (GREY .. "–|r"))
+		local lab = made ~= 1 and ("AH-Preis (" .. (made % 1 == 0 and tostring(made) or string.format("%.1f", made)) .. " St.):") or "AH-Preis:"
+		n = n + 1 put(f, n, lab, c.outTotal and money(c.outTotal) or (GREY .. "–|r"))
 	else
-		f.outL:SetText("AH-Preis:")
-		f.outV:SetText(GREY .. "stellt keinen Gegenstand her|r")
+		n = n + 1 put(f, n, "AH-Preis:", GREY .. "stellt keinen Gegenstand her|r")
 	end
-	local note
 	if c.diff then
-		f.diffV:SetText(signed(c.diff) .. GREY .. "  (nach Gebühr|r " .. signedPlain(c.afterFee) .. GREY .. ")|r")
+		n = n + 1 put(f, n, "Gewinn:", signed(c.diff))
+		n = n + 1 put(f, n, "Nach 5 % AH-Gebühr:", signed(c.afterFee))
 	else
-		f.diffV:SetText(GREY .. "–|r")
+		n = n + 1 put(f, n, "Gewinn:", GREY .. "–|r")
+		local note
 		if c.out and c.missing > 0 then
 			note = "Preis fehlt für " .. c.missing .. (c.missing == 1 and " Zutat." or " Zutaten.")
 		elseif c.out then
 			note = "Kein AH-Preis für den fertigen Gegenstand."
 		end
+		if note then
+			n = n + 1
+			f.lines[n]:SetText(GREY .. note .. "|r")
+			f.lines[n]:Show()
+		end
 	end
-	f.note:SetText(note or "")
-	f.note:SetShown(note ~= nil)
-	local h = ROW_H * 3 + (note and ROW_H or 0)
+	local h = ROW_H * n
 	f:SetHeight(h)
 	f:Show()
 	return h
