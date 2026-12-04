@@ -668,3 +668,28 @@ SlashCmdList.KABOOMBACKPACK = function(msg)
 		if id then B:Add(id) B:Toggle(true, "pack") else B.Print("Gegenstand nicht gefunden: %s", msg) end
 	else B:Toggle() end
 end
+
+---------------------------------------------------------------------------
+-- Rucksack-Motiv je Liste (seit 0.5.0): l.bag = Index in B.BAGS
+---------------------------------------------------------------------------
+function B:BagIcon(k)
+	local b = self.BAGS and self.BAGS[k]
+	if not b then return "Interface\\Icons\\INV_Misc_Bag_08" end
+	local get = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+	return (get and get(b.id)) or b.tex
+end
+function B:ListBag(i)
+	local l = self.db.lists[i or self.db.cur]
+	if not l then return 1 end
+	if not (l.bag and self.BAGS[l.bag]) then
+		-- noch kein Motiv: der Reihe nach vergeben, damit die Register verschieden aussehen
+		local idx = 1
+		for j, x in ipairs(self.db.lists) do if x == l then idx = j end end
+		l.bag = (idx - 1) % #self.BAGS + 1
+	end
+	return l.bag
+end
+function B:SetListBag(i, k)
+	local l = self.db.lists[i or self.db.cur]
+	if l and self.BAGS[k] then l.bag = k self:Fire("CHANGED") end
+end

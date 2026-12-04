@@ -70,6 +70,7 @@ function B:ListMenu(anchor)
 	end
 	entries[#entries + 1] = { text = YELLOW .. "+ Neue Liste|r", onClick = function() B:AskListName("new") end }
 	entries[#entries + 1] = { text = "Diese Liste umbenennen", onClick = function() B:AskListName("rename") end }
+	entries[#entries + 1] = { text = "Rucksack-Motiv wählen  >", onClick = function() C_Timer.After(0, function() B:BagMenu(anchor) end) end }
 	entries[#entries + 1] = { text = "Diese Liste kopieren", onClick = function() B:CopyList() end }
 	entries[#entries + 1] = { text = RED .. "Diese Liste löschen|r", onClick = function()
 		if StaticPopup_Show then
@@ -77,6 +78,19 @@ function B:ListMenu(anchor)
 			if dlg then dlg.data = B.db.cur end
 		end
 	end }
+	W.Menu(anchor, entries)
+end
+
+function B:BagMenu(anchor)
+	local cur = self:ListBag()
+	local entries = {}
+	for k, b in ipairs(self.BAGS) do
+		entries[#entries + 1] = {
+			text = "|T" .. self:BagIcon(k) .. ":18:18|t " .. (Kit.ItemName(b.id) or b.name),
+			checked = k == cur,
+			onClick = function() B:SetListBag(nil, k) end,
+		}
+	end
 	W.Menu(anchor, entries)
 end
 
@@ -145,6 +159,7 @@ end
 -- Zeilen der Packliste
 ---------------------------------------------------------------------------
 local COLS = { miss = 46, bank = 46, bags = 58 }
+local LIST_SCROLL_W = 14 -- Breite der Bildlaufleiste in W.List (KaboomKit/Widgets.lua SCROLL_W)
 
 local function packTooltip(row)
 	local s = row.item
@@ -403,11 +418,19 @@ local function savePos(f)
 	B.db.window.point, B.db.window.x, B.db.window.y = p, x, y
 end
 
-local function header(parent, y, cols)
+-- Spaltenüberschriften über einer W.List, mit genau denselben Abständen wie die Zeilen
+-- (Zeilen enden vor der Bildlaufleiste). cols von rechts nach links: { Text, Breite, Abstand rechts, Ausrichtung }
+local function header(page, list, cols)
+	local hd = CreateFrame("Frame", nil, page)
+	hd:SetPoint("BOTTOMLEFT", list, "TOPLEFT", 0, 1)
+	hd:SetPoint("BOTTOMRIGHT", list, "TOPRIGHT", -(LIST_SCROLL_W + 4), 1)
+	hd:SetHeight(14)
+	local prev
 	for _, c in ipairs(cols) do
-		local l = label(parent, c[1], "GameFontNormalSmall", c[4] or "CENTER")
-		l:SetPoint("TOPRIGHT", parent, "TOPRIGHT", c[2], y)
-		l:SetWidth(c[3])
+		local l = label(hd, c[1], "GameFontNormalSmall", c[4] or "CENTER")
+		l:SetWidth(c[2])
+		if prev then l:SetPoint("RIGHT", prev, "LEFT", -(c[3] or 0), 0) else l:SetPoint("RIGHT", hd, "RIGHT", -(c[3] or 0), 0) end
+		prev = l
 	end
 end
 
@@ -443,15 +466,15 @@ local function buildPack(page)
 	sug:SetScript("OnClick", function() B:Picker() end)
 	W.Tip(sug, "Vorschläge", "Öffnet das Auswahlfenster mit allen üblichen Raid-Verbrauchsgütern als Symbole. Anklicken = mitnehmen.")
 
-	header(page, -36, {
-		{ "Fehlt", -20, COLS.miss },
-		{ "Bank", -20 - COLS.miss, COLS.bank },
-		{ "Dabei", -20 - COLS.miss - COLS.bank, COLS.bags },
-		{ "Mitnehmen", -20 - COLS.miss - COLS.bank - COLS.bags - 4, 90 },
-	})
 	local list = W.List(page, ROW_H, makePackRow, fillPackRow)
 	list:SetPoint("TOPLEFT", 4, -52)
 	list:SetPoint("BOTTOMRIGHT", -4, 36)
+	header(page, list, {
+		{ "Fehlt", COLS.miss, 2 + 14 + 4 }, -- rechts davon der Entfernen-Knopf
+		{ "Bank", COLS.bank, 0 },
+		{ "Dabei", COLS.bags, 0 },
+		{ "Mitnehmen", 20 + 2 + 40 + 2 + 20, 4 }, -- −, Zahl, +
+	})
 	ui.packList = list
 	ui.packEmpty = W.Label(page, "Die Liste ist noch leer.\n\nOben über „Vorschläge“ übliche Tränke, Fläschchen und Essen auswählen oder einen Gegenstand per Name bzw. Shift-Klick hinzufügen.", "GameFontHighlight")
 	ui.packEmpty:SetPoint("TOPLEFT", 16, -70)
@@ -485,15 +508,15 @@ local function buildShop(page)
 	again:SetScript("OnClick", function() B:Research() end)
 	W.Tip(again, "Neu suchen", "Sucht alle Preise noch einmal und nimmt Übersprungenes wieder auf.")
 
-	header(page, -36, {
-		{ "Status", -4, 96, "RIGHT" },
-		{ "Gesamt", -104, 96, "RIGHT" },
-		{ "Je Stück", -204, 84, "RIGHT" },
-		{ "Menge", -292, 44, "RIGHT" },
-	})
 	local list = W.List(page, ROW_H, makeShopRow, fillShopRow)
 	list:SetPoint("TOPLEFT", 4, -52)
 	list:SetPoint("BOTTOMRIGHT", -4, 64)
+	header(page, list, {
+		{ "Status", 96, 4, "RIGHT" },
+		{ "Gesamt", 96, 4, "RIGHT" },
+		{ "Je Stück", 84, 4, "RIGHT" },
+		{ "Menge", 44, 4, "CENTER" },
+	})
 	ui.shopList = list
 	ui.shopEmpty = W.Label(page, "", "GameFontHighlight")
 	ui.shopEmpty:SetPoint("TOPLEFT", 16, -70)
@@ -541,15 +564,20 @@ local function build()
 	f:HookScript("OnShow", function() B:ShopActive(ui.page == "shop") end)
 
 	-- Kopfzeile neben dem Porträt: Liste wählen, Seiten, Einstellungen
-	local listBtn = W.Button(f, "Liste", 150, 22)
+	local listBtn = W.Button(f, "Liste", 250, 22)
 	listBtn:SetPoint("TOPLEFT", f.kitReal and 62 or 10, -32)
 	listBtn:SetScript("OnClick", function(self) B:ListMenu(self) end)
-	W.Tip(listBtn, "Packlisten", "Mehrere Listen, z. B. eine je Raid. Klick: Liste wechseln, umbenennen, kopieren oder löschen.")
+	W.Tip(listBtn, "Packlisten", "Mehrere Rucksäcke, z. B. einer je Raid, als Register rechts am Fenster. Klick hier: wechseln, umbenennen, Motiv wählen, kopieren oder löschen.")
 	ui.listBtn = listBtn
-	local newBtn = W.Button(f, "+ Neue Liste", 96, 22)
-	newBtn:SetPoint("LEFT", listBtn, "RIGHT", 4, 0)
-	newBtn:SetScript("OnClick", function() B:AskListName("new") end)
-	W.Tip(newBtn, "Neue Liste", "Name eintippen, Enter – fertig. Zum Beispiel eine Liste je Raid.")
+	-- Listen als Rucksack-Register am rechten Fensterrand (wie bei Kaboom Notizen)
+	if W.PaperTabs then
+		ui.tabs = W.PaperTabs(f, f, {
+			newText = "+ Neuer Rucksack",
+			onSelect = function(i) B:SelectList(i) end,
+			onNew = function() B:AskListName("new") end,
+			onMenu = function(i, btn) B:SelectList(i) B:ListMenu(btn) end,
+		})
+	end
 	-- Namensfeld an derselben Stelle (neue Liste, umbenennen)
 	local nameEdit = W.Input(f, 250, false, 40)
 	nameEdit:SetPoint("TOPLEFT", listBtn, "TOPLEFT", 0, 0)
@@ -564,8 +592,8 @@ local function build()
 	end)
 	nameEdit:SetScript("OnEscapePressed", function(self) self.mode = nil self:Hide() end)
 	nameEdit:HookScript("OnEditFocusLost", function(self) self.mode = nil self:Hide() end)
-	nameEdit:HookScript("OnHide", function() listBtn:Show() newBtn:Show() end)
-	nameEdit:HookScript("OnShow", function() listBtn:Hide() newBtn:Hide() end)
+	nameEdit:HookScript("OnHide", function() listBtn:Show() end)
+	nameEdit:HookScript("OnShow", function() listBtn:Hide() end)
 	ui.nameEdit = nameEdit
 	local gear = iconButton(f, "Interface\\Buttons\\UI-OptionsButton", "Einstellungen", 16)
 	gear:SetPoint("TOPRIGHT", -12, -35)
@@ -695,7 +723,15 @@ end
 
 function B:Refresh()
 	if not (ui.frame and ui.frame:IsShown()) then return end
-	ui.listBtn:SetText("Liste: " .. self:List().name)
+	ui.listBtn:SetText("|T" .. self:BagIcon(self:ListBag()) .. ":16:16|t " .. self:List().name)
+	if ui.tabs then
+		local names, icons = {}, {}
+		for i, l in ipairs(self:Lists()) do
+			names[i] = l.name
+			icons[i] = self:BagIcon(self:ListBag(i))
+		end
+		ui.tabs:SetItems(names, self.db.cur, nil, icons)
+	end
 	if ui.page == "shop" then refreshShop() else refreshPack() end
 end
 
@@ -819,7 +855,7 @@ local function buildPicker()
 		w = s.pw or 520, h = s.ph or 560,
 		onClose = function() B:Picker(false) end,
 	})
-	if ui.frame then f:SetPoint("TOPLEFT", ui.frame, "TOPRIGHT", 6, 0) else f:SetPoint("CENTER") end
+	if ui.frame then f:SetPoint("TOPLEFT", ui.frame, "TOPRIGHT", 112, 0) else f:SetPoint("CENTER") end -- Platz für die Register
 	f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
 	if not f.kitReal then
 		f.inset:ClearAllPoints()

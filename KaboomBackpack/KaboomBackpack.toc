@@ -3,7 +3,7 @@
 ## Notes: Packliste für Raids und Abenteuer: Listen mit Tränken, Fläschchen, Essen usw., an der Bank alles mit einem Klick ins Inventar holen, am AH das Fehlende (oder die Zutaten) kaufen, ein Klick pro Kauf. |cffff8040Benötigt: Kaboom Kit.|r
 ## Author: Kaboomboy12
 ## Category: Kaboom
-## Version: 0.4.0
+## Version: 0.5.0
 ## Dependencies: KaboomKit
 ## OptionalDeps: KaboomCapital, KaboomCapitalLite, KaboomProfessions
 ## SavedVariables: KaboomBackpackDB

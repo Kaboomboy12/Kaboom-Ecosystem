@@ -359,7 +359,7 @@ end
 ---------------------------------------------------------------------------
 -- Register am rechten Fensterrand (wie Reiter an einem Ordner), seit 0.6.0
 -- local tabs = W.PaperTabs(parent, anchor, { onSelect = fn(i), onNew = fn(), onMenu = fn(i, tabButton), newText = "+ Neu" })
--- tabs:SetItems({ "Name 1", "Name 2" }, selectedIndex, { "(3)", ... } )
+-- tabs:SetItems({ "Name 1", "Name 2" }, selectedIndex, { "(3)", ... }, { icon1, icon2 } )  -- icons optional (seit 0.20.0): Symbol links auf dem Register
 -- parent bestimmt die Sichtbarkeit (z. B. die Seite), anchor ist das Fenster, an dessen rechter Kante sie sitzen.
 ---------------------------------------------------------------------------
 -- Edle, ältere Leder-Etiketten: Media/tab_leather.tga (Narbung, Poren, Patina, Prägelinie, Sattlernaht;
@@ -453,6 +453,11 @@ function W.PaperTabs(parent, anchor, opts)
 		b.text:SetJustifyV("MIDDLE")
 		b.text:SetWordWrap(true)
 		if b.text.SetMaxLines then b.text:SetMaxLines(2) end
+		b.icon = b:CreateTexture(nil, "OVERLAY")
+		b.icon:SetSize(24, 24)
+		b.icon:SetPoint("LEFT", b.flat and 8 or 11, 0)
+		b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		b.icon:Hide()
 		b.text:SetShadowColor(0, 0, 0, b.flat and 0 or 0.9)
 		b.text:SetShadowOffset(1, -1)
 		b:SetScript("OnClick", function(self, button)
@@ -476,7 +481,19 @@ function W.PaperTabs(parent, anchor, opts)
 		return b
 	end
 
-	function T:SetItems(names, selected, extra)
+	local function setIcon(b, icon)
+		b.text:ClearAllPoints()
+		b.text:SetPoint("RIGHT", b.flat and -6 or -20, 0)
+		if icon then
+			b.icon:SetTexture(icon)
+			b.icon:Show()
+			b.text:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
+		else
+			b.icon:Hide()
+			b.text:SetPoint("LEFT", b.flat and 10 or 13, 0)
+		end
+	end
+	function T:SetItems(names, selected, extra, icons)
 		local n = #names
 		for i = 1, n + 1 do
 			local b = self.buttons[i] or make(i)
@@ -486,11 +503,13 @@ function W.PaperTabs(parent, anchor, opts)
 				b.isNew, b.index = false, i
 				b.tint = C.tabTints[(i - 1) % #C.tabTints + 1]
 				b.full = names[i]
+				setIcon(b, icons and icons[i])
 				b.text:SetText(names[i] .. ((extra and extra[i]) or ""))
 				tabLook(b, i == selected)
 			else
 				b.isNew, b.index = true, nil
 				b.tint = { 0.45, 0.30, 0.18 }
+				setIcon(b, nil)
 				b.full = self.opts.newText or "+ Neu"
 				b.text:SetText(b.full)
 				tabLook(b, false)

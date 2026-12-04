@@ -1,5 +1,9 @@
 # Kaboom Kit – Änderungen
 
+## 0.20.0
+
+- Register (W.PaperTabs) können ein Symbol links tragen
+
 ## 0.19.1
 
 - Vorschläge beim Tippen suchen erst, wenn kurz keine Taste mehr kommt (schont die Leistung)
