@@ -1,5 +1,9 @@
 # Kaboom Capital – Änderungen
 
+## 1.6.2
+
+- Kopfzeile zeigt immer den letzten Scan beider Auktionshäuser (Uhrzeit, ältere mit Datum), auch fern vom AH
+
 ## 1.6.1
 
 - AH-Vergleich: Die Knöpfe für Fraktions-AH und neutrales AH bleiben aktiv; ein Klick schließt den Vergleich und wechselt zu diesem AH

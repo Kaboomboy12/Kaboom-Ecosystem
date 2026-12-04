@@ -159,17 +159,27 @@ UI.Dock = dock
 ---------------------------------------------------------------------------
 -- Statuszeile
 ---------------------------------------------------------------------------
+-- Letzter Scan je AH, immer sichtbar (auch fern vom AH): heute nur Uhrzeit, sonst mit Datum
+local function scanTime(house)
+	local t = FB.R and FB.R.scanAt and FB.R.scanAt[house]
+	if not t then return "-" end
+	if date("%Y%m%d", t) == date("%Y%m%d") then return date("%H:%M", t) end
+	return date("%d.%m. %H:%M", t)
+end
+local function lastScans()
+	local H = FB.History
+	return string.format("Scan: %s %s · %s %s", H.HouseName("faction"), scanTime("faction"), H.HouseName("neutral"), scanTime("neutral"))
+end
+
 local function refreshStatus()
 	local scan = FB.Scan
 	if not scan.ahOpen then
-		statusLine:SetText("|cff9d9d9dAuktionshaus zu · Analyse aus dem Speicher|r")
+		statusLine:SetText("|cff9d9d9dAuktionshaus zu|r · " .. lastScans())
 		return
 	end
-	local tracked = FB:TrackedIDs()
-	local lastRound = scan.lastRoundAt
 	local parts = {
-		string.format("%s offen · %d Gegenstände · Scan: %s", FB.History.HouseName(FB.History.scanHouse), #tracked,
-			lastRound and date("%H:%M", lastRound) or "-"),
+		FB.History.HouseName(FB.History.scanHouse) .. " offen",
+		lastScans(),
 	}
 	local waiting = (scan.Pending and scan.Pending()) or 0
 	if waiting > 0 then parts[#parts + 1] = string.format("|cffffd100noch %d offen|r", waiting) end
