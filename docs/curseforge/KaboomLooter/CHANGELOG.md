@@ -1,5 +1,9 @@
 # Kaboom Looter – Änderungen
 
+## 0.4.4
+
+- Schneller: bei vielen nachgeladenen Gegenstandsdaten (AH, Taschen) zeichnet das Fenster höchstens zweimal pro Sekunde neu
+
 ## 0.4.3
 
 - Name überall mit „Kaboom“ davor (Fenstertitel, Minikarte, Chat, Übersicht)

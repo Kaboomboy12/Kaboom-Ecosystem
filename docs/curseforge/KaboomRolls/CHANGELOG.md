@@ -1,5 +1,9 @@
 # Kaboom Greed/Need Observer – Änderungen
 
+## 0.4.1
+
+- Schneller: liest den Chat nicht mehr mit (die Würfel-Daten des Spiels reichen); nur noch Beute-Meldungen, und nur solange eine Runde läuft
+
 ## 0.4.0
 
 - Droppen mehrere Gegenstände auf einmal, bekommt jeder ein eigenes Fenster, sauber untereinander am Hauptfenster (Ziehen bewegt alle, X schließt nur das eine)

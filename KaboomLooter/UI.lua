@@ -292,7 +292,16 @@ end
 
 L:Listen("CHANGED", function() L:Refresh() end)
 Kit:Listen("PRICES", function() L:Refresh() end)
-L:On("GET_ITEM_INFO_RECEIVED", function() if ui.frame and ui.frame:IsShown() then L:Refresh() end end)
+-- Gegenstandsdaten kommen oft hundertfach pro Sekunde (AH, Taschen): höchstens zweimal pro Sekunde neu zeichnen
+local infoSoon = false
+L:On("GET_ITEM_INFO_RECEIVED", function()
+	if infoSoon or not (ui.frame and ui.frame:IsShown()) then return end
+	infoSoon = true
+	C_Timer.After(0.5, function()
+		infoSoon = false
+		L.Call("Gegenstandsdaten", L.Refresh, L)
+	end)
+end)
 L:On("PLAYER_LOGIN", function()
 	if L.opt and L.opt.shown then L:Toggle(true) end
 end)

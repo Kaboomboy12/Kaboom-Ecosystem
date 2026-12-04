@@ -1,5 +1,9 @@
 # Kaboom Kit – Änderungen
 
+## 0.17.3
+
+- Schneller: Ereignisse aller Kaboom-Addons werden ohne Zwischenfunktion und Tabelle je Aufruf weitergereicht
+
 ## 0.17.2
 
 - Taskmanager: Hänger zählen ohne die Ladephase nach Einloggen oder /reload; Hinweis, dass die Kit-Zeile auch die Ereignisse der Kaboom-Addons enthält
