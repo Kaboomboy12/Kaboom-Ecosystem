@@ -440,8 +440,8 @@ local function buildPack(page)
 	W.Tip(add, "Gegenstand hinzufügen", "Ab 5 Buchstaben erscheinen Vorschläge (z. B. „erheblicher“), mit Pfeiltasten und Enter oder Klick übernehmen. Oder bei offenem Feld Shift-Klick auf einen Gegenstand (Taschen, Chat, AH). Auch Hineinziehen geht.")
 	local sug = W.Button(page, "Vorschläge", 100, 22)
 	sug:SetPoint("LEFT", add, "RIGHT", 6, 0)
-	sug:SetScript("OnClick", function(self) B:SuggestMenu(self) end)
-	W.Tip(sug, "Vorschläge", "Übliche Raid-Verbrauchsgüter nach Gruppen: Fläschchen, Elixiere, Tränke, Essen, Öle, Reagenzien …")
+	sug:SetScript("OnClick", function() B:Picker() end)
+	W.Tip(sug, "Vorschläge", "Öffnet das Auswahlfenster mit allen üblichen Raid-Verbrauchsgütern als Symbole. Anklicken = mitnehmen.")
 
 	header(page, -36, {
 		{ "Fehlt", -20, COLS.miss },
@@ -560,7 +560,7 @@ local function build()
 		local text, mode = self:GetText(), self.mode
 		self.mode = nil
 		self:Hide()
-		if mode == "new" then B:NewList(text) elseif mode == "rename" then B:RenameList(B.db.cur, text) end
+		if mode == "new" then B:NewList(text) B:Picker(true) elseif mode == "rename" then B:RenameList(B.db.cur, text) end
 	end)
 	nameEdit:SetScript("OnEscapePressed", function(self) self.mode = nil self:Hide() end)
 	nameEdit:HookScript("OnEditFocusLost", function(self) self.mode = nil self:Hide() end)
@@ -706,6 +706,169 @@ function B:Toggle(show, page)
 	ui.frame:SetShown(show)
 	if show then self:ShowPage(page or ui.page) end
 end
+
+---------------------------------------------------------------------------
+-- Auswahlfenster: alle üblichen Raid-Verbrauchsgüter als Symbole mit Tooltip, nach Kategorien.
+-- Klick = auf die Liste / wieder runter. Öffnet sich beim Anlegen einer neuen Liste.
+-- Oben „Oft mitgenommen“: was du selbst mehrmals eingepackt hast (Rechtsklick = vergessen).
+---------------------------------------------------------------------------
+local PK = { heads = {}, icons = {} }
+local ICON, GAP = 34, 5
+
+local function pickerTooltip(btn)
+	GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+	GameTooltip:SetHyperlink("item:" .. btn.id)
+	GameTooltip:AddLine(" ")
+	if B:Entry(btn.id) then
+		GameTooltip:AddLine("Auf der Liste. Klick: wieder runternehmen.", 0.25, 0.9, 0.25, true)
+	else
+		GameTooltip:AddLine("Klick: mitnehmen.", 1, 0.82, 0, true)
+	end
+	if btn.learned then GameTooltip:AddLine("Rechtsklick: aus „Oft mitgenommen“ entfernen.", 0.6, 0.6, 0.6, true) end
+	GameTooltip:Show()
+end
+
+local function pickerIcon(i)
+	local b = PK.icons[i]
+	if b then return b end
+	b = CreateFrame("Button", nil, PK.content)
+	b:SetSize(ICON, ICON)
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	b.sel = b:CreateTexture(nil, "BACKGROUND")
+	b.sel:SetPoint("TOPLEFT", -3, 3)
+	b.sel:SetPoint("BOTTOMRIGHT", 3, -3)
+	b.sel:SetColorTexture(1, 0.82, 0, 0.9)
+	b.icon = b:CreateTexture(nil, "ARTWORK")
+	b.icon:SetAllPoints()
+	b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	b.check = b:CreateTexture(nil, "OVERLAY")
+	b.check:SetSize(18, 18)
+	b.check:SetPoint("BOTTOMRIGHT", 4, -4)
+	b.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	b:SetScript("OnEnter", pickerTooltip)
+	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	b:SetScript("OnClick", function(self, button)
+		if button == "RightButton" then
+			if self.learned then B:Unlearn(self.id) end
+			return
+		end
+		if B:Entry(self.id) then B:Remove(self.id) else B:Add(self.id) end
+		if GameTooltip:GetOwner() == self then pickerTooltip(self) end
+	end)
+	PK.icons[i] = b
+	return b
+end
+
+local function pickerHead(i)
+	local h = PK.heads[i]
+	if h then return h end
+	h = label(PK.content, "", "GameFontNormal")
+	PK.heads[i] = h
+	return h
+end
+
+local function layoutPicker()
+	local width = math.max(200, (PK.scroll:GetWidth() or 400))
+	PK.content:SetWidth(width)
+	local perRow = math.max(1, math.floor((width + GAP) / (ICON + GAP)))
+	local sections = {}
+	local learned = B:Learned()
+	if #learned > 0 then sections[1] = { name = "Oft mitgenommen", items = learned, learned = true } end
+	for _, cat in ipairs(B.CATALOG) do sections[#sections + 1] = cat end
+	local y, hi, ii, chosen = -2, 0, 0, 0
+	for _, sec in ipairs(sections) do
+		hi = hi + 1
+		local h = pickerHead(hi)
+		h:ClearAllPoints()
+		h:SetPoint("TOPLEFT", 2, y)
+		h:SetText(sec.name)
+		h:Show()
+		y = y - 20
+		for k, id in ipairs(sec.items) do
+			ii = ii + 1
+			local b = pickerIcon(ii)
+			b.id, b.learned = id, sec.learned
+			local col, row = (k - 1) % perRow, math.floor((k - 1) / perRow)
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", 4 + col * (ICON + GAP), y - 3 - row * (ICON + GAP))
+			b.icon:SetTexture(Kit.ItemIcon(id) or W.QUESTION)
+			local on = B:Entry(id) ~= nil
+			if on then chosen = chosen + 1 end
+			b.sel:SetShown(on)
+			b.check:SetShown(on)
+			b.icon:SetDesaturated(false)
+			b.icon:SetAlpha(on and 1 or 0.8)
+			b:Show()
+		end
+		y = y - math.ceil(#sec.items / perRow) * (ICON + GAP) - 10
+	end
+	for i = hi + 1, #PK.heads do PK.heads[i]:Hide() end
+	for i = ii + 1, #PK.icons do PK.icons[i]:Hide() end
+	PK.content:SetHeight(-y + 4)
+	PK.count:SetText(chosen .. " Sachen auf „" .. B:List().name .. "“")
+end
+
+local function buildPicker()
+	if PK.frame then return end
+	local s = B.db.window
+	local f = W.GameFrame({
+		name = "KaboomBackpackPicker",
+		title = "Was kommt mit?",
+		icon = "Interface\\Icons\\INV_Potion_97",
+		w = s.pw or 520, h = s.ph or 560,
+		onClose = function() B:Picker(false) end,
+	})
+	if ui.frame then f:SetPoint("TOPLEFT", ui.frame, "TOPRIGHT", 6, 0) else f:SetPoint("CENTER") end
+	f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+	if not f.kitReal then
+		f.inset:ClearAllPoints()
+		f.inset:SetPoint("TOPLEFT", 6, -62)
+		f.inset:SetPoint("BOTTOMRIGHT", -8, 8)
+	end
+	if _G.UISpecialFrames then table.insert(_G.UISpecialFrames, "KaboomBackpackPicker") end
+	local hint = label(f, "Anklicken = mitnehmen, nochmal = wieder weg. Die Menge stellst du danach in der Liste ein.", "GameFontHighlightSmall")
+	hint:SetPoint("TOPLEFT", f.kitReal and 62 or 10, -34)
+	hint:SetPoint("RIGHT", -12, 0)
+	hint:SetWordWrap(true)
+	local scroll = CreateFrame("ScrollFrame", nil, f.inset, "UIPanelScrollFrameTemplate")
+	scroll:SetPoint("TOPLEFT", 8, -8)
+	scroll:SetPoint("BOTTOMRIGHT", -28, 40)
+	local content = CreateFrame("Frame", nil, scroll)
+	content:SetSize(400, 400)
+	scroll:SetScrollChild(content)
+	PK.scroll, PK.content = scroll, content
+	local done = W.Button(f.inset, "Fertig", 100, 24)
+	done:SetPoint("BOTTOMRIGHT", -6, 8)
+	done:SetScript("OnClick", function() B:Picker(false) end)
+	PK.count = label(f.inset, "", "GameFontHighlight")
+	PK.count:SetPoint("BOTTOMLEFT", 10, 14)
+	PK.count:SetPoint("RIGHT", done, "LEFT", -8, 0)
+	local more = label(f.inset, "", "GameFontHighlightSmall")
+	more:SetText(GREY .. "Fehlt etwas? Im Rucksack oben den Namen tippen.|r")
+	more:SetPoint("BOTTOMLEFT", 10, 0)
+	W.SizeGrip(f, 300, 300, 1000, 1000, function(_, w, h)
+		B.db.window.pw, B.db.window.ph = math.floor(w + 0.5), math.floor(h + 0.5)
+		layoutPicker()
+	end)
+	scroll:SetScript("OnSizeChanged", function() if f:IsShown() then B.Call("Auswahl", layoutPicker) end end)
+	PK.frame = f
+end
+
+function B:Picker(show)
+	if not self.db then return end
+	buildPicker()
+	if show == nil then show = not PK.frame:IsShown() end
+	if show then
+		for _, cat in ipairs(self.CATALOG) do for _, id in ipairs(cat.items) do Kit.RequestItem(id) end end
+		if not (ui.frame and ui.frame:IsShown()) then self:Toggle(true, "pack") end
+		PK.frame:Show()
+		layoutPicker()
+	else
+		PK.frame:Hide()
+	end
+end
+B:Listen("CHANGED", function() if PK.frame and PK.frame:IsShown() then layoutPicker() end end)
 
 -- viele Änderungen kurz hintereinander: einmal pro Bild neu zeichnen
 local soon = CreateFrame("Frame")

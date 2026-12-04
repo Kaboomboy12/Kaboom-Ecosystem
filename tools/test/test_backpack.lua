@@ -177,6 +177,15 @@ print("Vorschlagszeilen", shown)
 M.run(add, "OnArrowPressed", "DOWN")
 M.run(add, "OnEnterPressed")
 print("nach Enter Liste hat", #B:List().items)
+B:Picker(true)
+local icons = 0 for _, o in ipairs(M.objs) do if o.id and o.sel and o._shown then icons = icons + 1 end end
+print("Auswahl Symbole", icons)
+for _, o in ipairs(M.objs) do if o.id == 274274 and o.sel then M.run(o, "OnClick", "LeftButton") break end end
+print("Natur-Fläschchen auf Liste", B:Entry(274274) ~= nil)
+M.items[99999] = { name = "Eigenes Ding" }
+B:Add(99999) B:Remove(99999) B:Add(99999)
+print("gelernt", #B:Learned())
+B:Picker(false)
 print("Chat:") for _, c in ipairs(M.chat or {}) do print(" ", c) end
 print("errors", #(KaboomKitDB.errors or {}))
 for _, e in ipairs(KaboomKitDB.errors or {}) do print(e.where, e.msg) end

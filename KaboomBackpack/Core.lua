@@ -157,6 +157,7 @@ function B:Add(id, want)
 		local items = self:List().items
 		e = { id = id, cat = self:GuessCategory(id) }
 		self:IndexItem(id)
+		self:Learn(id)
 		items[#items + 1] = e
 		e.want = want or self:Step(id)
 	end
@@ -253,6 +254,32 @@ function B:Grouped()
 		end
 	end
 	return out
+end
+
+---------------------------------------------------------------------------
+-- Lernen: Was du mindestens zweimal einpackst und das nicht in den Vorschlägen steht,
+-- kommt im Auswahlfenster unter „Oft mitgenommen“ dazu (db.usage, db.learned).
+---------------------------------------------------------------------------
+B.LEARN_AFTER = 2
+function B:Learn(id)
+	if not self.db or self.CAT_OF[id] then return end
+	local u = self.db.usage
+	u[id] = (u[id] or 0) + 1
+	if u[id] >= self.LEARN_AFTER and not self.db.learned[id] then
+		self.db.learned[id] = time()
+		self.Print("%s steht jetzt in den Vorschlägen (oft mitgenommen).", Kit.ColoredName(id))
+	end
+end
+function B:Learned()
+	local out = {}
+	for id in pairs(self.db.learned) do out[#out + 1] = id end
+	table.sort(out, function(a, b) return (Kit.ItemName(a) or "") < (Kit.ItemName(b) or "") end)
+	return out
+end
+function B:Unlearn(id)
+	self.db.learned[id] = nil
+	self.db.usage[id] = nil
+	self:Fire("CHANGED")
 end
 
 -- Stand eines Eintrags: { id, want, bags, bank, post, missing (nach Taschen und Post), fromBank }
@@ -452,7 +479,7 @@ local function addName(id, prio, request)
 		return
 	end
 	index.seen[id] = true
-	index.list[#index.list + 1] = { id = id, low = Kit.NormName(name), prio = prio }
+	index.list[#index.list + 1] = { id = id, name = name, low = Kit.NormName(name), prio = prio }
 	index.version = index.version + 1
 end
 B.IndexItem = function(_, id) addName(id, 1, false) end
@@ -460,6 +487,7 @@ B.IndexItem = function(_, id) addName(id, 1, false) end
 local function smallSources()
 	for _, cat in ipairs(B.CATALOG) do for _, id in ipairs(cat.items) do addName(id, 1, true) end end
 	for _, l in ipairs(B.db.lists) do for _, e in ipairs(l.items) do addName(e.id, 1, true) end end
+	for id in pairs(B.db.learned) do addName(id, 1, true) end
 	for out, r in pairs(B.db.recipes) do
 		addName(out, 2)
 		for _, rg in ipairs(r.r) do addName(rg.id, 3) end
@@ -543,7 +571,12 @@ function B:Suggestions(text)
 	for i = 1, math.min(10, #sorted) do
 		local h = sorted[i]
 		local onList = self:Entry(h.id) and "  |cff40e040(auf der Liste)|r" or ""
-		out[i] = { text = Kit.ColoredName(h.id) .. "  |cff9d9d9d" .. self:GuessCategory(h.id) .. "|r" .. onList, icon = Kit.ItemIcon(h.id), value = h.id }
+		-- Name aus dem Index nehmen: das Spiel vergisst Gegenstandsdaten manchmal wieder (dann käme „item:123“)
+		local q = Kit.ItemQuality(h.id)
+		local c = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+		local name = (c and c.hex or "|cffffffff") .. h.name .. "|r"
+		if not Kit.ItemName(h.id) then Kit.RequestItem(h.id) end
+		out[i] = { text = name .. "  |cff9d9d9d" .. self:GuessCategory(h.id) .. "|r" .. onList, icon = Kit.ItemIcon(h.id), value = h.id }
 	end
 	return out
 end
@@ -569,6 +602,8 @@ B:On("ADDON_LOADED", function(name)
 	db.post = db.post or {}
 	db.bank = db.bank or {}           -- [Charakter-GUID | "#Kriegsmeute"] = { items = { [itemID] = n }, at }
 	db.collapsed = db.collapsed or {} -- zugeklappte Kategorien
+	db.usage = db.usage or {}         -- [itemID] = wie oft neu in eine Liste aufgenommen
+	db.learned = db.learned or {}     -- [itemID] = time(): eigene Vorschläge („Oft mitgenommen“)
 	db.window = db.window or {}
 	db.minimap = db.minimap or {}
 	B.db, B.opt = db, db.opt
