@@ -725,16 +725,38 @@ end
 end
 FB:Listen("LOADED", function() FB.Call("Komplettscan aufräumen", pruneFull) end)
 -- Kaufgelegenheiten: aktueller Tiefstpreis gegen den Schnitt der letzten 7 Tage (nur eigene Scans, ohne Auctionator-Tage).
-local dealCache
-function H:InvalidateDeals() dealCache = nil end
+local dealCache, sellCache
+function H:InvalidateDeals() dealCache = nil sellCache = nil end
 -- Liste geändert (hinzugefügt, entfernt, archiviert): Kaufgelegenheiten sofort neu berechnen
 FB:Listen("LISTS", function() dealCache = nil end)
-function H:Deals(n, mode, scope)
+-- Eigener Bestand aller Charaktere (Taschen, Bank, Post), ohne eigene Auktionen: { [itemID] = Anzahl }
+function H.OwnedCounts()
+local out = {}
+local R = FB.R
+if not (R and R.inv) then return out end
+local I = FB.Inventory
+local skip = I and I.ShadowKeys and I.ShadowKeys() or {}
+for key, e in pairs(R.inv) do
+if not skip[key] then
+for _, t in ipairs({ e.bags, e.bankG or e.bank, e.bankM, e.mail }) do
+for id, n in pairs(t or {}) do
+if type(n) == "number" and n > 0 then out[id] = (out[id] or 0) + n end
+end
+end
+end
+end
+return out
+end
+-- dir = "up": Verkaufsgelegenheiten (Preis deutlich ÜBER dem Schnitt), eigener Bestand wird immer geprüft und steht oben.
+FB:Listen("LISTS", function() sellCache = nil end)
+function H:Deals(n, mode, scope, dir)
 n = n or 5
 mode = mode == "24h" and "24h" or "7d"
 scope = scope == "all" and "all" or "list"
+local up = dir == "up"
 local house = H.house
-if dealCache and dealCache.house == house and dealCache.mode == mode and dealCache.scope == scope and GetTime() - dealCache.at < 120 then return dealCache.list, dealCache.stats end
+local cache = up and sellCache or dealCache
+if cache and cache.house == house and cache.mode == mode and cache.scope == scope and GetTime() - cache.at < 120 then return cache.list, cache.stats end
 local stats = { cand = 0, fresh = 0, hist = 0 }
 local list = {}
 local st = fullStore(house) or {}
@@ -743,6 +765,8 @@ local now = FB.HourNow()
 local today = now - (tonumber(date("%H")) or 0)
 local cand = {}
 for _, e in ipairs(FB:Analyse()) do if not e.archived then cand[e.itemID] = true end end
+local owned = up and H.OwnedCounts() or {}
+for id in pairs(owned) do cand[id] = true end
 local extra = {}
 if scope == "all" then
 for id in pairs(st) do if not cand[id] then cand[id] = true extra[id] = true end end
@@ -858,14 +882,28 @@ if src then stats.auc = stats.auc + 1 end
 stats.hist = stats.hist + 1
 ref = sum / days
 local drop = (p - ref) / ref * 100
-if drop <= (isExtra and -30 or -10) then
+if up then
+if drop >= (isExtra and 30 or 15) then
+local own = owned[id]
+list[#list + 1] = { itemID = id, p = p, q = q, ref = ref, drop = drop, days = days, t = t, src = src, extra = isExtra,
+own = own, proceeds = own and p * own * 0.95 or nil, sell = true }
+end
+elseif drop <= (isExtra and -30 or -10) then
 list[#list + 1] = { itemID = id, p = p, q = q, ref = ref, drop = drop, days = days, t = t, src = src, extra = isExtra }
 end
 end
 end
 end
+if up then
+table.sort(list, function(a, b)
+if (a.own and true) ~= (b.own and true) then return a.own and true or false end
+return a.drop > b.drop
+end)
+else
 table.sort(list, function(a, b) return a.drop < b.drop end)
+end
 for i = #list, n + 1, -1 do list[i] = nil end
-dealCache = { house = house, mode = mode, scope = scope, at = GetTime(), list = list, stats = stats }
+local c = { house = house, mode = mode, scope = scope, at = GetTime(), list = list, stats = stats }
+if up then sellCache = c else dealCache = c end
 return list, stats
 end

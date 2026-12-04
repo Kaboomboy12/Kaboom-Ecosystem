@@ -67,7 +67,7 @@ end)
 gen.full = W.Check(f, "Komplettscan beim Öffnen des AH (höchstens einmal pro Stunde)")
 gen.full:SetPoint("TOPLEFT", 18, -218)
 gen.full:SetScript("OnClick", function(self) FB.opt.fullAuto = self:GetChecked() and true or false end)
-gen.deals = W.Check(f, "Kaufgelegenheiten links unter der Liste anzeigen")
+gen.deals = W.Check(f, "Kauf- und Verkaufsgelegenheiten links unter der Liste anzeigen")
 gen.deals:SetPoint("TOPLEFT", 18, -244)
 gen.deals:SetScript("OnClick", function(self)
 FB.opt.deals = self:GetChecked() and true or false
