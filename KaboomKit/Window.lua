@@ -17,6 +17,7 @@ local W = Kit.W
 local C = W.C
 
 local TAB_W = 96
+W.TAB_GAP = 4 -- Abstand zwischen den unteren Reitern (wie in WoW, ohne Überlappung)
 local Win = {}
 Win.__index = Win
 
@@ -104,7 +105,7 @@ function Win:MakeClassicTabs()
 		if i == 1 then
 			t:SetPoint("TOPLEFT", self.frame, "BOTTOMLEFT", 14, 2)
 		else
-			t:SetPoint("LEFT", list[i - 1], "RIGHT", -6, 0)
+			t:SetPoint("LEFT", list[i - 1], "RIGHT", W.TAB_GAP, 0)
 		end
 		t:SetScript("OnClick", function()
 			if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then pcall(PlaySound, SOUNDKIT.IG_CHARACTER_INFO_TAB) end

@@ -216,7 +216,7 @@ t:SetWidth(tw)
 if i == 1 then
 t:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 14, 2)
 else
-t:SetPoint("LEFT", list[i - 1], "RIGHT", -6, 0)
+t:SetPoint("LEFT", list[i - 1], "RIGHT", (KaboomKit and KaboomKit.W and KaboomKit.W.TAB_GAP) or 4, 0)
 end
 t:SetScript("OnClick", function()
 if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then pcall(PlaySound, SOUNDKIT.IG_CHARACTER_INFO_TAB) end
