@@ -304,33 +304,26 @@ end
 -- tabs:SetItems({ "Name 1", "Name 2" }, selectedIndex, { "(3)", ... } )
 -- parent bestimmt die Sichtbarkeit (z. B. die Seite), anchor ist das Fenster, an dessen rechter Kante sie sitzen.
 ---------------------------------------------------------------------------
--- Gefärbtes Pergament: kräftige, leicht gedeckte Farben auf drei Pergament-Varianten
--- (Media/tab_fill1..3.tga: Fasern, Flecken, ausgeblichen, ausgefranste Kanten; erzeugt mit tools/make-tab.py).
+-- Edle Leder-Etiketten: Media/tab_leather.tga (feine Narbung, Glanz, geprägte Kante, Ziernaht;
+-- erzeugt mit tools/make-tab.py), hell gehalten und per SetVertexColor satt eingefärbt.
+-- Länge ist FEST und kurz (Daves Wunsch): lange Namen brechen zweizeilig um, voller Name im Tooltip.
 C.tabTints = {
-	{ 0.62, 0.10, 0.20 }, -- Weinrot (Bordeaux)
-	{ 0.20, 0.34, 0.78 }, -- Königsblau
-	{ 0.12, 0.56, 0.34 }, -- Smaragd
-	{ 0.88, 0.64, 0.16 }, -- Gold
-	{ 0.42, 0.22, 0.70 }, -- Violett
-	{ 0.84, 0.42, 0.16 }, -- Kupfer
+	{ 0.62, 0.08, 0.18 }, -- Weinrot (Bordeaux)
+	{ 0.15, 0.30, 0.78 }, -- Königsblau
+	{ 0.08, 0.52, 0.30 }, -- Smaragd
+	{ 0.98, 0.68, 0.12 }, -- Gold
+	{ 0.40, 0.18, 0.70 }, -- Violett
+	{ 0.88, 0.38, 0.10 }, -- Kupfer
 }
 C.tabText = { 1, 0.95, 0.84, 1 }
 C.tabTextOff = { 0.92, 0.86, 0.74, 1 }
-local TAB_W, TAB_MAX, TAB_H, TAB_GAP = 112, 190, 42, 4
-local TAB_PAD = 46 -- Platz links (Schatten) und rechts (Spitze) neben dem Text
-W.TAB_FILLS = {
-	"Interface\\AddOns\\KaboomKit\\Media\\tab_fill1",
-	"Interface\\AddOns\\KaboomKit\\Media\\tab_fill2",
-	"Interface\\AddOns\\KaboomKit\\Media\\tab_fill3",
-}
+local TAB_W, TAB_H, TAB_GAP = 112, 42, 4
+W.TAB_FILLS = { "Interface\\AddOns\\KaboomKit\\Media\\tab_leather" }
 local function tabLook(b, on)
 	local c = b.tint
 	local k = on and 1 or 0.82
 	b.paper:SetVertexColor(c[1] * k, c[2] * k, c[3] * k, 1)
-	-- Breite passend zum Namen, damit nichts abgeschnitten wird
-	local tw = b.text.GetUnboundedStringWidth and b.text:GetUnboundedStringWidth() or b.text:GetStringWidth()
-	local wdt = math.min(TAB_MAX, math.max(b.isNew and 80 or TAB_W, math.ceil(tw) + TAB_PAD))
-	b:SetWidth(on and wdt + 12 or wdt)
+	b:SetWidth(on and TAB_W + 10 or TAB_W)
 	ink(b.text, on and C.tabText or C.tabTextOff)
 end
 
@@ -338,7 +331,7 @@ function W.PaperTabs(parent, anchor, opts)
 	local T = { buttons = {}, opts = opts or {} }
 	local holder = CreateFrame("Frame", nil, parent)
 	holder:SetPoint("TOPLEFT", anchor, "TOPRIGHT", -6, -64)
-	holder:SetSize(TAB_MAX + 12, 10)
+	holder:SetSize(TAB_W + 10, 10)
 	holder:SetFrameStrata(anchor:GetFrameStrata())
 	holder:SetFrameLevel(math.max(1, anchor:GetFrameLevel() - 1))
 	T.holder = holder
@@ -347,7 +340,7 @@ function W.PaperTabs(parent, anchor, opts)
 		local b = CreateFrame("Button", nil, holder)
 		b:SetSize(TAB_W, TAB_H)
 		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-		-- Wimpel aus gefärbtem Pergament, Variante je Register, darunter ein weicher Schatten aufs Fenster
+		-- Leder-Etikett, darunter ein weicher Schatten aufs Fenster
 		local tex = W.TAB_FILLS[(i - 1) % #W.TAB_FILLS + 1]
 		local shadow = b:CreateTexture(nil, "BACKGROUND", nil, -2)
 		shadow:SetPoint("TOPLEFT", 2, -3)
@@ -368,8 +361,12 @@ function W.PaperTabs(parent, anchor, opts)
 		hl:SetVertexColor(0.22, 0.18, 0.12, 1)
 		b.text = W.Label(b, "", TEXT_FONT)
 		b.text:SetPoint("LEFT", 16, 0)
-		b.text:SetPoint("RIGHT", -28, 0)
-		b.text:SetWordWrap(false)
+		b.text:SetPoint("RIGHT", -24, 0)
+		b.text:SetHeight(TAB_H - 6)
+		b.text:SetJustifyH("LEFT")
+		b.text:SetJustifyV("MIDDLE")
+		b.text:SetWordWrap(true)
+		if b.text.SetMaxLines then b.text:SetMaxLines(2) end
 		b.text:SetShadowColor(0, 0, 0, 0.9)
 		b.text:SetShadowOffset(1, -1)
 		b:SetScript("OnClick", function(self, button)
@@ -407,7 +404,7 @@ function W.PaperTabs(parent, anchor, opts)
 				tabLook(b, i == selected)
 			else
 				b.isNew, b.index = true, nil
-				b.tint = { 0.45, 0.32, 0.20 }
+				b.tint = { 0.45, 0.30, 0.18 }
 				b.full = self.opts.newText or "+ Neu"
 				b.text:SetText(b.full)
 				tabLook(b, false)
