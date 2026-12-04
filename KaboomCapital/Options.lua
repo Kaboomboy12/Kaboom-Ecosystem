@@ -76,8 +76,21 @@ end)
 gen.vendor = W.Check(f, "Händlerkäufe für \"Deine Kosten\" mitzählen")
 gen.vendor:SetPoint("TOPLEFT", 18, -270)
 gen.vendor:SetScript("OnClick", function(self) FB.opt.trades.vendor = self:GetChecked() and true or false end)
+gen.minimap = W.Check(f, "Goldmünze an der Minikarte (Klick öffnet das Portfolio)")
+gen.minimap:SetPoint("TOPLEFT", 18, -296)
+gen.minimap:SetScript("OnClick", function(self)
+FB.opt.minimapButton = self:GetChecked() and true or false
+if FB.UpdateMinimapButton then FB:UpdateMinimapButton() end
+end)
+gen.minimapReset = W.Button(f, "Zurücksetzen", 100, 20)
+gen.minimapReset:SetPoint("LEFT", gen.minimap.label, "RIGHT", 10, 0)
+gen.minimapReset:SetScript("OnClick", function()
+if FB.opt.minimap then FB.opt.minimap.angle = nil end
+if FB.minimapButton then FB.minimapButton:Place() end
+end)
+W.Tip(gen.minimapReset, "Zurücksetzen", "Setzt die Goldmünze an ihren Platz links unten an der Minikarte zurück.")
 local info = Label(f, "", "GameFontHighlightSmall")
-info:SetPoint("TOPLEFT", 16, -302)
+info:SetPoint("TOPLEFT", 16, -328)
 info:SetPoint("RIGHT", -16, 0)
 info:SetJustifyV("TOP")
 info:SetSpacing(4)
@@ -107,6 +120,10 @@ gen.auc:SetChecked(FB.opt.aucImport ~= false)
 gen.full:SetChecked(FB.opt.fullAuto ~= false)
 gen.deals:SetChecked(FB.opt.deals ~= false)
 gen.vendor:SetChecked(FB.opt.trades.vendor ~= false)
+gen.minimap:SetChecked(FB.opt.minimapButton ~= false)
+local hasKit = FB.UpdateMinimapButton and _G.KaboomKit and true or false
+gen.minimap:SetShown(hasKit)
+gen.minimapReset:SetShown(hasKit and FB.opt.minimapButton ~= false)
 local fs = FB.opt.fontScale or 1
 gen.font:SetText(math.floor(fs * 100 + 0.5) .. " %")
 gen.fontSmall:SetText("kleine Schriften " .. math.floor((fs + W.SMALL_BONUS) * 100 + 0.5) .. " %")

@@ -91,3 +91,46 @@ FB:On("PLAYER_LOGOUT", function()
 		FB.opt.style = Kit.opt.style
 	end
 end)
+
+---------------------------------------------------------------------------
+-- Knopf an der Minikarte (Goldmünze): Klick öffnet das Portfolio, Rechtsklick das Fenster wie zuletzt.
+-- Sitzt standardmäßig links unten (Notizen-Schriftrolle links oben), lässt sich um die Minikarte ziehen.
+-- Abschaltbar unter Optionen > Allgemein; Lage in FB.opt.minimap.angle.
+---------------------------------------------------------------------------
+local function portfolioOpen()
+	local A = FB.AnalyseUI
+	return FB.WindowShown and FB:WindowShown() and FB.UI and FB.UI.current == "Analyse"
+		and A and A.PortfolioOn and A.PortfolioOn()
+end
+
+function FB:OpenPortfolio()
+	if not FB.R then return end
+	if portfolioOpen() then FB:ToggleWindow() return end
+	FB:ShowWindow("Analyse")
+	local A = FB.AnalyseUI
+	if A and A.ShowPortfolio then A.ShowPortfolio() end
+end
+
+function FB:UpdateMinimapButton()
+	if not (FB.opt and Kit.W and Kit.W.MinimapButton) then return end
+	local on = FB.opt.minimapButton ~= false
+	if FB.minimapButton then
+		FB.minimapButton:SetShown(on)
+		return
+	end
+	if not on then return end
+	FB.opt.minimap = FB.opt.minimap or {}
+	FB.minimapButton = Kit.W.MinimapButton({
+		name = "KaboomCapitalMinimapButton",
+		icon = "Interface\\Icons\\INV_Misc_Coin_02",
+		title = "Kaboom Capital",
+		tip = "Klick: Portfolio öffnen oder schließen.\nRechtsklick: Fenster öffnen oder schließen.",
+		angle = 205,
+		store = function() return FB.opt.minimap end,
+		onClick = function(_, button)
+			if button == "RightButton" then FB:ToggleWindow() else FB:OpenPortfolio() end
+		end,
+	})
+end
+
+FB:Listen("LOADED", function() FB:UpdateMinimapButton() end)
