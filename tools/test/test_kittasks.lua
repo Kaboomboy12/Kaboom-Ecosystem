@@ -55,3 +55,13 @@ for _, o in ipairs(M.objs) do if o.item and o.item.name == "KaboomKit" then row 
 M.run(row, "OnClick", "RightButton")
 print("errors", #(KaboomKitDB.errors or {}))
 for _, e in ipairs(KaboomKitDB.errors or {}) do print(e.msg) end
+-- Ladephase herausrechnen
+local timers = {}
+C_Timer = { After = function(t, fn) timers[#timers + 1] = fn end }
+M.fire("PLAYER_ENTERING_WORLD")
+for _, fn in ipairs(timers) do fn() end
+local wa
+M.now = M.now + 5
+M.run(f, "OnUpdate", 2)
+for _, r in ipairs(L.data) do if r.name == "WeakAuras" then wa = r end end
+print("hänger nach Ladephase", wa.hang)

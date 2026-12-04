@@ -3,7 +3,7 @@
 ## Notes: Gemeinsamer Baukasten für alle Kaboom-Addons: Aussehen, Fenster, Knöpfe, Listen, Diagramme, Fehlerliste. Allein macht er nur das Übersichtsfenster (/kaboom).
 ## Author: Kaboomboy12
 ## Category: Kaboom
-## Version: 0.17.1
+## Version: 0.17.2
 ## SavedVariables: KaboomKitDB
 
 Core.lua
