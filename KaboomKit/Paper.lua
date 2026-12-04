@@ -307,11 +307,11 @@ end
 -- Kräftige Farben; sie färben die helle, verwitterte Wimpel-Fläche (Media/tab_fill.tga) ein.
 -- Rand und Goldlinie (Media/tab_edge.tga) liegen ungefärbt darüber. Erzeugt mit tools/make-tab.py.
 C.tabTints = {
-	{ 0.82, 0.10, 0.08 }, -- Scharlachrot
+	{ 0.58, 0.06, 0.20 }, -- Weinrot (Bordeaux)
 	{ 0.14, 0.32, 0.85 }, -- Königsblau
 	{ 0.05, 0.58, 0.32 }, -- Smaragd
 	{ 0.92, 0.66, 0.08 }, -- Gold
-	{ 0.52, 0.16, 0.66 }, -- Purpur
+	{ 0.40, 0.18, 0.72 }, -- Violett
 	{ 0.88, 0.40, 0.10 }, -- Kupfer
 }
 C.tabText = { 1, 0.94, 0.80, 1 }
