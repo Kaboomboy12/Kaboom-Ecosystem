@@ -135,7 +135,7 @@ local function makeRow(list)
 	r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	local hl = r:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetAllPoints()
-	hl:SetColorTexture(0.45, 0.3, 0.1, 0.12)
+	if W.PaperModern and W.PaperModern() then hl:SetColorTexture(1, 1, 1, 0.05) else hl:SetColorTexture(0.45, 0.3, 0.1, 0.12) end
 	local cb = W.PaperCheck(r, "", 22)
 	cb:SetPoint("LEFT", 0, 0)
 	cb:SetScript("OnClick", function()

@@ -124,7 +124,27 @@ hub:AddPage("Aussehen", function(p)
 	look.fontSeg = fontSeg
 	local fontNote = W.Label(p, "Wirkt sofort in allen Kaboom-Fenstern.", "GameFontHighlightSmall")
 	fontNote:SetPoint("TOPLEFT", 4, -156)
+
+	W.Title(p, "Minikarte", 4, -186)
+	local mm = W.Check(p, "Kaboom-Bombe an der Minikarte (Klick öffnet diese Übersicht)")
+	mm:SetPoint("TOPLEFT", 6, -208)
+	mm:SetScript("OnClick", function(self)
+		Kit.opt.minimapButton = self:GetChecked() and true or false
+		Kit.UpdateMinimapButton()
+		look.mmReset:SetShown(Kit.opt.minimapButton)
+	end)
+	look.mm = mm
+	local mmReset = W.Button(p, "Zurücksetzen", 100, 20)
+	mmReset:SetPoint("LEFT", mm.label, "RIGHT", 10, 0)
+	mmReset:SetScript("OnClick", function()
+		Kit.opt.minimap.angle = nil
+		if Kit.minimapButton then Kit.minimapButton:Place() end
+	end)
+	W.Tip(mmReset, "Zurücksetzen", "Setzt die Bombe an ihren Platz unten links an der Minikarte zurück.")
+	look.mmReset = mmReset
 end, nil, function()
+	look.mm:SetChecked(Kit.opt.minimapButton ~= false)
+	look.mmReset:SetShown(Kit.opt.minimapButton ~= false)
 	look.styleSeg:Select(Kit.opt.style == "modern" and 2 or 1)
 	look.reload:SetShown(Kit.opt.style ~= W.UIStyle)
 	local best, bi = 99, 3
@@ -248,6 +268,34 @@ SlashCmdList.KABOOM = function(msg)
 		hub:Toggle()
 	end
 end
+
+---------------------------------------------------------------------------
+-- Knopf an der Minikarte (seit 0.9.0): Bombe, Klick öffnet die Übersicht.
+-- Sitzt unten links (Notizen-Schriftrolle links oben, Kaboom-Capital-Münze links), ziehbar, abschaltbar.
+---------------------------------------------------------------------------
+function Kit.UpdateMinimapButton()
+	if not Kit.opt then return end
+	local on = Kit.opt.minimapButton ~= false
+	if Kit.minimapButton then
+		Kit.minimapButton:SetShown(on)
+		return
+	end
+	if not on then return end
+	Kit.opt.minimap = Kit.opt.minimap or {}
+	Kit.minimapButton = W.MinimapButton({
+		name = "KaboomKitMinimapButton",
+		icon = "Interface\\Icons\\INV_Misc_Bomb_04",
+		title = "Kaboom",
+		tip = "Klick: Übersicht aller Kaboom-Addons öffnen oder schließen (/kaboom).",
+		angle = 250,
+		store = function() return Kit.opt.minimap end,
+		onClick = function() hub:Toggle() end,
+	})
+end
+Kit:Listen("LOADED", function()
+	Kit.opt.minimap = Kit.opt.minimap or {}
+	Kit.UpdateMinimapButton()
+end)
 
 Kit:On("PLAYER_LOGIN", function()
 	local n = #Kit.addonOrder

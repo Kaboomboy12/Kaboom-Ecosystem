@@ -51,13 +51,47 @@ local function firstFont(...)
 	end
 	return "GameFontNormal"
 end
-local TITLE_FONT = firstFont("QuestTitleFont")
-local TEXT_FONT = firstFont("QuestFont")
-local BAND_FONT = firstFont("QuestFont_Huge", "QuestTitleFont")
+local Q_TITLE_FONT = firstFont("QuestTitleFont")
+local Q_TEXT_FONT = firstFont("QuestFont")
+local Q_BAND_FONT = firstFont("QuestFont_Huge", "QuestTitleFont")
+local TITLE_FONT, TEXT_FONT, BAND_FONT = Q_TITLE_FONT, Q_TEXT_FONT, Q_BAND_FONT
+
+---------------------------------------------------------------------------
+-- Stil "Modern" (seit 0.9.0): dieselben Bausteine, aber flach und schlicht wie Kaboom Capital modern:
+-- dunkle Flächen statt Pergament, helle Schrift, einfache Register, schlichter Strich.
+-- Gilt ab dem Laden der Oberfläche (W.ApplyStyle), wie der Rest des Baukastens.
+---------------------------------------------------------------------------
+local function modern() return not W.Classic() end
+W.PaperModern = modern
+local CLASSIC_INK = {
+	ink = C.ink, inkTitle = C.inkTitle, inkSoft = C.inkSoft, inkEdge = C.inkEdge,
+	paper = C.paper, band = C.band, bandText = C.bandText,
+}
+local MODERN_INK = {
+	ink = { 0.88, 0.89, 0.91, 1 }, inkTitle = { 1, 1, 1, 1 }, inkSoft = { 0.56, 0.58, 0.62, 1 },
+	inkEdge = { 0.30, 0.32, 0.36, 1 }, paper = { 0.075, 0.08, 0.09, 1 }, band = { 0.085, 0.09, 0.105, 1 },
+	bandText = { 0.92, 0.92, 0.94, 1 },
+}
+local applyStyle = W.ApplyStyle
+function W.ApplyStyle(...)
+	applyStyle(...)
+	local m = modern()
+	for k, v in pairs(m and MODERN_INK or CLASSIC_INK) do C[k] = v end
+	if m then
+		TITLE_FONT, TEXT_FONT, BAND_FONT = "GameFontHighlightLarge", "GameFontHighlight", "GameFontNormalLarge"
+	else
+		TITLE_FONT, TEXT_FONT, BAND_FONT = Q_TITLE_FONT, Q_TEXT_FONT, Q_BAND_FONT
+	end
+end
 
 -- Pergament-Fläche mit Quest-Rahmen
 function W.Paper(parent)
 	local f = CreateFrame("Frame", nil, parent)
+	if modern() then
+		f.bg = W.Fill(f, C.box)
+		W.Edge(f, C.boxEdge)
+		return f
+	end
 	local bg = f:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
 	if hasAtlas("QuestDetailsBackgrounds") then
@@ -96,7 +130,14 @@ function W.PaperTop(paper, height)
 	t:SetHeight(height or 52)
 	local tex = t:CreateTexture(nil, "BORDER")
 	tex:SetAllPoints()
-	if hasAtlas("questlog-reward-top-frame") then
+	if modern() then
+		tex:SetColorTexture(unpack(C.bar))
+		local line = t:CreateTexture(nil, "ARTWORK")
+		line:SetColorTexture(unpack(C.boxEdge))
+		line:SetHeight(1)
+		line:SetPoint("BOTTOMLEFT")
+		line:SetPoint("BOTTOMRIGHT")
+	elseif hasAtlas("questlog-reward-top-frame") then
 		tex:SetAtlas("questlog-reward-top-frame", false)
 	else
 		tex:SetColorTexture(unpack(C.band))
@@ -120,7 +161,7 @@ end
 
 -- Eingabezeile auf Pergament: keine dunkle Box, nur eine Linie darunter (wie Schreiben auf Papier)
 local function pFocus(self, on)
-	local c = on and { 0.55, 0.36, 0.05 } or C.inkEdge
+	local c = on and (modern() and C.gold or { 0.55, 0.36, 0.05 }) or C.inkEdge
 	self.rule:SetColorTexture(c[1], c[2], c[3], on and 0.95 or 0.6)
 	self.rule:SetHeight(on and 2 or 1)
 end
@@ -165,6 +206,16 @@ local function pcLabelWidth(self, w)
 end
 function W.PaperCheck(parent, text, size)
 	size = size or 24
+	if modern() then
+		local c = W.Check(parent, "")
+		c:SetSize(math.floor(size * 0.65 + 0.5), math.floor(size * 0.65 + 0.5))
+		c.label:SetFontObject(W.F(TEXT_FONT))
+		c.label:SetJustifyH("LEFT")
+		c.label:SetWordWrap(false)
+		c:SetLabel(text or "")
+		c.SetLabelWidth = pcLabelWidth
+		return c
+	end
 	local c = CreateFrame("CheckButton", nil, parent)
 	c:SetSize(size, size)
 	c:SetNormalTexture("Interface\\Buttons\\UI-CheckBox-Up")
@@ -220,7 +271,14 @@ function W.PaperBand(parent, height, title)
 	b:SetPoint("BOTTOMLEFT", 0, 0)
 	b:SetPoint("BOTTOMRIGHT", 0, 0)
 	b:SetHeight(height or 90)
-	if hasAtlas("questlog-reward-header-top") and hasAtlas("questlog-reward-tile-vertical") then
+	if modern() then
+		W.Fill(b, C.band, "BORDER")
+		local line = b:CreateTexture(nil, "ARTWORK")
+		line:SetColorTexture(unpack(C.boxEdge))
+		line:SetHeight(1)
+		line:SetPoint("TOPLEFT")
+		line:SetPoint("TOPRIGHT")
+	elseif hasAtlas("questlog-reward-header-top") and hasAtlas("questlog-reward-tile-vertical") then
 		local top = b:CreateTexture(nil, "BORDER", nil, 1)
 		top:SetAtlas("questlog-reward-header-top", true)
 		local th = top:GetHeight() or 40
@@ -322,6 +380,15 @@ W.TAB_FILLS = { "Interface\\AddOns\\KaboomKit\\Media\\tab_leather" }
 W.TAB_THREAD = "Interface\\AddOns\\KaboomKit\\Media\\tab_thread" -- Naht aus ungefärbtem Garn, nicht eingefärbt
 local function tabLook(b, on)
 	local c = b.tint
+	if b.flat then
+		-- Modern: dunkle Fläche, farbiger Streifen links, gewählt heller mit goldenem Rand
+		b.paper:SetColorTexture(unpack(on and C.btn or C.box))
+		b.strip:SetColorTexture(c[1], c[2], c[3], on and 1 or 0.75)
+		b:SetEdge(on and C.gold or C.boxEdge)
+		b:SetWidth(on and TAB_W + 6 or TAB_W)
+		ink(b.text, on and C.inkTitle or C.inkSoft)
+		return
+	end
 	local k = on and 1 or 0.82
 	b.paper:SetVertexColor(c[1] * k, c[2] * k, c[3] * k, 1)
 	b:SetWidth(on and TAB_W + 10 or TAB_W)
@@ -341,6 +408,20 @@ function W.PaperTabs(parent, anchor, opts)
 		local b = CreateFrame("Button", nil, holder)
 		b:SetSize(TAB_W, TAB_H)
 		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		if modern() then
+			b.flat = true
+			b:SetHeight(TAB_H - 14)
+			b.paper = W.Fill(b, C.box)
+			W.Edge(b, C.boxEdge)
+			local strip = b:CreateTexture(nil, "ARTWORK")
+			strip:SetPoint("TOPLEFT", 1, -1)
+			strip:SetPoint("BOTTOMLEFT", 1, 1)
+			strip:SetWidth(3)
+			b.strip = strip
+			local hl = b:CreateTexture(nil, "HIGHLIGHT")
+			hl:SetAllPoints()
+			hl:SetColorTexture(1, 1, 1, 0.06)
+		else
 		-- Leder-Etikett, darunter ein weicher Schatten aufs Fenster
 		local tex = W.TAB_FILLS[(i - 1) % #W.TAB_FILLS + 1]
 		local shadow = b:CreateTexture(nil, "BACKGROUND", nil, -2)
@@ -363,15 +444,16 @@ function W.PaperTabs(parent, anchor, opts)
 		hl:SetTexCoord(0, 1, 0, 1)
 		hl:SetBlendMode("ADD")
 		hl:SetVertexColor(0.22, 0.18, 0.12, 1)
-		b.text = W.Label(b, "", TEXT_FONT)
-		b.text:SetPoint("LEFT", 13, 0)
-		b.text:SetPoint("RIGHT", -20, 0)
+		end
+		b.text = W.Label(b, "", b.flat and "GameFontHighlightSmall" or TEXT_FONT)
+		b.text:SetPoint("LEFT", b.flat and 10 or 13, 0)
+		b.text:SetPoint("RIGHT", b.flat and -6 or -20, 0)
 		b.text:SetHeight(TAB_H - 6)
 		b.text:SetJustifyH("LEFT")
 		b.text:SetJustifyV("MIDDLE")
 		b.text:SetWordWrap(true)
 		if b.text.SetMaxLines then b.text:SetMaxLines(2) end
-		b.text:SetShadowColor(0, 0, 0, 0.9)
+		b.text:SetShadowColor(0, 0, 0, b.flat and 0 or 0.9)
 		b.text:SetShadowOffset(1, -1)
 		b:SetScript("OnClick", function(self, button)
 			if self.isNew then
@@ -399,7 +481,7 @@ function W.PaperTabs(parent, anchor, opts)
 		for i = 1, n + 1 do
 			local b = self.buttons[i] or make(i)
 			b:ClearAllPoints()
-			b:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(i - 1) * (TAB_H + TAB_GAP))
+			b:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(i - 1) * ((b.flat and TAB_H - 14 or TAB_H) + TAB_GAP))
 			if i <= n then
 				b.isNew, b.index = false, i
 				b.tint = C.tabTints[(i - 1) % #C.tabTints + 1]
@@ -432,7 +514,12 @@ local strikeSeed = 0
 function W.PaperStrike(fs)
 	local parent = fs:GetParent()
 	local tex = parent:CreateTexture(nil, "OVERLAY")
-	tex:SetTexture(W.STRIKE_TEX)
+	local flat = modern()
+	if flat then
+		tex:SetColorTexture(C.inkSoft[1], C.inkSoft[2], C.inkSoft[3], 0.9)
+	else
+		tex:SetTexture(W.STRIKE_TEX)
+	end
 	tex:Hide()
 	strikeSeed = strikeSeed + 1
 	local seed = strikeSeed
@@ -443,6 +530,13 @@ function W.PaperStrike(fs)
 		local sw = fs:GetStringWidth() or 0
 		local len = math.max(12, math.min(sw, full > 0 and full or sw) + 6)
 		tex:ClearAllPoints()
+		if flat then
+			-- Modern: schlichte, gerade Linie durch die Textmitte
+			tex:SetPoint("LEFT", fs, "LEFT", -1, 0)
+			tex:SetSize(len - 4, 1)
+			tex:Show()
+			return
+		end
 		tex:SetPoint("LEFT", fs, "LEFT", -3, -1)
 		tex:SetSize(len, 14)
 		-- Ausschnitt passend zur Länge (Strich bleibt gleich dick), Startpunkt je Zeile verschieden
