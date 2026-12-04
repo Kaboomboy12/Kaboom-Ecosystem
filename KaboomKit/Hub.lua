@@ -1,5 +1,5 @@
 -- Kaboom Kit: Übersichtsfenster (/kaboom)
--- Reiter: Addons (alle installierten Kaboom-Addons), Aussehen (gilt für alle), Fehler (aus allen Addons), Hilfe (Bericht zum Melden)
+-- Reiter: Addons (alle installierten Kaboom-Addons, Knopf Taskmanager), Aussehen (gilt für alle), Fehler (aus allen Addons), Hilfe (Bericht zum Melden)
 local Kit = KaboomKit
 local W = Kit.W
 local C = W.C
@@ -77,9 +77,13 @@ hub:AddPage("Addons", function(p)
 	empty:SetPoint("CENTER")
 	empty:SetWidth(380)
 	addonsPage.empty = empty
+	local tasks = W.Button(p, "Taskmanager", 120, 20)
+	tasks:SetPoint("BOTTOMRIGHT", -2, 2)
+	tasks:SetScript("OnClick", function() Kit.Call("Taskmanager", Kit.Tasks.Toggle, Kit.Tasks) end)
+	W.Tip(tasks, "Taskmanager", "Zeigt, wie viel Rechenzeit und Speicher jedes Addon braucht, auch fremde. Misst nur, solange das Fenster offen ist.")
 	local prices = W.Label(p, "", "GameFontDisableSmall")
 	prices:SetPoint("BOTTOMLEFT", 4, 6)
-	prices:SetPoint("RIGHT", -4, 0)
+	prices:SetPoint("RIGHT", tasks, "LEFT", -8, 0)
 	addonsPage.prices = prices
 end, function(full)
 	if not full then return end
@@ -378,8 +382,11 @@ SlashCmdList.KABOOM = function(msg)
 	elseif msg == "bericht" or msg == "report" then
 		if not Kit.db then return end
 		hub:Show("Hilfe")
+	elseif msg == "task" or msg == "tasks" or msg == "taskmanager" then
+		if not Kit.db then return end
+		Kit.Call("Taskmanager", Kit.Tasks.Toggle, Kit.Tasks)
 	elseif msg == "hilfe" or msg == "help" then
-		Kit.Print("/kaboom - Übersicht · /kaboom fehler - Fehler anzeigen · /kaboom fehler leer · /kaboom bericht - Fehlerbericht zum Kopieren")
+		Kit.Print("/kaboom - Übersicht · /kaboom task - Taskmanager · /kaboom fehler - Fehler anzeigen · /kaboom fehler leer · /kaboom bericht - Fehlerbericht zum Kopieren")
 	else
 		if not Kit.db then return end
 		hub:Toggle()

@@ -1,5 +1,9 @@
 # Kaboom Kit – Änderungen
 
+## 0.17.0
+
+- Neu: Taskmanager (Knopf im Reiter „Addons“ oder `/kaboom task`): Rechenzeit und Speicher aller geladenen Addons, auch fremder; misst nur bei offenem Fenster; Rechtsklick schaltet ein Addon nach dem Neuladen ab
+
 ## 0.16.2
 
 - Kern und Baukasten (Widgets) von Grund auf neu geschrieben, Punkt- und Strichgrafik neu erzeugt (gleiche Funktion, gleiche gespeicherte Daten)

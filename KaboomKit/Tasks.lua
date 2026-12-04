@@ -1,0 +1,355 @@
+-- Kaboom Kit: Taskmanager (seit 0.17.0). Zeigt, wie viel Rechenzeit und Speicher jedes geladene Addon braucht,
+-- auch fremde Addons. Eigenes Fenster, nur auf Wunsch geöffnet (Knopf im Reiter "Addons" oder /kaboom task).
+--
+-- Leistung: Gemessen wird nur, solange das Fenster offen ist (einmal pro Sekunde, Speicher alle 5 Sekunden).
+-- Die Rechenzeit kommt aus dem eingebauten Addon-Profiler des Spiels (C_AddOnProfiler), der ohnehin immer läuft;
+-- scriptProfile wird nie eingeschaltet. Ist das Fenster zu, macht dieser Teil gar nichts.
+--
+-- Abschalten: Rechtsklick auf ein Addon merkt es zum Abschalten vor (gilt für alle Charaktere, wie in der
+-- Addon-Liste des Spiels); wirksam nach "Neu laden". Kaboom Kit selbst lässt sich hier nicht abschalten.
+local Kit = KaboomKit
+local W = Kit.W
+local C = W.C
+
+local T = {}
+Kit.Tasks = T
+
+local ROW_H = 20
+local CPU_EVERY, MEM_EVERY = 1, 5
+local P = C_AddOnProfiler
+local M = Enum and Enum.AddOnProfilerMetric or {}
+local HAS_CPU = P and P.GetAddOnMetric and M.RecentAverageTime ~= nil
+
+local COLS = {
+	{ key = "cpu", label = "Jetzt", w = 62, tip = "Rechenzeit pro Bild im Schnitt der letzten 60 Bilder (Millisekunden)." },
+	{ key = "share", label = "Anteil", w = 52, tip = "Anteil an der Rechenzeit aller Addons zusammen." },
+	{ key = "avg", label = "Ø seit Laden", w = 74, tip = "Rechenzeit pro Bild im Schnitt seit dem Einloggen oder /reload." },
+	{ key = "peak", label = "Spitze", w = 62, tip = "Längste Zeit in einem einzigen Bild seit dem Laden." },
+	{ key = "hang", label = "Hänger", w = 54, tip = "Wie oft das Addon in einem Bild länger als 50 ms gebraucht hat (spürbares Ruckeln)." },
+	{ key = "mem", label = "Speicher", w = 70, tip = "Arbeitsspeicher des Addons." },
+}
+
+---------------------------------------------------------------------------
+-- Daten
+---------------------------------------------------------------------------
+local function numAddOns() return (C_AddOns and C_AddOns.GetNumAddOns or GetNumAddOns)() end
+local function addonInfo(i)
+	if C_AddOns and C_AddOns.GetAddOnInfo then return C_AddOns.GetAddOnInfo(i) end
+	return GetAddOnInfo(i)
+end
+local function isLoaded(i)
+	if C_AddOns and C_AddOns.IsAddOnLoaded then return C_AddOns.IsAddOnLoaded(i) end
+	return IsAddOnLoaded(i)
+end
+local function metric(name, m)
+	if not (HAS_CPU and m) then return nil end
+	local ok, v = pcall(P.GetAddOnMetric, name, m)
+	if ok and type(v) == "number" then return v end
+end
+
+local rows, byName = {}, {}
+local pending = {} -- [name] = true (abschalten) / false (einschalten) beim nächsten Neuladen
+
+local function collect()
+	local seen = {}
+	for i = 1, numAddOns() do
+		local name, title = addonInfo(i)
+		if name and isLoaded(i) then
+			seen[name] = true
+			local r = byName[name]
+			if not r then
+				r = { name = name }
+				byName[name] = r
+				rows[#rows + 1] = r
+			end
+			r.title = (title and title ~= "" and title or name)
+			r.plain = strlower((r.title:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
+		end
+	end
+	for i = #rows, 1, -1 do
+		if not seen[rows[i].name] then
+			byName[rows[i].name] = nil
+			table.remove(rows, i)
+		end
+	end
+end
+
+local total = {}
+local function measureCPU()
+	local sum = 0
+	for _, r in ipairs(rows) do
+		r.cpu = metric(r.name, M.RecentAverageTime)
+		r.avg = metric(r.name, M.SessionAverageTime)
+		r.peak = metric(r.name, M.PeakTime)
+		r.hang = metric(r.name, M.CountTimeOver50Ms)
+		sum = sum + (r.cpu or 0)
+	end
+	for _, r in ipairs(rows) do r.share = (r.cpu and sum > 0) and (r.cpu / sum * 100) or nil end
+	total.cpu = sum
+	if HAS_CPU and P.GetApplicationMetric then
+		local ok, v = pcall(P.GetApplicationMetric, M.RecentAverageTime)
+		total.app = ok and type(v) == "number" and v or nil
+	end
+end
+
+local function measureMem()
+	if not (UpdateAddOnMemoryUsage and GetAddOnMemoryUsage) then return end
+	UpdateAddOnMemoryUsage()
+	local sum = 0
+	for _, r in ipairs(rows) do
+		r.mem = GetAddOnMemoryUsage(r.name)
+		sum = sum + (r.mem or 0)
+	end
+	total.mem = sum
+end
+
+---------------------------------------------------------------------------
+-- Anzeige
+---------------------------------------------------------------------------
+local GREY = "|cff9d9d9d"
+local function ms(v, warn, bad)
+	if not v then return GREY .. "–|r" end
+	local col = v >= bad and "|cffff6060" or (v >= warn and "|cffffd100" or "|cffffffff")
+	return col .. (v < 10 and string.format("%.2f", v) or string.format("%.0f", v)):gsub("%.", ",") .. "|r"
+end
+local function memText(kb)
+	if not kb then return GREY .. "–|r" end
+	local col = kb >= 100000 and "|cffff6060" or (kb >= 20000 and "|cffffd100" or "|cffffffff")
+	if kb >= 1024 then return col .. string.format("%.1f MB", kb / 1024):gsub("%.", ",") .. "|r" end
+	return col .. string.format("%.0f KB", kb) .. "|r"
+end
+local function pct(v)
+	if not v then return GREY .. "–|r" end
+	local col = v >= 40 and "|cffff6060" or (v >= 15 and "|cffffd100" or "|cffffffff")
+	return col .. string.format("%.0f %%", v) .. "|r"
+end
+
+local ui = { sort = "cpu", desc = true }
+
+local function cellText(r, key)
+	if key == "cpu" then return ms(r.cpu, 0.5, 2)
+	elseif key == "share" then return pct(r.share)
+	elseif key == "avg" then return ms(r.avg, 0.5, 2)
+	elseif key == "peak" then return ms(r.peak, 20, 50)
+	elseif key == "hang" then
+		if not r.hang then return GREY .. "–|r" end
+		return (r.hang > 0 and "|cffff6060" or GREY) .. tostring(r.hang) .. "|r"
+	elseif key == "mem" then return memText(r.mem) end
+end
+
+local function rowMenu(owner, r)
+	if r.name == "KaboomKit" then
+		W.Menu(owner, { { text = "Kaboom Kit (Taskmanager selbst) lässt sich hier nicht abschalten", disabled = true } }, true)
+		return
+	end
+	local off = pending[r.name] == true
+	W.Menu(owner, {
+		{ text = off and "Doch nicht abschalten" or "Beim nächsten Neuladen abschalten", onClick = function()
+			if off then
+				if C_AddOns and C_AddOns.EnableAddOn then C_AddOns.EnableAddOn(r.name) elseif EnableAddOn then EnableAddOn(r.name) end
+				pending[r.name] = nil
+			else
+				if C_AddOns and C_AddOns.DisableAddOn then C_AddOns.DisableAddOn(r.name) elseif DisableAddOn then DisableAddOn(r.name) end
+				pending[r.name] = true
+			end
+			T:Refresh()
+		end },
+	}, true)
+end
+
+local function makeRow(list)
+	local r = CreateFrame("Button", nil, list)
+	r.bg = r:CreateTexture(nil, "BACKGROUND")
+	r.bg:SetAllPoints()
+	local hl = r:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints()
+	hl:SetColorTexture(1, 1, 1, 0.06)
+	r.cols = {}
+	local right = -4
+	for i = #COLS, 1, -1 do
+		local c = COLS[i]
+		local l = W.Label(r, "", "GameFontHighlightSmall", "RIGHT")
+		l:SetPoint("RIGHT", right, 0)
+		l:SetWidth(c.w)
+		r.cols[c.key] = l
+		right = right - c.w - 4
+	end
+	r.name = W.Label(r, "", "GameFontHighlightSmall", "LEFT")
+	r.name:SetPoint("LEFT", 6, 0)
+	r.name:SetPoint("RIGHT", right, 0)
+	r.name:SetWordWrap(false)
+	r:RegisterForClicks("RightButtonUp")
+	r:SetScript("OnClick", function(self) if self.item then rowMenu(self, self.item) end end)
+	r:SetScript("OnEnter", function(self)
+		local it = self.item
+		if not it then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:AddLine(it.title)
+		GameTooltip:AddDoubleLine("Ordner", it.name, 0.8, 0.8, 0.8, 1, 1, 1)
+		if pending[it.name] then GameTooltip:AddLine("Wird beim nächsten Neuladen abgeschaltet.", 1, 0.38, 0.38, true) end
+		GameTooltip:AddLine("Rechtsklick: abschalten", 0.5, 0.8, 1)
+		GameTooltip:Show()
+	end)
+	r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	return r
+end
+
+local function fillRow(r, it, idx)
+	r.bg:SetColorTexture(1, 1, 1, idx % 2 == 0 and 0.03 or 0)
+	local title = it.title
+	if pending[it.name] then title = "|cffff6060" .. it.plain .. " (aus nach Neuladen)|r" end
+	r.name:SetText(title)
+	for _, c in ipairs(COLS) do r.cols[c.key]:SetText(cellText(it, c.key)) end
+end
+
+local function visibleRows()
+	local out = {}
+	local q = ui.search and strlower(ui.search) or ""
+	for _, r in ipairs(rows) do
+		if q == "" or r.plain:find(q, 1, true) or strlower(r.name):find(q, 1, true) then out[#out + 1] = r end
+	end
+	local key, desc = ui.sort, ui.desc
+	table.sort(out, function(a, b)
+		local x, y
+		if key == "name" then x, y = a.plain, b.plain
+		else x, y = a[key] or -1, b[key] or -1 end
+		if x == y then return a.plain < b.plain end
+		if desc then return x > y end
+		return x < y
+	end)
+	return out
+end
+
+function T:Refresh()
+	if not (ui.frame and ui.frame:IsShown()) then return end
+	ui.list:SetData(visibleRows())
+	for _, h in ipairs(ui.heads) do h.label:SetText(h.text .. (h.key == ui.sort and (ui.desc and " v" or " ^") or "")) end
+	local parts = {}
+	parts[#parts + 1] = #rows .. " Addons geladen"
+	if HAS_CPU then
+		parts[#parts + 1] = "Addons zusammen " .. ms(total.cpu, 3, 8) .. " ms pro Bild"
+		if total.app and total.app > 0 then
+			parts[#parts + 1] = string.format("%.0f %% der Bildzeit", (total.cpu or 0) / total.app * 100)
+		end
+	end
+	if total.mem then parts[#parts + 1] = "Speicher " .. memText(total.mem) end
+	ui.sum:SetText(table.concat(parts, "  ·  "))
+	local n = 0
+	for _ in pairs(pending) do n = n + 1 end
+	ui.reload:SetShown(n > 0)
+	ui.reload:SetText(n > 0 and ("Neu laden (" .. n .. " aus)") or "Neu laden")
+end
+
+local function tick(force)
+	if force or not ui.lastCPU or GetTime() - ui.lastCPU >= CPU_EVERY then
+		ui.lastCPU = GetTime()
+		collect()
+		measureCPU()
+		if force or not ui.lastMem or GetTime() - ui.lastMem >= MEM_EVERY then
+			ui.lastMem = GetTime()
+			measureMem()
+		end
+		T:Refresh()
+	end
+end
+
+local function build()
+	if ui.frame then return end
+	W.ApplyStyle()
+	Kit.db.tasks = Kit.db.tasks or {}
+	local s = Kit.db.tasks
+	local f = W.GameFrame({
+		name = "KaboomKitTasks", title = "Kaboom Taskmanager",
+		icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+		w = s.w or 640, h = s.h or 460,
+		onClose = function() T:Toggle(false) end,
+	})
+	f:SetPoint(s.point or "CENTER", UIParent, s.point or "CENTER", s.x or 0, s.y or 0)
+	f:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		local p, _, _, x, y = self:GetPoint()
+		s.point, s.x, s.y = p, x, y
+	end)
+	if UISpecialFrames then tinsert(UISpecialFrames, "KaboomKitTasks") end
+	ui.frame = f
+	local inset = f.inset
+
+	local hint = W.Label(f, "", "GameFontHighlightSmall")
+	if f.kitReal then hint:SetPoint("TOPLEFT", 62, -32) else hint:SetPoint("TOPLEFT", inset, "TOPLEFT", 6, 18) end
+	hint:SetPoint("RIGHT", -12, 0)
+	hint:SetWordWrap(false)
+	hint:SetText(HAS_CPU and "Misst nur, solange dieses Fenster offen ist. Rechtsklick auf ein Addon: abschalten."
+		or "Dein Spiel liefert keine Rechenzeit je Addon. Gezeigt wird nur der Speicher.")
+
+	ui.sum = W.Label(inset, "", "GameFontHighlightSmall")
+	ui.sum:SetPoint("TOPLEFT", 8, -8)
+	ui.sum:SetPoint("RIGHT", -200, 0)
+	ui.sum:SetWordWrap(false)
+
+	local search = W.Input and W.Input(inset, 120)
+	if search then
+		search:SetPoint("TOPRIGHT", -8, -4)
+		search:SetScript("OnTextChanged", function(self) ui.search = self:GetText() T:Refresh() end)
+		if W.SearchClear then W.SearchClear(search) end
+		W.Tip(search, "Suchen", "Addon nach Namen filtern.")
+	end
+
+	ui.reload = W.Button(inset, "Neu laden", 130, 20)
+	ui.reload:SetPoint("BOTTOMRIGHT", -8, 8)
+	ui.reload:SetScript("OnClick", function() ReloadUI() end)
+	W.Tip(ui.reload, "Neu laden", "Lädt die Oberfläche neu, damit vorgemerkte Addons aus sind.")
+	ui.reload:Hide()
+	local reset = W.Label(inset, "Werte beginnen nach /reload neu.", "GameFontDisableSmall")
+	reset:SetPoint("BOTTOMLEFT", 8, 12)
+
+	-- Spaltenköpfe
+	local head = CreateFrame("Frame", nil, inset)
+	head:SetPoint("TOPLEFT", 4, -30)
+	head:SetPoint("RIGHT", -4 - 14, 0)
+	head:SetHeight(18)
+	ui.heads = {}
+	local function headBtn(text, key, justify, tip)
+		local b = CreateFrame("Button", nil, head)
+		b:SetHeight(18)
+		b.label = W.Label(b, text, "GameFontNormalSmall", justify)
+		b.label:SetAllPoints()
+		b.key, b.text = key, text
+		b:SetScript("OnClick", function()
+			if ui.sort == key then ui.desc = not ui.desc else ui.sort, ui.desc = key, key ~= "name" end
+			T:Refresh()
+		end)
+		if tip then W.Tip(b, text, tip) end
+		ui.heads[#ui.heads + 1] = b
+		return b
+	end
+	local right = -4
+	for i = #COLS, 1, -1 do
+		local c = COLS[i]
+		local b = headBtn(c.label, c.key, "RIGHT", c.tip)
+		b:SetPoint("RIGHT", right, 0)
+		b:SetWidth(c.w)
+		right = right - c.w - 4
+	end
+	local nb = headBtn("Addon", "name", "LEFT")
+	nb:SetPoint("LEFT", 6, 0)
+	nb:SetPoint("RIGHT", right, 0)
+
+	ui.list = W.List(inset, ROW_H, makeRow, fillRow)
+	ui.list:SetPoint("TOPLEFT", 4, -50)
+	ui.list:SetPoint("BOTTOMRIGHT", -4, 34)
+
+	W.SizeGrip(f, 560, 300, 1000, 900, function(_, w, h)
+		s.w, s.h = math.floor(w + 0.5), math.floor(h + 0.5)
+	end)
+
+	-- Gemessen wird nur hier: OnUpdate läuft nur, solange das Fenster sichtbar ist.
+	f:SetScript("OnUpdate", Kit.SafeUpdate("Taskmanager", function() tick(false) end))
+end
+
+function T:Toggle(show)
+	if not Kit.db then return end
+	build()
+	if show == nil then show = not ui.frame:IsShown() end
+	ui.frame:SetShown(show)
+	if show then tick(true) end
+end
