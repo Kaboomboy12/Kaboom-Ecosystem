@@ -71,7 +71,8 @@ P.chart.SetSpec = function(self, spec) last = spec return orig(self, spec) end
 P.chart._spec = nil
 P:Refresh(true)
 print("pfHours", FB.R.pfHours and next(FB.R.pfHours))
-for i = 1, 3 do M.run(P.seg.buttons[i], "OnClick") print("range", P.range, last and (last.n or last.empty), last and last.xLabels and last.xLabels[1] and last.xLabels[1][2], last and last.hover and last.hover(24)[1]) end
+for i = 1, 3 do M.run(P.seg.buttons[i], "OnClick") local ch for _, h in ipairs(P.heads) do if h.key == "chg" then ch = h.label._props.text or h.text end end
+print("range", P.range, ch, last and (last.n or last.empty), last and last.xLabels and last.xLabels[1] and last.xLabels[1][2], last and last.hover and last.hover(24)[1]) end
 local function lastSpec() for _, l in ipairs(M.log) do end end
 print("errors", #(FB.db.errors or {}))
 for _, e in ipairs(FB.db.errors or {}) do print(e.msg or e.m or e[1] or e.text) end
