@@ -69,6 +69,9 @@ end
 local function rowWhere(test) for _, r in ipairs(list.rows) do if r:IsShown() and r.item and test(r.item) then return r end end end
 local function step(label) A.dirtyList = true tick() M.advance(2) tick() log("== " .. label .. ": " .. rows()) end
 step("start")
+log("zu beim Start", tostring(A.dealsClosed), tostring(A.sellsClosed), tostring(A.alertsClosed))
+A.dealsClosed, A.sellsClosed, A.alertsClosed = nil, nil, nil
+step("abschnitte offen")
 -- Gruppen öffnen, sortieren
 for _, key in ipairs({ "all", 1, "untagged", "archive" }) do local r = rowWhere(function(it) return it.head and it.key == key end) if r then M.run(r, "OnClick", "LeftButton") end end
 step("groups open")
@@ -159,6 +162,7 @@ M.shift = true M.run(rowWhere(function(it) return it.itemID and not it.head end)
 M.run(list.rows[2], "OnMouseWheel", -1)
 FB.opt.deals = false step("no deals")
 FB.R.analyse = {} step("empty")
+FB.opt.deals = true A.dealsClosed, A.sellsClosed, A.alertsClosed = nil, nil, nil step("leere liste mit puffer")
 for _, l in ipairs(M.log) do print(l) end
 for _, l in ipairs(M.uidump()) do print(l) end
 for _, e in ipairs(FB.db.errors) do print("ERR " .. e.where .. " " .. e.msg) end

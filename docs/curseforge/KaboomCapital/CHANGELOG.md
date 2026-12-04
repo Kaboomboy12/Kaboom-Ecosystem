@@ -1,5 +1,11 @@
 # Kaboom Capital – Änderungen
 
+## 1.6.3
+
+- Kaufgelegenheiten, Verkaufsgelegenheiten und Preiswarnung sind beim Start zugeklappt
+- Ohne Artikel auf der Liste: Abstand zwischen den Abschnitten, damit sich die Hinweise nicht überlappen
+- Horde-AH / Neutrales AH führen aus den Optionen zurück zur Hauptseite
+
 ## 1.6.2
 
 - Kopfzeile zeigt immer den letzten Scan beider Auktionshäuser (Uhrzeit, ältere mit Datum), auch fern vom AH
