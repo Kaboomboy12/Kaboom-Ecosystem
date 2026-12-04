@@ -1,7 +1,9 @@
 -- Kaboom Kit: Taskmanager (seit 0.17.0). Zeigt, wie viel Rechenzeit und Speicher jedes geladene Addon braucht,
 -- auch fremde Addons. Eigenes Fenster, nur auf Wunsch geöffnet (Knopf im Reiter "Addons" oder /kaboom task).
 --
--- Leistung: Gemessen wird nur, solange das Fenster offen ist (einmal pro Sekunde, Speicher alle 5 Sekunden).
+-- Leistung: Gemessen wird nur, solange das Fenster offen ist (Rechenzeit einmal pro Sekunde). Den Speicher misst
+-- das Spiel nur auf Knopfdruck und einmal beim Öffnen, weil UpdateAddOnMemoryUsage das Bild kurz anhält
+-- (das zählt der Profiler dann Kaboom Kit an: bis 0.17.0 kamen so die "Hänger" des Kits zustande).
 -- Die Rechenzeit kommt aus dem eingebauten Addon-Profiler des Spiels (C_AddOnProfiler), der ohnehin immer läuft;
 -- scriptProfile wird nie eingeschaltet. Ist das Fenster zu, macht dieser Teil gar nichts.
 --
@@ -15,7 +17,7 @@ local T = {}
 Kit.Tasks = T
 
 local ROW_H = 20
-local CPU_EVERY, MEM_EVERY = 1, 5
+local CPU_EVERY = 1
 local P = C_AddOnProfiler
 local M = Enum and Enum.AddOnProfilerMetric or {}
 local HAS_CPU = P and P.GetAddOnMetric and M.RecentAverageTime ~= nil
@@ -26,7 +28,7 @@ local COLS = {
 	{ key = "avg", label = "Ø seit Laden", w = 74, tip = "Rechenzeit pro Bild im Schnitt seit dem Einloggen oder /reload." },
 	{ key = "peak", label = "Spitze", w = 62, tip = "Längste Zeit in einem einzigen Bild seit dem Laden." },
 	{ key = "hang", label = "Hänger", w = 54, tip = "Wie oft das Addon in einem Bild länger als 50 ms gebraucht hat (spürbares Ruckeln)." },
-	{ key = "mem", label = "Speicher", w = 70, tip = "Arbeitsspeicher des Addons." },
+	{ key = "mem", label = "Speicher", w = 70, tip = "Arbeitsspeicher des Addons (Stand: letzte Messung, Knopf unten links)." },
 }
 
 ---------------------------------------------------------------------------
@@ -187,6 +189,7 @@ local function makeRow(list)
 		GameTooltip:AddLine(it.title)
 		GameTooltip:AddDoubleLine("Ordner", it.name, 0.8, 0.8, 0.8, 1, 1, 1)
 		if pending[it.name] then GameTooltip:AddLine("Wird beim nächsten Neuladen abgeschaltet.", 1, 0.38, 0.38, true) end
+		if it.name == "KaboomKit" then GameTooltip:AddLine("Enthält auch die Messungen dieses Fensters. Ohne offenen Taskmanager braucht das Kit fast nichts. Spitze und Hänger zählen seit dem letzten /reload.", 0.8, 0.8, 0.8, true) end
 		GameTooltip:AddLine("Rechtsklick: abschalten", 0.5, 0.8, 1)
 		GameTooltip:Show()
 	end)
@@ -198,6 +201,7 @@ local function fillRow(r, it, idx)
 	r.bg:SetColorTexture(1, 1, 1, idx % 2 == 0 and 0.03 or 0)
 	local title = it.title
 	if pending[it.name] then title = "|cffff6060" .. it.plain .. " (aus nach Neuladen)|r" end
+	if it.name == "KaboomKit" then title = title .. GREY .. " (mit Taskmanager)|r" end
 	r.name:SetText(title)
 	for _, c in ipairs(COLS) do r.cols[c.key]:SetText(cellText(it, c.key)) end
 end
@@ -233,22 +237,36 @@ function T:Refresh()
 		end
 	end
 	if total.mem then parts[#parts + 1] = "Speicher " .. memText(total.mem) end
+	if ui.own then parts[#parts + 1] = GREY .. "Taskmanager selbst " .. (string.format("%.2f", ui.own):gsub("%.", ",")) .. " ms je Sekunde|r" end
 	ui.sum:SetText(table.concat(parts, "  ·  "))
+	if ui.memLabel then
+		ui.memLabel:SetText((ui.memAt and ("Speicher von " .. date("%H:%M:%S", ui.memAt) .. (ui.memCost and string.format(" (Messung %.0f ms)", ui.memCost) or "")) or "") .. " · Werte beginnen nach /reload neu.")
+	end
 	local n = 0
 	for _ in pairs(pending) do n = n + 1 end
 	ui.reload:SetShown(n > 0)
 	ui.reload:SetText(n > 0 and ("Neu laden (" .. n .. " aus)") or "Neu laden")
 end
 
-local function tick(force)
+-- Eigenverbrauch: Dauer jeder Messung in ms (gleitender Schnitt), damit man sieht, was der Taskmanager selbst kostet
+local clock = debugprofilestop
+local function tick(force, withMem)
 	if force or not ui.lastCPU or GetTime() - ui.lastCPU >= CPU_EVERY then
 		ui.lastCPU = GetTime()
+		local t0 = clock and clock()
 		collect()
 		measureCPU()
-		if force or not ui.lastMem or GetTime() - ui.lastMem >= MEM_EVERY then
-			ui.lastMem = GetTime()
-			measureMem()
+		T:Refresh()
+		if t0 then
+			local dt = clock() - t0
+			ui.own = ui.own and (ui.own * 0.8 + dt * 0.2) or dt
 		end
+	end
+	if withMem then
+		local t0 = clock and clock()
+		measureMem()
+		if t0 then ui.memCost = clock() - t0 end
+		ui.memAt = time()
 		T:Refresh()
 	end
 end
@@ -299,8 +317,14 @@ local function build()
 	ui.reload:SetScript("OnClick", function() ReloadUI() end)
 	W.Tip(ui.reload, "Neu laden", "Lädt die Oberfläche neu, damit vorgemerkte Addons aus sind.")
 	ui.reload:Hide()
-	local reset = W.Label(inset, "Werte beginnen nach /reload neu.", "GameFontDisableSmall")
-	reset:SetPoint("BOTTOMLEFT", 8, 12)
+	local memBtn = W.Button(inset, "Speicher messen", 120, 20)
+	memBtn:SetPoint("BOTTOMLEFT", 8, 8)
+	memBtn:SetScript("OnClick", function() tick(false, true) end)
+	W.Tip(memBtn, "Speicher messen", "Fragt den Speicher aller Addons neu ab. Das Spiel stockt dabei kurz, darum nur auf Knopfdruck (und einmal beim Öffnen).")
+	ui.memLabel = W.Label(inset, "", "GameFontDisableSmall")
+	ui.memLabel:SetPoint("LEFT", memBtn, "RIGHT", 8, 0)
+	ui.memLabel:SetPoint("RIGHT", ui.reload, "LEFT", -8, 0)
+	ui.memLabel:SetWordWrap(false)
 
 	-- Spaltenköpfe
 	local head = CreateFrame("Frame", nil, inset)
@@ -351,5 +375,5 @@ function T:Toggle(show)
 	build()
 	if show == nil then show = not ui.frame:IsShown() end
 	ui.frame:SetShown(show)
-	if show then tick(true) end
+	if show then tick(true, not ui.memAt) end
 end
