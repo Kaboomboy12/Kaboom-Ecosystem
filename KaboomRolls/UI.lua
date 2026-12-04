@@ -12,6 +12,18 @@ local cur = 1 -- angezeigte Runde (1 = neueste)
 
 local function modern() return W.PaperModern and W.PaperModern() end
 
+-- Klassisch (Pergament): kräftige dunkle Tinte statt heller Spielfarben, sonst kaum lesbar
+local INK_CHOICE = { need = "ff8a1408", greed = "ff245a10", de = "ff55207f", pass = "ff4a4038" }
+local INK_QUALITY = { [2] = "ff1a6a0e", [3] = "ff0a3f8c", [4] = "ff5c1890", [5] = "ff8a4a00" }
+local function choiceColor(k)
+	if not modern() and INK_CHOICE[k] then return INK_CHOICE[k] end
+	return R.CHOICES[k].color
+end
+local function openText(t) return (modern() and "|cff9d9d9d" or "|cff6a5a48") .. t .. "|r" end
+local function classRGB(class)
+	local c = class and (C_ClassColor and C_ClassColor.GetClassColor and C_ClassColor.GetClassColor(class) or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]))
+	if c and c.r then return c.r, c.g, c.b end
+end
 local function classColor(class)
 	local c = class and (C_ClassColor and C_ClassColor.GetClassColor and C_ClassColor.GetClassColor(class) or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]))
 	if c and c.GenerateHexColor then return "|c" .. c:GenerateHexColor() end
@@ -34,26 +46,34 @@ local function makeRow(list)
 	r.choice = W.Label(r, "", "GameFontHighlightSmall", "LEFT")
 	r.choice:SetPoint("RIGHT", r.roll, "LEFT", -6, 0)
 	r.choice:SetWidth(80)
+	-- Klassenfarbe als kleiner Punkt, der Name selbst in Tinte (klassisch) bzw. Klassenfarbe (modern)
+	r.dot = r:CreateTexture(nil, "ARTWORK")
+	r.dot:SetSize(7, 7)
+	r.dot:SetPoint("LEFT", 4, 0)
+	r.dot:SetTexture(W.DOT_TEX or "Interface\\Buttons\\WHITE8x8")
 	r.name = W.Label(r, "", "GameFontHighlightSmall", "LEFT")
-	r.name:SetPoint("LEFT", 4, 0)
+	r.name:SetPoint("LEFT", r.dot, "RIGHT", 5, 0)
 	r.name:SetPoint("RIGHT", r.choice, "LEFT", -6, 0)
 	r.name:SetWordWrap(false)
 	if not modern() then W.Ink(r.name, C.ink) W.Ink(r.roll, C.ink) end
 	return r
 end
 local function fillRow(r, e)
-	local col = classColor(e.class)
 	local nm = e.name or "?"
+	local cr, cg, cb = classRGB(e.class)
+	r.dot:SetShown(cr ~= nil)
+	if cr then r.dot:SetVertexColor(cr, cg, cb, 1) end
+	local col = modern() and classColor(e.class) or nil
 	r.name:SetText((e.won and "|TInterface\\Buttons\\UI-GroupLoot-Coin-Up:14:14|t " or "") .. (col and (col .. nm .. "|r") or nm))
 	local c = e.choice and R.CHOICES[e.choice]
 	if c then
-		r.choice:SetText("|c" .. c.color .. c.text .. "|r")
+		r.choice:SetText("|c" .. choiceColor(e.choice) .. c.text .. "|r")
 	else
-		r.choice:SetText("|cff9d9d9dnoch nicht|r")
+		r.choice:SetText(openText("noch nicht"))
 	end
 	r.roll:SetText(e.roll and tostring(e.roll) or "")
 	if e.won then
-		if modern() then r.bg:SetColorTexture(0.9, 0.75, 0.2, 0.14) else r.bg:SetColorTexture(0.85, 0.6, 0.1, 0.20) end
+		if modern() then r.bg:SetColorTexture(0.9, 0.75, 0.2, 0.14) else r.bg:SetColorTexture(0.75, 0.5, 0.05, 0.28) end
 	else
 		r.bg:SetColorTexture(0, 0, 0, 0)
 	end
@@ -102,7 +122,7 @@ local function build()
 	main:SetAllPoints()
 	local title = W.PaperText(main, "Greed/Need Observer", true)
 	title:SetFontObject(W.F("GameFontNormalSmall"))
-	W.Ink(title, C.inkSoft)
+	W.Ink(title, modern() and C.inkSoft or C.inkTitle)
 	title:SetPoint("TOPLEFT", 12, -12)
 	local close = W.CloseButton(main, function() R:Toggle(false) end)
 	if modern() then close:SetPoint("TOPRIGHT", -6, -6) else close:SetPoint("TOPRIGHT", 2, 2) end
@@ -121,7 +141,7 @@ local function build()
 	nxt:SetScript("OnClick", function() cur = math.min(#R:Drops(), cur + 1) R:Refresh() end)
 	ui.pos = W.PaperText(main, "")
 	ui.pos:SetFontObject(W.F("GameFontHighlightSmall"))
-	W.Ink(ui.pos, C.inkSoft)
+	W.Ink(ui.pos, modern() and C.inkSoft or C.ink)
 	ui.pos:SetPoint("RIGHT", nxt, "LEFT", -4, 0)
 	local prv = W.PaperTextButton(main, "<", "Neuere Runde")
 	prv:SetPoint("RIGHT", ui.pos, "LEFT", -4, 0)
@@ -145,7 +165,7 @@ local function build()
 	ui.status:SetPoint("BOTTOMLEFT", ui.icon, "BOTTOMRIGHT", 6, 0)
 	ui.status:SetPoint("RIGHT")
 	ui.status:SetWordWrap(false)
-	if not modern() then W.Ink(ui.status, C.inkSoft) end
+	if not modern() then W.Ink(ui.status, C.ink) end
 	item:SetScript("OnEnter", function(self)
 		local d = R:Drops()[cur]
 		if not (d and d.link) then return end
@@ -229,7 +249,7 @@ function R:Refresh()
 	ui.icon:SetTexture(d.icon or W.QUESTION)
 	local q = d.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[d.quality]
 	local nm = d.name or (d.link and d.link:match("%[(.-)%]")) or "?"
-	ui.item:SetText(((d.count or 1) > 1 and (d.count .. "× ") or "") .. (q and q.hex or "") .. nm .. (q and "|r" or ""))
+	ui.item:SetText(((d.count or 1) > 1 and (d.count .. "× ") or "") .. (q and (modern() and q.hex or ("|c" .. (INK_QUALITY[d.quality] or "ff2a1a0a"))) or "") .. nm .. (q and "|r" or ""))
 	local st
 	if d.winner then
 		local w
@@ -250,9 +270,9 @@ function R:Refresh()
 	local s = self:Summary(d)
 	local parts = {}
 	for _, k in ipairs({ "need", "greed", "de", "pass" }) do
-		if s[k] > 0 then parts[#parts + 1] = "|c" .. R.CHOICES[k].color .. R.CHOICES[k].text .. " " .. s[k] .. "|r" end
+		if s[k] > 0 then parts[#parts + 1] = "|c" .. choiceColor(k) .. R.CHOICES[k].text .. " " .. s[k] .. "|r" end
 	end
-	if s.open > 0 then parts[#parts + 1] = "|cff9d9d9dnoch nicht " .. s.open .. "|r" end
+	if s.open > 0 then parts[#parts + 1] = openText("noch nicht " .. s.open) end
 	ui.sum:SetText(table.concat(parts, "  ·  "))
 	ui.list:SetData(sorted(d))
 end

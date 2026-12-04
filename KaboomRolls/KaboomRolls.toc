@@ -3,7 +3,7 @@
 ## Notes: Zeigt bei Gruppenbeute, wer Bedarf, Gier, Entzaubern oder Passen gewählt hat, was gewürfelt wurde und wer noch nicht gewürfelt hat. Öffnet sich ab grüner Qualität, schließen nur von Hand. |cffff8040Benötigt: Kaboom Kit.|r
 ## Author: Kaboomboy12
 ## Category: Kaboom
-## Version: 0.2.2
+## Version: 0.2.3
 ## Dependencies: KaboomKit
 ## SavedVariables: KaboomRollsDB
 
