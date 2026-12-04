@@ -1045,20 +1045,33 @@ end
 -- opts = { name, icon, title, tip, onClick(self, button), store = function() return tabelle end, angle = Grad }
 -- Lage wird als Winkel um die Minikarte gespeichert (store().angle); Ziehen mit der linken Maustaste.
 ---------------------------------------------------------------------------
-local function mmPlace(b)
+local function mmPlace(b, angle)
 	local s = b.opts.store and b.opts.store()
-	local a = math.rad((s and s.angle) or b.opts.angle or 180)
+	local a = math.rad(angle or (s and s.angle) or b.opts.angle or 180)
 	local r = (Minimap:GetWidth() / 2) + 5
 	b:ClearAllPoints()
 	b:SetPoint("CENTER", Minimap, "CENTER", math.cos(a) * r, math.sin(a) * r)
 end
-local function mmDrag(self)
+local function mmCursorAngle()
 	local mx, my = Minimap:GetCenter()
 	local cx, cy = GetCursorPosition()
 	local sc = Minimap:GetEffectiveScale()
-	local s = self.opts.store and self.opts.store()
-	if s then s.angle = math.deg(math.atan2(cy / sc - my, cx / sc - mx)) end
-	mmPlace(self)
+	return math.deg(math.atan2(cy / sc - my, cx / sc - mx))
+end
+-- Ziehen beginnt sofort beim Drücken, sobald sich die Maus 3 Pixel bewegt (kein Warten auf OnDragStart,
+-- dadurch kein Ruck am Anfang); Position wird jedes Bild nachgeführt, gespeichert erst beim Loslassen.
+local function mmTick(self)
+	if not IsMouseButtonDown("LeftButton") then return end
+	local cx, cy = GetCursorPosition()
+	if not self.dragging then
+		local dx, dy = cx - self.downX, cy - self.downY
+		if dx * dx + dy * dy < 9 then return end
+		self.dragging = true
+		self:LockHighlight()
+		GameTooltip:Hide()
+	end
+	self.angle = mmCursorAngle()
+	mmPlace(self, self.angle)
 end
 function W.MinimapButton(opts)
 	local b = CreateFrame("Button", opts.name, Minimap)
@@ -1067,7 +1080,6 @@ function W.MinimapButton(opts)
 	b:SetFrameStrata("MEDIUM")
 	b:SetFrameLevel(8)
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	b:RegisterForDrag("LeftButton")
 	b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 	local bg = b:CreateTexture(nil, "BACKGROUND")
 	bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
@@ -1083,18 +1095,28 @@ function W.MinimapButton(opts)
 	border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
 	border:SetSize(53, 53)
 	border:SetPoint("TOPLEFT")
-	b:SetScript("OnDragStart", function(self)
-		self:LockHighlight()
-		self:SetScript("OnUpdate", mmDrag)
+	b:SetScript("OnMouseDown", function(self, button)
+		self.dragging = false
+		if button ~= "LeftButton" then return end
+		self.downX, self.downY = GetCursorPosition()
+		self:SetScript("OnUpdate", mmTick)
 	end)
-	b:SetScript("OnDragStop", function(self)
+	b:SetScript("OnMouseUp", function(self)
 		self:SetScript("OnUpdate", nil)
-		self:UnlockHighlight()
+		if self.dragging then
+			local s = opts.store and opts.store()
+			if s and self.angle then s.angle = self.angle end
+			self:UnlockHighlight()
+		end
 	end)
+	b:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
 	b:SetScript("OnClick", function(self, button)
+		-- nach dem Ziehen kein Klick auslösen
+		if self.dragging then self.dragging = false return end
 		if opts.onClick then Kit.Call(opts.title or "Minikarte", opts.onClick, self, button) end
 	end)
 	b:SetScript("OnEnter", function(self)
+		if self.dragging then return end
 		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
 		GameTooltip:AddLine(opts.title or "")
 		if opts.tip then GameTooltip:AddLine(opts.tip, 1, 1, 1, true) end

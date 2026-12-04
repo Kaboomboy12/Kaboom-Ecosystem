@@ -31,7 +31,7 @@ Familie von WoW-Addons im selben Look. Grundlage ist der Baukasten aus Kaboom Ca
 - **Sprache:** Oberfläche Deutsch.
 - **Testen:** Claude kann nicht im Spiel testen. Syntax mit `luac5.1 -p` prüfen. Geänderte .lua → `/reload`; neue Dateien oder neues Addon → WoW-Neustart. Fehler mit `/kaboom fehler`.
 - **Versionen:** Erst im Spiel testen, dann als Version markieren.
-- **Lieferung an Dave:** pro Änderung nur ein ZIP je geändertem Addon (`<Ordner>-<Version>.zip`, z. B. `KaboomNotes-0.2.0.zip`), nie das ganze Paket. Wurde KaboomKit mitgeändert, ausdrücklich dazusagen und dessen ZIP mitliefern.
+- **Lieferung an Dave:** Änderungen direkt in Daves AddOns-Ordner schreiben (Rechner „basis“, Ordnerzugriff `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns`, mit `device_commit_files` oder `device_bash`), nur die geänderten Addon-Ordner/Dateien. Keine ZIPs, außer Dave fragt danach. Danach nur kurz sagen, ob `/reload` reicht (nur .lua geändert) oder ein WoW-Neustart nötig ist (neue Datei in einer .toc, .toc geändert, neues Addon). Nichts in den Ordner legen außer Addon-Dateien.
 - **Baukasten-Änderungen** dürfen bestehende Addons nicht brechen: Schnittstelle nur erweitern; wenn doch nötig, `Kit.API` erhöhen.
 
 ## Addons
