@@ -257,6 +257,7 @@ function R:Test()
 	self:Fire("NEWDROP")
 	self:Fire("CHANGED")
 	self:Show(d)
+	self.Print("Testwurf gestartet: 5 erfundene Spieler, Ergebnis nach 10 Sekunden.")
 	-- Wahl: ob jemand Bedarf nimmt, ist Zufall; manche würfeln gar nicht
 	local CH = { "need", "greed", "greed", "pass", "none" }
 	for _, e in ipairs(d.list) do
@@ -340,7 +341,7 @@ SlashCmdList.KABOOMROLLS = function(msg)
 	if not R.db then return end
 	msg = strlower(strtrim(msg or ""))
 	if msg == "test" then
-		R:Test()
+		R.Call("Testwurf", R.Test, R)
 	elseif msg == "leer" then
 		wipe(R.db.drops)
 		R:Fire("CHANGED")
