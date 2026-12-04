@@ -755,7 +755,8 @@ mode = mode == "24h" and "24h" or "7d"
 scope = scope == "all" and "all" or "list"
 local up = dir == "up"
 local house = H.house
-local cache = up and sellCache or dealCache
+local cache = dealCache
+if up then cache = sellCache end -- nicht "up and sellCache or dealCache": bei leerem sellCache käme sonst die Kaufliste
 if cache and cache.house == house and cache.mode == mode and cache.scope == scope and GetTime() - cache.at < 120 then return cache.list, cache.stats end
 local stats = { cand = 0, fresh = 0, hist = 0 }
 local list = {}
