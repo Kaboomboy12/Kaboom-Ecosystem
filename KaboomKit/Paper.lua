@@ -304,7 +304,7 @@ end
 -- tabs:SetItems({ "Name 1", "Name 2" }, selectedIndex, { "(3)", ... } )
 -- parent bestimmt die Sichtbarkeit (z. B. die Seite), anchor ist das Fenster, an dessen rechter Kante sie sitzen.
 ---------------------------------------------------------------------------
--- Edle Leder-Etiketten: Media/tab_leather.tga (feine Narbung, Glanz, geprägte Kante, Ziernaht;
+-- Edle, ältere Leder-Etiketten: Media/tab_leather.tga (Narbung, Poren, Patina, Prägelinie, Sattlernaht;
 -- erzeugt mit tools/make-tab.py), hell gehalten und per SetVertexColor satt eingefärbt.
 -- Kanten glatt und sauber (keine Wellen/Ausfransungen). Länge ist FEST und kurz (Daves Wunsch): lange Namen brechen zweizeilig um, voller Name im Tooltip.
 C.tabTints = {
