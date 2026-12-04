@@ -116,9 +116,11 @@ for _ = 1, 4 do
 end
 print("gesucht", table.concat(searched, ","))
 for _, l in ipairs(B:ShopLines()) do print(" Zeile", l.id, l.n, l.state, l.cost, l.got) end
+B:SetBuyQty(13510, 8)
+for _, l in ipairs(B:ShopLines()) do print(" Zeile eigene Menge", l.id, l.n, l.need, l.state, l.cost, l.got, l.clicks) end
 local nxt = B:NextBuy() print("als Nächstes", nxt and nxt.id)
 B:BuyClick()
-M.fire("COMMODITY_PRICE_UPDATED", 55000, 110000)
+M.fire("COMMODITY_PRICE_UPDATED", 55000, 470000)
 M.fire("COMMODITY_PURCHASE_SUCCEEDED")
 show("nach Kauf 1")
 B:BuyClick()
