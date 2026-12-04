@@ -368,12 +368,21 @@ local function syncDrop(encounterID, info)
 	local key = tostring(encounterID) .. ":" .. tostring(listKey)
 	local d = histDrop(key, link)
 	if not d then
-		-- Runde ohne START_LOOT_ROLL (z. B. nach /reload): selbst anlegen
-		local name, _, quality, _, _, _, _, _, _, icon = GetItemInfo(link)
+		-- Runde ohne START_LOOT_ROLL (z. B. nach /reload): nur anlegen, wenn sie noch läuft
+		if val(info.winner) or val(info.allPassed) then return false end
+		local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+		local name, quality, icon
+		if getInfo then
+			local ok, n, _, q, _, _, _, _, _, _, ic = pcall(getInfo, link)
+			if ok then name, quality, icon = n, q, ic end
+		end
 		d = { hist = key, link = link, itemID = itemIDOf(link), icon = icon, quality = quality or 1,
 			name = name or link:match("%[(.-)%]"), count = 1, at = time(), list = {} }
 		local start, dur = val(info.startTime), val(info.duration)
-		if start and dur and GetTime then d.ends = time() + math.floor((start + dur) / 1000 - GetTime() + 0.5) end
+		if type(start) == "number" and type(dur) == "number" and GetTime then
+			local left = math.floor((start + dur) / 1000 - GetTime() + 0.5)
+			if left > 0 and left < 600 then d.ends = time() + left end
+		end
 		table.insert(R.db.drops, 1, d)
 		for i = #R.db.drops, KEEP + 1, -1 do R.db.drops[i] = nil end
 		R:Fire("NEWDROP")
