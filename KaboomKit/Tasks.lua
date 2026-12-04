@@ -66,6 +66,7 @@ local function takeBaseline()
 	end
 end
 Kit:On("PLAYER_ENTERING_WORLD", function()
+	if not loadAt and GetTime then loadAt = GetTime() end
 	if hangBase or not C_Timer then return end
 	C_Timer.After(10, function() Kit.Call("Taskmanager", takeBaseline) end)
 end)
@@ -95,6 +96,37 @@ local function collect()
 	end
 end
 
+-- Taskmanager als eigene Zeile (seit 0.18.0): Was das Fenster selbst kostet, misst es mit debugprofilestop und
+-- zieht es von der Kit-Zeile ab. So sieht man, dass ein hoher Kit-Wert nur vom offenen Taskmanager kommt.
+local own = { total = 0, peak = 0, hang = 0 } -- total = ms seit dem Laden, peak = teuerstes Bild, hang = Bilder > 50 ms
+local tmRow = { name = "|Taskmanager", title = "Kaboom Taskmanager", plain = "kaboom taskmanager", virtual = true }
+local kitBase -- Spitze/Hänger des Kits beim ersten Öffnen, bevor der Taskmanager selbst etwas gemessen hat
+local loadAt
+
+function own.add(ms)
+	own.total = own.total + ms
+	if ms > own.peak then own.peak = ms end
+	if ms > 50 then own.hang = own.hang + 1 end
+end
+
+local function splitOwn(kit)
+	local fps = GetFramerate and GetFramerate() or 60
+	if not fps or fps < 1 then fps = 60 end
+	local r = tmRow
+	-- Eine Messung pro Sekunde: im Schnitt der letzten Bilder macht das (Dauer je Messung / Bilder pro Sekunde) aus
+	r.cpu = own.last and own.last / fps or nil
+	local frames = loadAt and GetTime and (GetTime() - loadAt) * fps
+	r.avg = (frames and frames > 0) and own.total / frames or nil
+	r.peak = own.peak > 0 and own.peak or nil
+	r.hang = own.hang
+	if not kit then return end
+	if kit.cpu and r.cpu then r.cpu = math.min(r.cpu, kit.cpu) kit.cpu = kit.cpu - r.cpu end
+	if kit.avg and r.avg then r.avg = math.min(r.avg, kit.avg) kit.avg = kit.avg - r.avg end
+	if kit.hang then kit.hang = math.max(0, kit.hang - own.hang) end
+	-- Spitze: Liegt die Kit-Spitze nur so hoch wie die des Taskmanagers, gilt der Wert von vor dem Öffnen
+	if kit.peak and kitBase and own.peak > 0 and kit.peak <= own.peak + 1 then kit.peak = kitBase.peak end
+end
+
 local total = {}
 local function measureCPU()
 	local sum = 0
@@ -106,6 +138,10 @@ local function measureCPU()
 		if r.hang and hangBase then r.hang = math.max(0, r.hang - (hangBase[r.name] or 0)) end
 		sum = sum + (r.cpu or 0)
 	end
+	local kit = byName.KaboomKit
+	if kit and not kitBase then kitBase = { peak = kit.peak } end
+	splitOwn(kit)
+	tmRow.share = (tmRow.cpu and sum > 0) and (tmRow.cpu / sum * 100) or nil
 	for _, r in ipairs(rows) do r.share = (r.cpu and sum > 0) and (r.cpu / sum * 100) or nil end
 	total.cpu = sum
 	if HAS_CPU and P.GetApplicationMetric then
@@ -160,8 +196,12 @@ local function cellText(r, key)
 end
 
 local function rowMenu(owner, r)
+	if r.virtual then
+		W.Menu(owner, { { text = "Fenster schließen: dann kostet der Taskmanager nichts", onClick = function() T:Toggle(false) end } }, true)
+		return
+	end
 	if r.name == "KaboomKit" then
-		W.Menu(owner, { { text = "Kaboom Kit (Taskmanager selbst) lässt sich hier nicht abschalten", disabled = true } }, true)
+		W.Menu(owner, { { text = "Kaboom Kit lässt sich hier nicht abschalten", disabled = true } }, true)
 		return
 	end
 	local off = pending[r.name] == true
@@ -207,10 +247,16 @@ local function makeRow(list)
 		if not it then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine(it.title)
+		if it.virtual then
+			GameTooltip:AddLine("Dieses Fenster. Kostet nur, solange es offen ist; geschlossen misst es nichts. Das Spiel rechnet diese Zeit Kaboom Kit zu, hier ist sie herausgerechnet und steht extra.", 0.8, 0.8, 0.8, true)
+			GameTooltip:AddLine("Spitze und Hänger kommen meist von „Speicher messen“ (das Spiel stockt dabei kurz).", 0.6, 0.6, 0.6, true)
+			GameTooltip:Show()
+			return
+		end
 		GameTooltip:AddDoubleLine("Ordner", it.name, 0.8, 0.8, 0.8, 1, 1, 1)
 		if pending[it.name] then GameTooltip:AddLine("Wird beim nächsten Neuladen abgeschaltet.", 1, 0.38, 0.38, true) end
 		if it.name == "KaboomKit" then
-			GameTooltip:AddLine("Enthält die Messungen dieses Fensters und sehr wahrscheinlich auch die Spielereignisse aller Kaboom-Addons, die über das Kit laufen (Looter, Notizen, Würfel, Professions, Capital Lite): das Spiel rechnet sie dem Kit zu, weil das Kit sie verteilt.", 0.8, 0.8, 0.8, true)
+			GameTooltip:AddLine("Ohne den Taskmanager (eigene Zeile). Enthält sehr wahrscheinlich die Spielereignisse aller Kaboom-Addons, die über das Kit laufen (Looter, Notizen, Würfel, Professions, Capital Lite): das Spiel rechnet sie dem Kit zu, weil das Kit sie verteilt.", 0.8, 0.8, 0.8, true)
 		end
 		if not hangBase then GameTooltip:AddLine("Hänger enthalten noch die Ladephase (wird 10 s nach dem Laden herausgerechnet).", 0.6, 0.6, 0.6, true) end
 		GameTooltip:AddLine("Rechtsklick: abschalten", 0.5, 0.8, 1)
@@ -224,7 +270,8 @@ local function fillRow(r, it, idx)
 	r.bg:SetColorTexture(1, 1, 1, idx % 2 == 0 and 0.03 or 0)
 	local title = it.title
 	if pending[it.name] then title = "|cffff6060" .. it.plain .. " (aus nach Neuladen)|r" end
-	if it.name == "KaboomKit" then title = title .. GREY .. " (mit Taskmanager)|r" end
+	if it.name == "KaboomKit" then title = title .. GREY .. " (ohne Taskmanager)|r" end
+	if it.virtual then title = "|cffffd100" .. it.title .. "|r" .. GREY .. " (nur solange offen)|r" end
 	r.name:SetText(title)
 	for _, c in ipairs(COLS) do r.cols[c.key]:SetText(cellText(it, c.key)) end
 end
@@ -232,7 +279,9 @@ end
 local function visibleRows()
 	local out = {}
 	local q = ui.search and strlower(ui.search) or ""
-	for _, r in ipairs(rows) do
+	local all = { tmRow }
+	for _, r in ipairs(rows) do all[#all + 1] = r end
+	for _, r in ipairs(all) do
 		if q == "" or r.plain:find(q, 1, true) or strlower(r.name):find(q, 1, true) then out[#out + 1] = r end
 	end
 	local key, desc = ui.sort, ui.desc
@@ -283,12 +332,14 @@ local function tick(force, withMem)
 		if t0 then
 			local dt = clock() - t0
 			ui.own = ui.own and (ui.own * 0.8 + dt * 0.2) or dt
+			own.last = ui.own
+			own.add(dt)
 		end
 	end
 	if withMem then
 		local t0 = clock and clock()
 		measureMem()
-		if t0 then ui.memCost = clock() - t0 end
+		if t0 then ui.memCost = clock() - t0 own.add(ui.memCost) end
 		ui.memAt = time()
 		T:Refresh()
 	end
