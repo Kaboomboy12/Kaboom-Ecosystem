@@ -454,7 +454,7 @@ for _, c in ipairs(P.cells) do
 c:SetScript("OnLeave", function() GameTooltip:Hide() end)
 c:EnableMouse(true)
 end
-local ct = Label(f, "Wert deines Bestands   |cff59a3ff--|r nur Preisänderung   |cffffd100--|r tatsächlich", "GameFontDisableSmall")
+local ct = Label(f, "|cffffd100--|r Dein Wert   |cff59a3ff--|r Ohne Käufe/Verkäufe, nur Preise  |cff9d9d9d(?)|r", "GameFontDisableSmall")
 ct:SetPoint("TOPLEFT", 12, -232)
 P.seg = W.Seg(f, { "7 Tage", "30 Tage" }, function(i)
 P.range = i
@@ -464,7 +464,7 @@ end, { 60, 64 })
 P.seg:SetPoint("TOPRIGHT", -10, -228)
 FB.TT.pfSeg = P.seg
 P.seg:Select(P.range)
-W.Tip(ct, "Wert deines Bestands", "Blau (nur Preisänderung): deine heutigen Mengen, bewertet mit den Preisen des jeweiligen Tages. Zeigt, wie viel die Preise allein ausmachen, als hättest du nichts gekauft oder verkauft. Gold (tatsächlich): dein echter Gesamtwert an dem Tag, mit den Mengen, die du damals hattest. Kaboom Capital merkt ihn sich einmal pro Tag. Heute liegen beide Linien auf demselben Punkt.")
+W.Tip(ct, "Was zeigen die zwei Linien?", "|cffffd100Gold – Dein Wert:|r so viel waren deine Sachen plus Gold an dem Tag wirklich wert. Käufe und Verkäufe zählen mit.\n\n|cff59a3ffBlau – Nur Preise:|r so viel wäre dein heutiger Bestand an dem Tag wert gewesen. Hier ändern nur die Preise etwas.\n\nBeispiel: Du hast heute 20 Erz. Vor 7 Tagen hattest du erst 10, das Erz kostete aber genauso viel. Dann steigt Gold (du hast mehr gekauft), Blau bleibt flach (die Preise sind gleich).\n\nHeute treffen sich beide Linien im selben Punkt.")
 ct:EnableMouse(true)
 P.chart = W.Chart(f)
 FB.TT.pfChart = P.chart

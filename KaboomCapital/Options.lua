@@ -802,7 +802,7 @@ text = "Mitmachen: Rechtsklick auf diesen Gegenstand.", done = "Genau. Hier kann
 text = "\"Portfolio\" ganz oben in der Liste öffnet diese Übersicht." },
 { t = "pfArc", text = "Gesamtwert aller Bestände: Taschen, Bank, Post und eigene Auktionen aller Charaktere." },
 { t = "pfSeg", text = "Zeitraum der Wertentwicklung." },
-{ t = "pfChart", text = "Blau: nur Preisänderung, mit deinen heutigen Mengen. Gold: dein tatsächlicher Wert an dem Tag." },
+{ t = "pfChart", text = "Gold: dein Wert an dem Tag, Käufe und Verkäufe zählen mit. Blau: dein heutiger Bestand mit den Preisen von damals, zeigt nur, was die Preise ausmachen." },
 { t = "pfHead", text = "Tabelle: Klick auf eine Spalte sortiert. Ø Kauf, Einkauf und G/V kommen aus deinen aufgezeichneten Käufen." },
 { t = "pfStack", text = "Verteilung: woraus dein Wert besteht, nach Tag oder Charakter." },
 } },
