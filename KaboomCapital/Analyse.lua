@@ -80,6 +80,7 @@ function A.AddPreview(itemID)
 local e, err = FB:AddAnalyse(itemID, FB.ItemName(itemID))
 if not e then FB.Print(err or "Konnte den Gegenstand nicht hinzufügen.") return end
 A.previews[itemID] = nil
+H.useFull[itemID] = nil
 if FB.QueueFavorite then FB:QueueFavorite(itemID) end
 FB.Print("%s zur Liste hinzugefügt (Ohne Tag).", FB.ItemName(itemID) or ("item:" .. itemID))
 A.Select(itemID)
@@ -378,6 +379,7 @@ if open then
 local rows = {}
 for _, id in ipairs(more) do
 local pe = { itemID = id, name = FB.ItemName(id), tags = {}, preview = true }
+H.useFull[id] = true
 A.previews[id] = pe
 rows[#rows + 1] = pe
 end

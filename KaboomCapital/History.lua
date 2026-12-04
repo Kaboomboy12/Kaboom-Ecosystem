@@ -138,7 +138,29 @@ local list = all(house or H.house)
 local e = list and list[id]
 local l = e and e.last
 if l and l.p and l.p <= 0 then l.p = nil end
+if not (l and l.p) and (not e or H.useFull[id]) then
+local f = H.FullStore and H.FullStore(house or H.house)
+f = f and f[id]
+if f and f.p then return { p = f.p, q = f.q, t = f.t } end
+end
 return l
+end
+-- Gegenstände ohne eigenen Stunden-Verlauf (z. B. Vorschau aus der Suche, seit 1.2.1): Tageswerte aus dem
+-- Komplettscan, als ein Punkt pro Tag (12 Uhr, heute höchstens die aktuelle Stunde).
+H.useFull = {}
+local function fullRow(id, hour, house)
+local st = H.FullStore(house)
+local fe = st and st[id]
+if not (fe and fe.d) then return nil end
+local start = hour - (FB.HourOfDay(hour) or 0)
+local target = math.min(start + 12, FB.HourNow())
+if hour ~= target then return nil end
+local s = fe.d[tonumber(date("%Y%m%d", hour * 3600))]
+if not s then return nil end
+local a, c = strsplit(",", s)
+local p, q = tonumber(a), tonumber(c)
+if not p then return nil end
+return { min = p, avg = p, q = q, np = 1, nq = 0, inn = 0, out = 0 }
 end
 function H:Row(id, hour, house)
 house = house or H.house
@@ -147,7 +169,10 @@ if c and c.hour == hour then return rowFromCur(c) end
 local list = all(house)
 local e = list and list[id]
 local s = e and e.h[hour]
-return s and unpackRow(s) or nil
+if s then return unpackRow(s) end
+-- ohne eigenen Verlauf (nie auf der Liste gescannt): Tageswerte aus dem Komplettscan
+if not e or H.useFull[id] then return fullRow(id, hour, house) end
+return nil
 end
 function H:Series(id, fromHour, toHour, house)
 local out = {}

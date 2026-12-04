@@ -74,3 +74,4 @@ Stundenzeilen mit 8. Feld `,1` sind aus Auctionator übernommen (eine Zeile pro 
 ## Suche außerhalb der Liste (seit 1.2.0)
 - Suchfeld findet ab 2 Zeichen auch Gegenstände mit gespeicherten Preisen (R.hist, R.histNeutral, R.full, R.fullNeutral), die nicht in der Liste stehen: Gruppe „Nicht auf deiner Liste“, Vorschau ohne Listen-Knöpfe, Knopf „Zur Liste hinzufügen“.
 - Hinzufügen ohne offenes AH setzt `e.favPending`; beim nächsten AH-Besuch setzt `FB:FlushFavorites()` den Favoriten-Stern (`C_AuctionHouse.SetFavoriteItem`), nur mit `opt.favSync`.
+- Gegenstände ohne eigenen Stunden-Verlauf (nie per Liste gescannt) zeigen Preis und Diagramm aus den Tageswerten des Komplettscans (`H:Row`/`H:Last` fallen auf `R.full[id].d` zurück, ein Punkt pro Tag), seit 1.2.1.
