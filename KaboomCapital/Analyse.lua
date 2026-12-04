@@ -38,9 +38,51 @@ local last = H:Last(id)
 if last then return last.p, last.q end
 return nil
 end
+-- Vorschau: Gegenstände mit gespeicherten Preisen, die nicht auf der Liste stehen (Suche, seit 1.2.0)
+A.previews = {}
 local function selEntry()
 if not A.sel then return nil end
-return FB:FindAnalyse(A.sel)
+return FB:FindAnalyse(A.sel) or A.previews[A.sel]
+end
+-- Suche über alle gespeicherten Preise (eigene Scans und Komplettscan, beide AHs), ohne die Liste.
+-- Namen werden einmal je Gegenstand gemerkt; höchstens 40 Treffer.
+local nameCache = {}
+local function knownName(id)
+local n = nameCache[id]
+if n == nil then
+local raw = FB.ItemName(id)
+if not raw then return nil end
+n = FB.NormName(raw)
+nameCache[id] = n
+end
+return n
+end
+function A.SearchStored(q, limit)
+local out, seen = {}, {}
+for _, e in ipairs(FB:Analyse()) do seen[e.itemID] = true end
+local R = FB.R
+if not R then return out end
+for _, store in ipairs({ R.hist or {}, R.histNeutral or {}, R.full or {}, R.fullNeutral or {} }) do
+for id in pairs(store) do
+if type(id) == "number" and not seen[id] then
+seen[id] = true
+local n = knownName(id)
+if n and n:find(q, 1, true) then
+out[#out + 1] = id
+if #out >= (limit or 40) then return out end
+end
+end
+end
+end
+return out
+end
+function A.AddPreview(itemID)
+local e, err = FB:AddAnalyse(itemID, FB.ItemName(itemID))
+if not e then FB.Print(err or "Konnte den Gegenstand nicht hinzufügen.") return end
+A.previews[itemID] = nil
+if FB.QueueFavorite then FB:QueueFavorite(itemID) end
+FB.Print("%s zur Liste hinzugefügt (Ohne Tag).", FB.ItemName(itemID) or ("item:" .. itemID))
+A.Select(itemID)
 end
 function A.ItemMenu(anchor, itemID)
 GameTooltip:Hide()
@@ -48,15 +90,16 @@ local open = FB.Scan and FB.Scan.ahOpen
 local entries = {}
 if not FB:FindAnalyse(itemID) then
 entries[#entries + 1] = { text = "Zur Liste hinzufügen und öffnen", onClick = function()
-local e, err = FB:AddAnalyse(itemID, FB.ItemName(itemID))
-if not e then FB.Print(err or "Konnte den Gegenstand nicht hinzufügen.") return end
-FB.Print("%s zur Liste hinzugefügt (Ohne Tag).", FB.ItemName(itemID) or ("item:" .. itemID))
-A.Select(itemID)
+A.AddPreview(itemID)
 end }
 end
 entries[#entries + 1] = { text = open and "Im AH kaufen" or "Im AH kaufen (AH ist zu)", disabled = not open, onClick = function() FB:BuyInAH(itemID) end }
 entries[#entries + 1] = { text = "Preiswarnung festlegen", onClick = function()
-if not FB:FindAnalyse(itemID) then FB:AddAnalyse(itemID, FB.ItemName(itemID)) end
+if not FB:FindAnalyse(itemID) then
+FB:AddAnalyse(itemID, FB.ItemName(itemID))
+A.previews[itemID] = nil
+if FB.QueueFavorite then FB:QueueFavorite(itemID) end
+end
 if A.OpenEditor then A.OpenEditor(itemID) end
 end }
 if FB:FindAnalyse(itemID) then
@@ -324,6 +367,27 @@ for _, e in ipairs(A.SortItems(g.items, g.key)) do out[#out + 1] = e end
 end
 end
 end
+-- Suche auch außerhalb der Liste: gespeicherte Preise aus beiden AHs
+if searching and #q >= 2 then
+local more = A.SearchStored(q, 40)
+A.previews = {}
+if #more > 0 then
+local open = A.open.more ~= false
+out[#out + 1] = { head = true, key = "more", name = "Nicht auf deiner Liste", n = #more, open = open, dim = true }
+if open then
+local rows = {}
+for _, id in ipairs(more) do
+local pe = { itemID = id, name = FB.ItemName(id), tags = {}, preview = true }
+A.previews[id] = pe
+rows[#rows + 1] = pe
+end
+table.sort(rows, function(a, b) return (a.name or "") < (b.name or "") end)
+for _, pe in ipairs(rows) do out[#out + 1] = pe end
+end
+end
+else
+for id in pairs(A.previews) do if id ~= A.sel then A.previews[id] = nil end end
+end
 if not searching and FB.opt.deals ~= false then
 local deals, dst = H:Deals(25, FB.opt.dealRange, FB.opt.dealScope)
 out[#out + 1] = { head = true, deals = true, section = 11, key = "deals", name = "Kaufgelegenheiten", n = #deals, open = not A.dealsClosed }
@@ -526,6 +590,11 @@ if button == "RightButton" then A.ItemMenu(self, it.itemID) return end
 -- nicht auf der Liste: nichts still hinzufügen, sondern das Menü zeigen
 if not FB:FindAnalyse(it.itemID) then A.ItemMenu(self, it.itemID) return end
 A.Select(it.itemID)
+return
+end
+if it.head and it.key == "more" then
+A.open.more = (A.open.more == false) and nil or false
+A.dirtyList = true
 return
 end
 if it.head then
@@ -1165,6 +1234,15 @@ C_Timer.After(3, function() self.armed = nil self:SetText("Entfernen") end)
 end
 end)
 W.Tip(removeBtn, "Aus Analyse entfernen", "Zweimal klicken. Der gespeicherte Verlauf bleibt erhalten.")
+A.addBtn = W.Button(box, "Zur Liste hinzufügen", 150, 24)
+A.addBtn:SetPoint("BOTTOMRIGHT", -10, 10)
+A.addBtn:SetLook({ 1, 0.82, 0, 0.14 }, C.gold)
+A.addBtn:SetScript("OnClick", function()
+local e = selEntry()
+if e and e.preview then A.AddPreview(e.itemID) end
+end)
+W.Tip(A.addBtn, "Zur Liste hinzufügen", "Nimmt den Gegenstand in deine Liste auf. Ist das Auktionshaus offen, bekommt er gleich den Favoriten-Stern, sonst beim nächsten Besuch im AH. Ab dann wird er regelmäßig abgefragt.")
+A.addBtn:Hide()
 infoPrice = CreateFrame("Frame", nil, box)
 infoPrice:SetPoint("BOTTOMLEFT", 10, 42)
 infoPrice:SetPoint("BOTTOMRIGHT", -10, 42)
@@ -1655,6 +1733,7 @@ if editing then show = false end
 for _, f in ipairs({ headName, headTags, tagBtn, A.bellBtn, valBig, valSub, segView, segRange, chartMain, editBtn, removeBtn, A.archiveBtn, A.mainTitle, A.estCheck }) do
 f:SetShown(show)
 end
+if not show then A.addBtn:Hide() end
 headIcon:GetParent():SetShown(show)
 emptyCenter:SetShown(not show and not editing and not pfOn)
 infoPrice:SetShown(show and A.view == 1)
@@ -1686,6 +1765,11 @@ local on = (e.wish or 0) > 0
 A.bellBtn.icon:SetDesaturated(not on)
 A.bellBtn.icon:SetAlpha(on and 1 or 0.9)
 A.archiveBtn:SetText(e.archived and "Zurückholen" or "Archivieren")
+-- Vorschau (nicht auf der Liste): nur ansehen, Knöpfe der Liste aus, dafür "Zur Liste hinzufügen"
+local pv = e.preview and true or false
+for _, f in ipairs({ tagBtn, A.bellBtn, editBtn, removeBtn, A.archiveBtn }) do if pv then f:Hide() end end
+A.addBtn:SetShown(pv)
+if pv then headTags:SetText("|cff9d9d9dnicht auf deiner Liste · gespeicherte Preise|r") end
 segView:Select(A.view)
 A.estCheck:SetChecked(FB.opt.estimateLine ~= false)
 segRange:Select(A.range)

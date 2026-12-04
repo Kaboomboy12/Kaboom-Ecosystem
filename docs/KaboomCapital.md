@@ -70,3 +70,7 @@ Stundenzeilen mit 8. Feld `,1` sind aus Auctionator übernommen (eine Zeile pro 
 - **Kaufgelegenheiten prüfen (04.12.):** schauen, ob sich die Liste mit eigenem Verlauf (ohne Auctionator) ordentlich füllt.
 - Felsenblick-Reste: Analyse, Options, Core und History enthalten noch Originalcode und sollen nach und nach neu geschrieben werden (Widgets.lua ist seit 1.60.1-01 neu).
 - Gebühr neutrales AH im AH-Vergleich steht auf 10 % (Daves Angabe), Classic wäre 15 %; im Spiel prüfen.
+
+## Suche außerhalb der Liste (seit 1.2.0)
+- Suchfeld findet ab 2 Zeichen auch Gegenstände mit gespeicherten Preisen (R.hist, R.histNeutral, R.full, R.fullNeutral), die nicht in der Liste stehen: Gruppe „Nicht auf deiner Liste“, Vorschau ohne Listen-Knöpfe, Knopf „Zur Liste hinzufügen“.
+- Hinzufügen ohne offenes AH setzt `e.favPending`; beim nächsten AH-Besuch setzt `FB:FlushFavorites()` den Favoriten-Stern (`C_AuctionHouse.SetFavoriteItem`), nur mit `opt.favSync`.

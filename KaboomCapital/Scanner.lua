@@ -350,6 +350,45 @@ fav = nil
 if manual then FB.Print("Das Auktionshaus hat die Favoriten-Abfrage abgelehnt. Bitte gleich nochmal.") end
 end
 end
+-- Unterwegs hinzugefügt (seit 1.2.0): Stern im AH setzen, sobald es offen ist; bis dahin merken.
+local function setStar(itemID)
+if not (AH.SetFavoriteItem and AH.MakeItemKey) then return false end
+local key = AH.MakeItemKey(itemID)
+if not key then return false end
+if AH.IsFavoriteItem and AH.IsFavoriteItem(key) then return true end
+return pcall(AH.SetFavoriteItem, key, true)
+end
+function FB:QueueFavorite(itemID)
+local e = FB:FindAnalyse(itemID)
+if not (e and FB.opt and FB.opt.favSync ~= false) then return end
+if S.ahOpen and setStar(itemID) then
+e.favPending = nil
+else
+e.favPending = true
+end
+end
+function FB:FlushFavorites()
+if not S.ahOpen then return end
+local done = {}
+for _, e in ipairs(FB:Analyse()) do
+if e.favPending and not e.archived then
+if setStar(e.itemID) then
+e.favPending = nil
+done[#done + 1] = e.name or FB.ItemName(e.itemID) or ("item:" .. e.itemID)
+end
+elseif e.favPending then
+e.favPending = nil
+end
+end
+if #done > 0 then FB.Print("Als AH-Favorit markiert: %s.", table.concat(done, ", ")) end
+end
+FB:On("AUCTION_HOUSE_SHOW", function()
+C_Timer.After(6, function()
+if S.ahOpen and FB.R and FB.opt and FB.opt.favSync ~= false then
+FB.Call("Favoriten nachtragen", FB.FlushFavorites, FB)
+end
+end)
+end)
 FB:On("AUCTION_HOUSE_SHOW", function()
 C_Timer.After(1.5, function()
 if S.ahOpen and FB.R and FB.opt and FB.opt.favSync ~= false and not fav then
