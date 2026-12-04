@@ -2,7 +2,7 @@
 ## Title: Kaboom |cfff0c040Kit|r
 ## Notes: Gemeinsamer Baukasten für alle Kaboom-Addons: Aussehen, Fenster, Knöpfe, Listen, Diagramme, Fehlerliste. Allein macht er nur das Übersichtsfenster (/kaboom).
 ## Author: Kaboomboy12
-## Version: 0.11.0
+## Version: 0.11.1
 ## SavedVariables: KaboomKitDB
 
 Core.lua

@@ -672,15 +672,31 @@ function W.Menu(anchor, entries, atCursor)
 		end
 		it:Show()
 	end
-	menu:SetSize(w, #list * MENU_ROW + 8)
+	local h = #list * MENU_ROW + 8
+	menu:SetSize(w, h)
 	menu:ClearAllPoints()
-	if atCursor then
-		local x, y = GetCursorPosition()
-		local sc = UIParent:GetEffectiveScale()
-		menu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / sc + 2, y / sc - 2)
+	-- Lage in UIParent-Koordinaten bestimmen und im Bild halten (seit 0.11.1):
+	-- reicht der Platz rechts nicht, geht das Menü nach links auf, reicht er unten nicht, nach oben.
+	local sc = UIParent:GetEffectiveScale()
+	local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+	local left, right, top, bottom
+	if atCursor or not (anchor and anchor.GetLeft and anchor:GetLeft()) then
+		local cx, cy = GetCursorPosition()
+		cx, cy = cx / sc, cy / sc
+		left, right, top, bottom = cx, cx, cy, cy
 	else
-		menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+		local k = anchor:GetEffectiveScale() / sc
+		left, right = anchor:GetLeft() * k, anchor:GetRight() * k
+		top, bottom = anchor:GetTop() * k, anchor:GetBottom() * k
 	end
+	local x = atCursor and (left + 2) or left
+	if x + w > sw then x = right - w end
+	local y = bottom - 2
+	if y - h < 0 then y = top + 2 + h end
+	x = max(0, min(x, sw - w))
+	y = min(sh, max(y, h))
+	menu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+	menu:SetClampedToScreen(true)
 	menu:Show()
 end
 function W.CloseMenu() if menu then menu:Hide() end end
