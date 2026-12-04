@@ -9,7 +9,7 @@ if type(Kit) ~= "table" or not Kit.NewAddon or (Kit.API or 0) < 1 then
 end
 
 local N = Kit.NewAddon(ADDON, {
-	title = "Notizen",
+	title = "Kaboom Notizen",
 	desc = "Notizzettel mit Aufgaben zum Abhaken und freiem Text. Erinnert beim Einloggen und im Gasthaus.",
 	icon = "Interface\\Icons\\INV_Scroll_03",
 	open = function() KaboomNotes:Toggle() end,
@@ -283,7 +283,7 @@ function N:MakeButton()
 	self.button = Kit.W.MinimapButton({
 		name = "KaboomNotesMinimapButton",
 		icon = "Interface\\Icons\\INV_Scroll_03",
-		title = "Notizen",
+		title = "Kaboom Notizen",
 		tip = "Klick: Notizzettel öffnen oder schließen.",
 		angle = 160,
 		store = function() return N.db.minimap end,

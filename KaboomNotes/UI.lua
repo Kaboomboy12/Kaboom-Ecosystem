@@ -375,7 +375,7 @@ end
 ---------------------------------------------------------------------------
 local win = Kit.NewWindow(N, {
 	name = "KaboomNotesFrame",
-	title = "Notizen",
+	title = "Kaboom Notizen",
 	icon = "Interface\\Icons\\INV_Scroll_03",
 	w = 400, h = 540, minW = 340, minH = 420,
 	store = function() return N.db and N.db.window end,

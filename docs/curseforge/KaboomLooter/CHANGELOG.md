@@ -1,5 +1,9 @@
 # Kaboom Looter – Änderungen
 
+## 0.4.3
+
+- Name überall mit „Kaboom“ davor (Fenstertitel, Minikarte, Chat, Übersicht)
+
 ## 0.4.2 – erste Veröffentlichung
 
 - Farm-Zähler: Zeit, Gold aus Beute, Wert der Beute, Gold pro Stunde, teuerster Fund

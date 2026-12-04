@@ -9,7 +9,7 @@ if type(Kit) ~= "table" or not Kit.NewAddon or (Kit.API or 0) < 1 then
 end
 
 local R = Kit.NewAddon(ADDON, {
-	title = "Greed/Need Observer",
+	title = "Kaboom Greed/Need Observer",
 	desc = "Wer hat Bedarf, Gier oder Passen gewählt, was wurde gewürfelt, wer fehlt noch. Öffnet sich ab grüner Beute.",
 	icon = "Interface\\Buttons\\UI-GroupLoot-Dice-Up",
 	open = function() KaboomRolls:Toggle() end,
@@ -367,7 +367,7 @@ function R:MakeButton()
 	self.button = Kit.W.MinimapButton({
 		name = "KaboomRollsMinimapButton",
 		icon = "Interface\\Buttons\\UI-GroupLoot-Dice-Up",
-		title = "Greed/Need Observer",
+		title = "Kaboom Greed/Need Observer",
 		tip = "Klick: Würfelfenster öffnen oder schließen.",
 		angle = 250,
 		store = function() return R.db.minimap end,

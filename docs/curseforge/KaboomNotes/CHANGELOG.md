@@ -1,5 +1,9 @@
 # Kaboom Notizen – Änderungen
 
+## 0.8.1
+
+- Name überall mit „Kaboom“ davor (Fenstertitel, Minikarte, Chat, Übersicht)
+
 ## 0.8.0 – erste Veröffentlichung
 
 - To-do-Listen und freie Notizen im Quest-Stil, mehrere Listen als Leder-Register
