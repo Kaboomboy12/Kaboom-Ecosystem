@@ -1,5 +1,9 @@
 # Kaboom Abenteuerrucksack – Änderungen
 
+## 0.2.0
+
+- Einkaufen: Menge je Gegenstand selbst eintragen; der Rucksack kauft immer die günstigsten Angebote, bis die Menge erreicht ist (Massenware mit einem Klick, Einzelauktionen ein Klick je Auktion)
+
 ## 0.1.0 – erster Stand (Test im Spiel)
 
 - Packlisten, Vorschläge, Plus/Minus, Zählung Taschen/Bank/Post

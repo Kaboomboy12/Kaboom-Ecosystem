@@ -14,7 +14,7 @@ local SEARCH_WAIT = 5 -- ohne Antwort: „nichts gefunden“
 local BUY_WAIT = 12   -- Kauf ohne Antwort: vergessen
 local TOLERANCE = 1.05
 
-local S = { offers = {}, skip = {}, ahOpen = false, active = false }
+local S = { offers = {}, skip = {}, qty = {}, ahOpen = false, active = false }
 B.Shop = S
 
 local function now() return GetTime() end
@@ -69,17 +69,18 @@ end
 
 -- Kosten für n Stück: gesamt, abgedeckte Menge, günstigster Stückpreis
 local function costFor(offer, n)
-	local total, got = 0, 0
+	local total, got, clicks = 0, 0, 0
 	for _, r in ipairs(offer.rows) do
 		if got >= n then break end
 		if offer.kind == "c" then
 			local take = math.min(r.qty, n - got)
 			total, got = total + take * r.unit, got + take
+			clicks = 1 -- Massenware: ein Klick für die ganze Menge
 		else
-			total, got = total + r.total, got + r.qty
+			total, got, clicks = total + r.total, got + r.qty, clicks + 1
 		end
 	end
-	return total, got, offer.rows[1] and offer.rows[1].unit
+	return total, got, offer.rows[1] and offer.rows[1].unit, clicks
 end
 
 ---------------------------------------------------------------------------
@@ -91,7 +92,11 @@ function B:ShopLines()
 	local t = now()
 	for _, l in ipairs(lines) do
 		local o = S.offers[l.id]
-		if l.vendor then
+		l.need = l.n
+		if S.qty[l.id] then l.n, l.custom = S.qty[l.id], true end
+		if l.n <= 0 then
+			l.state = "skip"
+		elseif l.vendor then
 			l.state = "vendor"
 		elseif S.skip[l.id] then
 			l.state = "skip"
@@ -100,7 +105,7 @@ function B:ShopLines()
 		elseif #o.rows == 0 then
 			l.state = "none"
 		else
-			l.cost, l.got, l.unit = costFor(o, l.n)
+			l.cost, l.got, l.unit, l.clicks = costFor(o, l.n)
 			l.state = l.got >= l.n and "ok" or "part"
 			local market = Kit.Price(l.id)
 			l.dear = market and l.unit and l.unit > market * 2
@@ -120,6 +125,12 @@ function B:NextBuy(lines)
 		end
 	end
 	return first
+end
+-- eigene Menge für eine Zeile (nil = so viel, wie fehlt)
+function B:SetBuyQty(id, n)
+	n = tonumber(n)
+	S.qty[id] = n and math.max(0, math.floor(n)) or nil
+	self:Fire("CHANGED")
 end
 function B:SelectBuy(id) S.selected = id self:Fire("CHANGED") end
 function B:Skip(id, on)
@@ -181,6 +192,7 @@ end
 function B:Research()
 	wipe(S.offers)
 	wipe(S.skip)
+	wipe(S.qty)
 	S.searching = nil
 	self:Fire("CHANGED")
 end
@@ -233,6 +245,7 @@ function B:BuyClick()
 end
 
 local function bought(p, cost)
+	if S.qty[p.id] then S.qty[p.id] = math.max(0, S.qty[p.id] - p.qty) end
 	B:AddPost(p.id, p.qty)
 	local e = B.db.post[p.id]
 	if e and p.bags then e.bags = math.min(e.bags, p.bags) end -- schon in den Taschen? dann gleich verrechnen
@@ -317,6 +330,7 @@ B:On("AUCTION_HOUSE_CLOSED", function()
 	S.searching, S.pending, S.selected = nil, nil, nil
 	wipe(S.offers)
 	wipe(S.skip)
+	wipe(S.qty)
 	ticker:Hide()
 	B:Fire("CHANGED")
 end)

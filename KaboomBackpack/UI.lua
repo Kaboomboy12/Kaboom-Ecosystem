@@ -271,6 +271,8 @@ local function shopTooltip(row)
 	GameTooltip:SetHyperlink("item:" .. l.id)
 	GameTooltip:AddLine(" ")
 	GameTooltip:AddDoubleLine("Zu kaufen", Kit.Num(l.n), 1, 0.82, 0, 1, 1, 1)
+	if l.custom then GameTooltip:AddDoubleLine("Fehlt laut Liste", Kit.Num(l.need), 0.8, 0.8, 0.8, 1, 1, 1) end
+	if l.clicks and l.clicks > 1 then GameTooltip:AddLine("Einzelauktionen: " .. l.clicks .. " Klicks, jeweils die günstigste zuerst.", 0.8, 0.8, 0.8, true) end
 	if l["for"] then
 		local names = {}
 		for _, id in ipairs(l["for"]) do names[#names + 1] = Kit.ItemName(id) or "?" end
@@ -309,9 +311,21 @@ local function makeShopRow(list)
 	r.unit = label(r, "", "GameFontHighlightSmall", "RIGHT")
 	r.unit:SetPoint("RIGHT", r.total, "LEFT", -4, 0)
 	r.unit:SetWidth(84)
-	r.n = label(r, "", "GameFontHighlight", "RIGHT")
+	r.n = W.Input(r, 44, true, 5)
+	r.n:SetHeight(20)
+	r.n:SetJustifyH("CENTER")
+	r.n:SetTextInsets(2, 2, 0, 0)
 	r.n:SetPoint("RIGHT", r.unit, "LEFT", -4, 0)
-	r.n:SetWidth(44)
+	local function apply(self)
+		local l = r.item
+		if not l then return end
+		local v = tonumber(self:GetText())
+		if v == nil or v == l.n then return end
+		B:SetBuyQty(l.id, v == l.need and nil or v)
+	end
+	r.n:SetScript("OnEnterPressed", function(self) apply(self) self:ClearFocus() end)
+	r.n:HookScript("OnEditFocusLost", apply)
+	W.Tip(r.n, "Menge", "So viel kaufen. Vorbelegt mit dem, was fehlt. Der Rucksack nimmt immer die günstigsten Angebote, bis die Menge erreicht ist.")
 	r.name = label(r, "", "GameFontHighlight")
 	r.name:SetPoint("LEFT", r.icon, "RIGHT", 5, 0)
 	r.name:SetPoint("RIGHT", r.n, "LEFT", -6, 0)
@@ -327,7 +341,7 @@ end
 local function fillShopRow(r, l)
 	r.icon:SetTexture(Kit.ItemIcon(l.id) or W.QUESTION)
 	r.name:SetText(Kit.ColoredName(l.id))
-	r.n:SetText(Kit.Num(l.n) .. "×")
+	if not r.n:HasFocus() then r.n:SetText(tostring(l.n)) end
 	r.sel:SetShown(ui.next and ui.next.id == l.id)
 	if l.state == "vendor" then
 		r.unit:SetText(money(l.vendor))
@@ -342,6 +356,8 @@ local function fillShopRow(r, l)
 	end
 	if l.state == "part" then
 		r.state:SetText(YELLOW .. "nur " .. l.got .. " da|r")
+	elseif l.state == "ok" and (l.clicks or 0) > 1 then
+		r.state:SetText(GREY .. l.clicks .. " Auktionen|r")
 	else
 		r.state:SetText(STATE_TEXT[l.state] or "")
 	end
@@ -602,9 +618,10 @@ local function refreshShop()
 		local o = B.Shop.offers[l.id]
 		local price = l.cost
 		if o and o.kind == "i" and o.rows[1] then qty, price = o.rows[1].qty, o.rows[1].total end
-		buy:SetText(("Kaufen: %d× %s (%s)"):format(qty, shortName(l.id, 18), money(price)))
+		local more = (o and o.kind == "i" and (l.clicks or 0) > 1) and ("  ·  noch " .. l.clicks .. " Klicks") or ""
+		buy:SetText(("Kaufen: %d× %s (%s)%s"):format(qty, shortName(l.id, 18), money(price), more))
 		buy:SetEnabled(true)
-		ui.shopHint:SetText(GREY .. "Ein Klick = ein Kauf (Regel des Spiels). Kommt per Post.|r")
+		ui.shopHint:SetText(GREY .. "Menge links eintragen. Immer zum günstigsten Preis. Kommt per Post.|r")
 	else
 		local searching = false
 		for _, l in ipairs(lines) do if l.state == "wait" then searching = true end end
