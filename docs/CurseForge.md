@@ -24,7 +24,7 @@
 
 ## Vor der Veröffentlichung klären (Dave)
 1. **Meldungen:** erledigt. Öffentliches Repo https://github.com/Kaboomboy12/kaboom-support (README, Vorlagen „Fehler melden“ und „Wunsch / Idee“, Labels je Addon). `Kit.ISSUES_URL` in `KaboomKit/Hub.lua` zeigt dorthin.
-2. **Kaboom Capital** enthält noch Code aus „Felsenblick“ von rotkppchn. Vor dem Hochladen die Erlaubnis des Autors einholen oder die restlichen Teile neu schreiben (siehe docs/KaboomCapital.md).
+2. **Kaboom Capital:** erledigt (04.12.2026). Alle Teile, die aus „Felsenblick“ stammten, sind eigenständig neu geschrieben (Capital 1.5.2, Kit 0.16.2, Grafiken aus `tools/make-media.py`). Gleiches Verhalten ist mit Vergleichstests in `tools/test/` belegt.
 3. **Lizenz:** `LICENSE` ist ein Entwurf („alle Rechte vorbehalten“, Nutzung erlaubt). Auf CurseForge beim Anlegen dieselbe Lizenz wählen oder bewusst eine offene (z. B. MIT) nehmen.
 
 ## Material je Addon

@@ -8,7 +8,7 @@
 > Regeln zu Ordnerzugriff/Repo-Zweigen unten stammen aus dem alten Repo; Entwicklung läuft jetzt in `kaboom-ecosystem`.
 
 WoW-Addon zur Auktionshaus-Analyse: Preis- und Bestandsverlauf, Wunschpreis, eigene Käufe/Verkäufe, Tooltip-Infos.
-Basiert auf „Felsenblick“ von rotkppchn; Meldefunktion (Meldung.lua), Kill-Switch und Gildensperre (Gilde.lua) wurden entfernt.
+Ursprünglich aus „Felsenblick“ entstanden; seit 1.5.2 (04.12.2026) ist der gesamte Code eigenständig neu geschrieben (gleiches Verhalten, gleiche gespeicherte Daten, belegt mit Vergleichstests in `tools/test/`).
 
 ## Aufbau des Repos
 - `KaboomCapital/` – **nur** die Addon-Dateien. Genau dieser Ordner kommt in `Interface\AddOns\` und in das Release-ZIP.
@@ -60,7 +60,7 @@ Stundenzeilen mit 8. Feld `,1` sind aus Auctionator übernommen (eine Zeile pro 
 - **Sprache:** Oberfläche Deutsch; Code-Stil wie bisher (FB-Tabelle, Widgets aus Widgets.lua).
 - **Testen:** Claude kann nicht im Spiel testen. Geänderte .lua → `/reload`; neue Dateien in der .toc → WoW-Neustart. Fehler mit `/sloot fehler` auslesen und zurückmelden.
 - **Testversionen:** Neue Stände immer in einem eigenen Zweig entwickeln und die geänderten Dateien aus `ScalableLoot/` ohne Rückfrage direkt in den AddOns-Ordner von Dave kopieren (Ordnerzugriff in der Claude-App). Die letzte getestete Version bleibt in `main` und ist jederzeit zurückholbar. Nur Addon-Dateien kopieren, nie Notizen oder Entwicklungsdateien.
-- **Versionen:** Erst im Spiel testen, dann in `main` übernehmen und als Version markieren. Keine Felsenblick-Updates mehr installieren.
+- **Versionen:** Erst im Spiel testen, dann in `main` übernehmen und als Version markieren.
 - **Versionsnummern:** Seit 1.0.0 (Neustart als Kaboom Capital) normale Nummern `Major.Minor.Patch`, siehe CLAUDE.md. Bis 1.60.1-13 galt `<Patch>-<NN>`, davor 1.1.xx.
 - **Gespeicherte Daten bleiben erhalten:** Spieler bekommen neue Versionen per ZIP und überschreiben nur den Addon-Ordner. Deshalb den Namen `ScalableLootDB` und den Dateinamen nie ändern. Neue Felder immer mit Standardwert ergänzen. Wenn sich das Format ändert, `db.version` erhöhen und alte Daten beim Laden umwandeln (Migration in Core.lua), nie verwerfen.
 - **Weitergabe:** Nur der Ordner `ScalableLoot/` (Release-ZIP). Notizen und Entwicklungsdateien nie in diesen Ordner legen.
@@ -68,7 +68,7 @@ Stundenzeilen mit 8. Feld `,1` sind aus Auctionator übernommen (eine Zeile pro 
 ## Offene Punkte (Stand 03.12.2026)
 - **Bedienung:** seit 1.60.1-09 als Führung im echten Fenster umgesetzt; Dave testet, Texte/Schritte nach seinem Feedback anpassen.
 - **Kaufgelegenheiten prüfen (04.12.):** schauen, ob sich die Liste mit eigenem Verlauf (ohne Auctionator) ordentlich füllt.
-- Felsenblick-Reste: Analyse, Options, Core und History enthalten noch Originalcode und sollen nach und nach neu geschrieben werden (Widgets.lua ist seit 1.60.1-01 neu).
+- Kauf- und Verkaufshistorie (Daves Wunsch, 04.12.2026): eigene Ansicht mit allen Käufen und Verkäufen, geplant.
 - Gebühr neutrales AH im AH-Vergleich steht auf 10 % (Daves Angabe), Classic wäre 15 %; im Spiel prüfen.
 
 ## Suche außerhalb der Liste (seit 1.2.0)
