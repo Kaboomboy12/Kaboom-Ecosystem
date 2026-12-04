@@ -46,7 +46,7 @@ ScalableLootDB = { version, opt = { fontScale, tooltip, trades, window, estimate
                                  histNeutral[itemID] = { gleicher Aufbau wie hist },
                                  trades = { {t,c,k=b|s,i,n,q,m,s=nil|"p"(Post)|"h"(Händler)|"mc"(Mastercraft),mm} }, chars, seenMail,
                                  inv["Name - Realm" | "#Kriegsmeute"] = { money, bags = {[id]=n}, bank = {[id]=n}, bankG (Spielzählung, Liste), bankM (Spielzählung, alle anderen mit Komplettscan-Preis), mail = {[id]=n}, ah = { faction|neutral = {[id]=n} }, cls (Klasse), tb, tk, ta, tp },
-                                 pfDays[JJJJMMTT] = Depotwert in Kupfer,
+                                 pfDays[JJJJMMTT] = Depotwert in Kupfer, pfHours[Stunde] = Depotwert je Stunde (seit 1.6.0, 48 Std. aufgehoben, für „24 Std“ im Portfolio),
                                  full / fullNeutral[itemID] = { p, q, t, d[JJJJMMTT] = "min,menge" } (Komplettscan, 30 Tage) },
   recipes["Beruf:Rezept"] = { n, p, r = {Reagenz-IDs}, c = {Charaktere} } (account-weit, für „Verwendet in“) }
 ```

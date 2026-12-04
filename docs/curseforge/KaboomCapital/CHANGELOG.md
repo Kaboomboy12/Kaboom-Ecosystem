@@ -1,5 +1,9 @@
 # Kaboom Capital – Änderungen
 
+## 1.6.0
+
+- Portfolio: Wertentwicklung jetzt auch für die letzten 24 Stunden (Knopf „24 Std“ neben 7 und 30 Tagen), stündlich
+
 ## 1.5.2
 
 - Baukasten (Widgets), Fenster, Optionen und Analyse-Seite von Grund auf neu geschrieben (gleiche Funktion, gleiche gespeicherte Daten)
