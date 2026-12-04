@@ -434,9 +434,10 @@ local function buildPack(page)
 			B:Add(e.value)
 			add:SetText("")
 			add:SetFocus() -- gleich das Nächste tippen
-		end, 3)
+		end, 5, 0.25)
+		add:HookScript("OnEditFocusGained", function() B.Call("Vorschläge", B.PrepareIndex, B) end)
 	end
-	W.Tip(add, "Gegenstand hinzufügen", "Ab 3 Buchstaben erscheinen Vorschläge (z. B. „erheblicher“), mit Pfeiltasten und Enter oder Klick übernehmen. Oder bei offenem Feld Shift-Klick auf einen Gegenstand (Taschen, Chat, AH). Auch Hineinziehen geht.")
+	W.Tip(add, "Gegenstand hinzufügen", "Ab 5 Buchstaben erscheinen Vorschläge (z. B. „erheblicher“), mit Pfeiltasten und Enter oder Klick übernehmen. Oder bei offenem Feld Shift-Klick auf einen Gegenstand (Taschen, Chat, AH). Auch Hineinziehen geht.")
 	local sug = W.Button(page, "Vorschläge", 100, 22)
 	sug:SetPoint("LEFT", add, "RIGHT", 6, 0)
 	sug:SetScript("OnClick", function(self) B:SuggestMenu(self) end)

@@ -165,10 +165,12 @@ SlashCmdList.KABOOMBACKPACK("13446")
 B:Help()
 
 B:ShowPage("pack")
+B:PrepareIndex() for _, o in ipairs(M.objs) do if o._scripts.OnUpdate and o._shown then o._scripts.OnUpdate(o, 0.1) end end
 local add
 for _, o in ipairs(M.objs) do if o._type == "EditBox" and o._scripts.OnArrowPressed then add = o end end
 add:SetFocus() add:SetText("erhebl")
 M.run(add, "OnTextChanged", true)
+M.advance(0.3)
 local shown = 0
 for _, o in ipairs(M.objs) do if o._props.Text and type(o._props.Text[1])=="string" and o._props.Text[1]:find("Erheblicher") and o._parent and o._parent._parent and o._parent._parent._props.FrameStrata then shown = shown + 1 end end
 print("Vorschlagszeilen", shown)

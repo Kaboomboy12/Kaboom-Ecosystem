@@ -1,5 +1,9 @@
 # Kaboom Kit – Änderungen
 
+## 0.19.1
+
+- Vorschläge beim Tippen suchen erst, wenn kurz keine Taste mehr kommt (schont die Leistung)
+
 ## 0.19.0
 
 - Neuer Baustein: Vorschläge beim Tippen unter einem Eingabefeld (für den Abenteuerrucksack)
