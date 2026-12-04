@@ -56,5 +56,8 @@ R:Toggle(false)
 state("Hauptfenster zu")
 R:Test(3)
 state("Test 3")
+local function hgt(n) local f = _G[n] return f and string.format("%.0fx%.0f", f:GetWidth(), f:GetHeight()) end
+local rowsMain = 0 for _, o in ipairs(M.objs) do if o._parent and o.item and o.item.name and o:IsShown() then rowsMain = rowsMain + 1 end end
+print("größe", hgt("KaboomRollsFrame"), hgt("KaboomRollsFrame2"), hgt("KaboomRollsFrame3"))
 print("errors", #(KaboomKitDB.errors or {}))
 for _, e in ipairs(KaboomKitDB.errors or {}) do print(e.msg or e[1] or e.text) end

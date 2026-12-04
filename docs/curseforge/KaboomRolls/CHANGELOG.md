@@ -1,5 +1,10 @@
 # Kaboom Greed/Need Observer – Änderungen
 
+## 0.5.0
+
+- Fensterhöhe passt sich der Zahl der Namen an, keine leere Fläche mehr darunter
+- Etwas kompakter: schmaler, engere Zeilen, weniger Rand über den Namen; Griff ändert nur noch die Breite
+
 ## 0.4.1
 
 - Schneller: liest den Chat nicht mehr mit (die Würfel-Daten des Spiels reichen); nur noch Beute-Meldungen, und nur solange eine Runde läuft

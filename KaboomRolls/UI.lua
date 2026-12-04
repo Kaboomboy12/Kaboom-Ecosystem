@@ -7,7 +7,9 @@ local R = Kit.addons.KaboomRolls
 local W = Kit.W
 local C = W.C
 
-local WIN_W, WIN_H, ROW_H = 330, 330, 20
+local WIN_W, WIN_H, ROW_H = 300, 330, 18
+-- Höhe passt sich der Zahl der Namen an (seit 0.5.0): Rahmen + Kopfzeile + Namen, keine leere Fläche darunter
+local LIST_TOP, LIST_BOTTOM, MAX_ROWS, EMPTY_H = 20, 6, 20, 70
 local ui = {}
 local cur = 1 -- angezeigte Runde (1 = neueste)
 
@@ -102,7 +104,7 @@ local function makePanel(k)
 		name = main and "KaboomRollsFrame" or ("KaboomRollsFrame" .. k),
 		title = main and "Kaboom Greed/Need Observer" or ("Kaboom Greed/Need Observer (" .. k .. ")"),
 		icon = "Interface\\Buttons\\UI-GroupLoot-Dice-Up",
-		w = s.w or WIN_W, h = s.h or WIN_H,
+		w = s.w or WIN_W, h = WIN_H,
 		onClose = function()
 			if main then R:Toggle(false) return end
 			panels[k].closed = panels[k].drop -- bleibt zu, bis eine neue Beute kommt
@@ -187,13 +189,16 @@ local function makePanel(k)
 	p.sum:SetWordWrap(false)
 
 	local list = W.List(inset, ROW_H, makeRow, fillRow)
-	list:SetPoint("TOPLEFT", 4, top - 22)
-	list:SetPoint("BOTTOMRIGHT", -4, 14)
+	list:SetPoint("TOPLEFT", 4, top - LIST_TOP)
+	list:SetPoint("BOTTOMRIGHT", -4, LIST_BOTTOM)
+	-- Abstand vom Fensterrand bis zur ersten Namenszeile und unter der letzten
+	p.chrome = (f.kitReal and 62 or 28) + 8 + (-top) + LIST_TOP + LIST_BOTTOM + 1 -- +1: Rundung bei UI-Skalierung
 	p.list = list
 
 	if main then
-		W.SizeGrip(f, 260, 220, 600, 700, function(_, w, h)
-			R.db.window.w, R.db.window.h = math.floor(w + 0.5), math.floor(h + 0.5)
+		-- Griff ändert nur die Breite; die Höhe folgt der Zahl der Namen
+		W.SizeGrip(f, 240, 100, 600, 900, function(_, w)
+			R.db.window.w, R.db.window.h = math.floor(w + 0.5), nil
 			savePos(f)
 			R:Refresh()
 		end)
@@ -283,19 +288,33 @@ local function fillPanel(p, d)
 	end
 	if s.open > 0 then parts[#parts + 1] = openText("noch nicht " .. s.open) end
 	p.sum:SetText(table.concat(parts, "  ·  "))
-	p.list:SetData(sorted(d))
+	local rows = sorted(d)
+	p.list:SetData(rows)
+	p.fitH = p.chrome + math.max(1, math.min(#rows, MAX_ROWS)) * ROW_H
+end
+
+-- Fensterhöhe an den Inhalt anpassen; beim Ziehen am Griff bleibt die Höhe fest
+local function fit(p)
+	local f = p.frame
+	local h = p.drop and p.fitH or (p.chrome - LIST_TOP + EMPTY_H)
+	if math.abs((f:GetHeight() or 0) - h) > 0.5 then f:SetHeight(h) end
+	if p.main then
+		if f.SetResizeBounds then f:SetResizeBounds(240, h, 600, h)
+		elseif f.SetMinResize then f:SetMinResize(240, h) if f.SetMaxResize then f:SetMaxResize(600, h) end end
+	end
 end
 
 -- Zusatzfenster untereinander am Hauptfenster; passt es unten nicht mehr hin, nach oben stapeln
 local function layoutExtras()
 	local main = panels[1].frame
-	local h = main:GetHeight()
-	local below = (main:GetBottom() or 0) > h * (#group - 1) + 8
+	local need = 0
+	for k = 2, #panels do if panels[k].frame:IsShown() then need = need + panels[k].frame:GetHeight() + 4 end end
+	local below = (main:GetBottom() or 0) > need + 4
 	local prev = main
 	for k = 2, #panels do
 		local f = panels[k].frame
 		if f:IsShown() then
-			f:SetSize(main:GetWidth(), h)
+			f:SetWidth(main:GetWidth())
 			f:ClearAllPoints()
 			if below then f:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -4)
 			else f:SetPoint("BOTTOMLEFT", prev, "TOPLEFT", 0, 4) end
@@ -317,6 +336,7 @@ function R:Refresh()
 	main.prv:SetShown(cur > 1)
 	main.nxt:SetShown(cur < #drops)
 	fillPanel(main, d)
+	fit(main)
 	-- Zusatzfenster nur, solange das Hauptfenster die erste Runde der Gruppe zeigt
 	local showExtras = d ~= nil and d == group[1]
 	for k = 2, math.max(#panels, #group) do
@@ -326,6 +346,7 @@ function R:Refresh()
 			p = p or makePanel(k)
 			if not p.frame:IsShown() then p.frame:Show() end
 			fillPanel(p, g)
+			fit(p)
 		elseif p then
 			p.frame:Hide()
 		end
