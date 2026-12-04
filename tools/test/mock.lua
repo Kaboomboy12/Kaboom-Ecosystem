@@ -36,6 +36,7 @@ local function stub(name)
 		if k == "IsShown" or k == "IsVisible" then return function(self) return self._shown ~= false end end
 		if k == "Show" then return function(self) self._shown = true end end
 		if k == "Hide" then return function(self) self._shown = false end end
+		if k == "SetShown" then return function(self, on) self._shown = on and true or false end end
 		if k == "GetWidth" or k == "GetHeight" then return function() return 100 end end
 		if k == "GetText" then return function(self) return self._text end end
 		if k == "SetText" then return function(self, x) self._text = x end end
