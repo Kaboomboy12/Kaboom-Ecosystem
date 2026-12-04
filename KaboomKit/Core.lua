@@ -68,17 +68,26 @@ function Kit.ClearErrors()
 	Kit:Fire("ERRORS")
 end
 
--- fn(...) geschützt ausführen; Fehler kommen unter owner in die Liste
-local function guarded(owner, where, fn, ...)
+-- fn(...) geschützt ausführen; Fehler kommen unter owner in die Liste.
+-- Das Spiel-Lua reicht Zusatzwerte durch xpcall durch: dann ohne Hilfsfunktion und Tabelle je Aufruf
+-- (jedes Ereignis aller Kaboom-Addons läuft hier durch, darum zählt das). Sonst der alte Weg.
+local XARGS = select(2, xpcall(function(a) return a end, capture, true)) == true
+local function slowCall(fn, ...)
 	local count, args = select("#", ...), { ... }
-	local ok, info = xpcall(function() return fn(unpack(args, 1, count)) end, capture)
+	return xpcall(function() return fn(unpack(args, 1, count)) end, capture)
+end
+local function protect(fn, ...)
+	if XARGS then return xpcall(fn, capture, ...) end
+	return slowCall(fn, ...)
+end
+local function guarded(owner, where, fn, ...)
+	local ok, info = protect(fn, ...)
 	if not ok then Kit.ReportError(info, where, owner) end
 	return ok
 end
 
 function Kit.Call(where, fn, ...)
-	local count, args = select("#", ...), { ... }
-	local ok, info = xpcall(function() return fn(unpack(args, 1, count)) end, capture)
+	local ok, info = protect(fn, ...)
 	if not ok then Kit.ReportError(info, where) end
 	return ok
 end

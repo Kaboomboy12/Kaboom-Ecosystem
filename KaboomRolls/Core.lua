@@ -224,7 +224,10 @@ local FALLBACKS = {
 -- dieselben Muster noch einmal für Gegenstände ohne Link
 for i = 1, #FALLBACKS do
 	local f = FALLBACKS[i]
-	FALLBACKS[#FALLBACKS + 1] = function(m) return f((m:gsub("(%[.-%])", function(x) return "|cff000000" .. x .. "|r" end))) end
+	FALLBACKS[#FALLBACKS + 1] = function(m)
+		if m:find("|H", 1, true) then return end -- hat schon einen Link, oben geprüft
+		return f((m:gsub("(%[.-%])", function(x) return "|cff000000" .. x .. "|r" end)))
+	end
 end
 
 local function selfWord(w)
@@ -438,23 +441,18 @@ R:On("LOOT_HISTORY_ROLL_CHANGED", function() R:SyncHistory() end)
 R:On("LOOT_HISTORY_ROLL_COMPLETE", function() R:SyncHistory() end)
 R:On("LOOT_ROLLS_COMPLETE", function() R:SyncHistory() end)
 
--- Der Forever-Server schickt die Würfelzeilen nicht immer als Beute-Meldung (z. B. "[Beute]: ..."),
--- darum mehrere Chat-Ereignisse und zusätzlich alles, was im Chatfenster ankommt.
-for _, ev in ipairs({ "CHAT_MSG_LOOT", "CHAT_MSG_SYSTEM", "CHAT_MSG_CHANNEL", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER",
-	"CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING", "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_MONSTER_SAY" }) do
-	R:On(ev, function(msg) feed(msg, ev) end)
-end
-local hooked = {}
-local function hookFrames()
-	for i = 1, (NUM_CHAT_WINDOWS or 10) do
-		local f = _G["ChatFrame" .. i]
-		if f and f.AddMessage and not hooked[f] then
-			hooked[f] = true
-			hooksecurefunc(f, "AddMessage", function(_, text) feed(text, "Chatfenster") end)
-		end
+-- Ersatzweg über den Chat: nur Beute-Meldungen und nur, solange eine Runde läuft.
+-- (Bis 0.4.0 wurden alle Chat-Kanäle und jedes Chatfenster mitgelesen; das kostete bei vollem Handelschat
+-- viel Rechenzeit, seit die Würfel-Daten des Spiels die Hauptquelle sind, ist es unnötig.)
+local function anyOpen()
+	local now = time()
+	for i = 1, math.min(#R.db.drops, 6) do
+		local d = R.db.drops[i]
+		if not d.done and not d.test and now - (d.at or 0) < 600 then return true end
 	end
+	return false
 end
-R:On("PLAYER_LOGIN", hookFrames)
+R:On("CHAT_MSG_LOOT", function(msg) if R.db and anyOpen() then feed(msg, "CHAT_MSG_LOOT") end end)
 
 ---------------------------------------------------------------------------
 -- Testwurf: 5 erfundene Spieler, zufällige Wahl (oder gar nicht), Würfe treffen nacheinander ein.
