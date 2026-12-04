@@ -1,0 +1,21 @@
+# Entwurf für den CurseForge-Packager (BigWigs packager), Aufruf: release.sh -m tools/pkgmeta/KaboomNotes.pkgmeta
+# Slugs unten sind Platzhalter: nach dem Anlegen der CurseForge-Projekte die echten Slugs eintragen.
+package-as: Kaboom-Ecosystem
+
+# nur der Addon-Ordner kommt ins ZIP, als eigener Ordner KaboomNotes
+move-folders:
+  Kaboom-Ecosystem/KaboomNotes: KaboomNotes
+
+ignore:
+  - KaboomKit
+  - KaboomCapital
+  - KaboomLooter
+  - KaboomProfessions
+  - docs
+  - tools
+  - .github
+  - CLAUDE.md
+  - README.md
+
+required-dependencies:
+  - kaboomkit

@@ -1,6 +1,7 @@
 -- Kaboom Looter: kleines Fenster (links Werte und Knöpfe, rechts Liste der Beute).
 -- Bausteine aus KaboomKit: Klassisch = Pergament, Modern = flach und dunkel (W.Paper schaltet selbst um).
 local Kit = KaboomKit
+if not (type(Kit) == "table" and Kit.addons and Kit.addons.KaboomLooter) then return end -- ohne KaboomKit nichts tun (Meldung kommt aus Core.lua)
 local L = Kit.addons.KaboomLooter
 local W = Kit.W
 local C = W.C

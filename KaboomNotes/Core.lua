@@ -1,6 +1,12 @@
 -- Kaboom Notizen: Daten, Erinnerung beim Einloggen / im Ruhegebiet, Minikarten-Knopf, Chatbefehle
 local Kit = KaboomKit
 local ADDON = ...
+-- Benötigt KaboomKit (in der .toc unter ## Dependencies). Fehlt der Baukasten ganz, lädt WoW dieses Addon gar nicht
+-- und zeigt es in der Addon-Liste als „Abhängigkeit fehlt“. Ist er zu alt, kommt hier eine Meldung statt eines Fehlers.
+if type(Kit) ~= "table" or not Kit.NewAddon or (Kit.API or 0) < 1 then
+	DEFAULT_CHAT_FRAME:AddMessage("|cffff5040" .. tostring(ADDON) .. "|r braucht das Addon |cfff0c040KaboomKit|r (aktuelle Version). Bitte KaboomKit installieren bzw. aktualisieren.")
+	return
+end
 
 local N = Kit.NewAddon(ADDON, {
 	title = "Notizen",

@@ -2,6 +2,7 @@
 -- Hängt sich nur an die offiziellen Berufefenster (neu: ProfessionsFrame, alt: TradeSkillFrame / CraftFrame).
 -- Klassisch = Pergament, Modern = flach und dunkel (W.Paper schaltet selbst um).
 local Kit = KaboomKit
+if not (type(Kit) == "table" and Kit.addons and Kit.addons.KaboomProfessions) then return end -- ohne KaboomKit nichts tun (Meldung kommt aus Core.lua)
 local P = Kit.addons.KaboomProfessions
 local W = Kit.W
 local C = W.C
