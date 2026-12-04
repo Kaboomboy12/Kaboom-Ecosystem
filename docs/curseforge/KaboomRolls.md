@@ -16,3 +16,6 @@ Bei Gruppenbeute siehst du in einem kleinen Fenster, wer Bedarf, Gier, Entzauber
 - nichts
 
 Nur lesen: liest die Würfelmeldungen des Spiels, sendet nichts, würfelt nicht selbst.
+
+## Hilfe & Fehler melden
+Im Spiel `/kaboom bericht` eingeben, Bericht kopieren und unter https://github.com/Kaboomboy12/kaboom-support/issues als „Fehler melden“ einfügen. Wünsche und Ideen ebenfalls dort.

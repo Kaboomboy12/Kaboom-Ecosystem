@@ -17,3 +17,6 @@ Nur die Auktionshaus-Preise für Kaboom Professions und Kaboom Looter: Kompletts
 Wer das volle **Kaboom Capital** hat, braucht Lite nicht: Ist Capital aktiv, bleibt Lite aus.
 
 Nur lesen: keine Nachrichten an andere, keine automatischen Käufe oder Verkäufe.
+
+## Hilfe & Fehler melden
+Im Spiel `/kaboom bericht` eingeben, Bericht kopieren und unter https://github.com/Kaboomboy12/kaboom-support/issues als „Fehler melden“ einfügen. Wünsche und Ideen ebenfalls dort.

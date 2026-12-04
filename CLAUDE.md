@@ -22,7 +22,7 @@ Familie von WoW-Addons im selben Look. Grundlage ist der Baukasten aus Kaboom Ca
 - `Kit.NewWindow(A, opts)` = Hauptfenster mit Reitern (Klassisch/Modern), `:AddPage`, `:Show`, `:Toggle`, `:BarAdd`, `:SetStatus`
 - Preise: Quellen melden sich mit `Kit.RegisterPriceSource(name, fn, prio)` (Capital 80, Capital Lite 60), alle anderen fragen `Kit.Price(itemID)`
 - Händlerpreise (seit 0.13.0, `Kit.API = 2`): `Kit.VendorBuy(itemID)` = Einkaufspreis beim Händler, gelernt beim Öffnen eines Händlers (`KaboomKitDB.vendor`), sonst feste Richtwerte für Fäden
-- Reiter „Hilfe“ in `/kaboom` (seit 0.16.0): `Kit.Report()` = kopierbarer Bericht (Spielversion, Sprache, Stil, Versionen aller Kaboom-Addons, letzte 5 Fehler), Link `Kit.ISSUES_URL` (Platzhalter, Repo ist privat). Sendet nichts.
+- Reiter „Hilfe“ in `/kaboom` (seit 0.16.0): `Kit.Report()` = kopierbarer Bericht (Spielversion, Sprache, Stil, Versionen aller Kaboom-Addons, letzte 5 Fehler), Link `Kit.ISSUES_URL` = github.com/Kaboomboy12/kaboom-support/issues (öffentliches Repo für Meldungen: README, Vorlagen fehler.yml/wunsch.yml, Labels je Addon). Sendet nichts.
 - Chatbefehle: `/kaboom`, `/kaboom fehler`, `/kaboom fehler leer`, `/kaboom bericht`
 
 ## Neues Addon anlegen

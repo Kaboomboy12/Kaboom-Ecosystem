@@ -23,7 +23,7 @@
 4. `## Interface:` an den Client anpassen, für den hochgeladen wird (Forever: 16001).
 
 ## Vor der Veröffentlichung klären (Dave)
-1. **Meldungen:** Der Reiter „Hilfe“ in `/kaboom` verlinkt `Kit.ISSUES_URL` = github.com/Kaboomboy12/Kaboom-Ecosystem/issues. Das Repo ist privat, Fremde sehen dort nichts. Vorher entweder das Repo öffentlich machen oder ein eigenes öffentliches Repo nur für Meldungen anlegen (z. B. `Kaboom-Issues`) und den Link in `KaboomKit/Hub.lua` ändern.
+1. **Meldungen:** erledigt. Öffentliches Repo https://github.com/Kaboomboy12/kaboom-support (README, Vorlagen „Fehler melden“ und „Wunsch / Idee“, Labels je Addon). `Kit.ISSUES_URL` in `KaboomKit/Hub.lua` zeigt dorthin.
 2. **Kaboom Capital** enthält noch Code aus „Felsenblick“ von rotkppchn. Vor dem Hochladen die Erlaubnis des Autors einholen oder die restlichen Teile neu schreiben (siehe docs/KaboomCapital.md).
 3. **Lizenz:** `LICENSE` ist ein Entwurf („alle Rechte vorbehalten“, Nutzung erlaubt). Auf CurseForge beim Anlegen dieselbe Lizenz wählen oder bewusst eine offene (z. B. MIT) nehmen.
 
