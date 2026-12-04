@@ -2,6 +2,12 @@
 
 Im Berufefenster: Preise der Zutaten, Herstellungskosten, AH-Preis des fertigen Gegenstands und der Unterschied. `/kprof`
 
+## Funktionen
+- Im Berufefenster unter dem Rezept: Herstellungskosten, AH-Preis, Gewinn und Gewinn nach 5 % AH-Gebühr
+- Einzelpreise der Zutaten im Tooltip, Händlerpreise werden beim Händler gelernt
+- Gewinnspalte in der Rezeptliste, verträgt sich mit anderen Addons in der Liste
+- Neues und altes Berufefenster
+
 ## Benötigt
 - **Kaboom Kit** (`KaboomKit`) – ohne den Baukasten lädt das Addon nicht.
 

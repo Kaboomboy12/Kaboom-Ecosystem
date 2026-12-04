@@ -4,7 +4,7 @@ Familie von WoW-Addons im selben Look. Grundlage ist der Baukasten aus Kaboom Ca
 
 ## Aufbau des Repos
 - Jeder Ordner mit `.toc` = ein Addon, kommt 1:1 nach `Interface\AddOns\` und ins Release-ZIP.
-- Alles andere (CLAUDE.md, README, tools/, .github/) bleibt privat und kommt nie in einen Addon-Ordner.
+- Alles andere (CLAUDE.md, README, LICENSE, docs/, tools/, .github/) bleibt privat und kommt nie in einen Addon-Ordner. CurseForge-Material je Addon: `docs/curseforge/<Addon>/` (logo.png 400×400, shots.md, screenshots/, CHANGELOG.md), Übersicht `docs/curseforge/SHOTS.md`, Logo-Generator `tools/make-logo.py`
 
 ## Spiel-Client
 - Client-Ordner `_forever_`, `.toc`: `## Interface: 16001`
@@ -14,7 +14,7 @@ Familie von WoW-Addons im selben Look. Grundlage ist der Baukasten aus Kaboom Ca
 - Globale Tabelle `KaboomKit` (in den Dateien `local Kit = KaboomKit`), SavedVariables `KaboomKitDB` (opt.style, opt.fontScale, errors, window)
 - Ladereihenfolge: Core → Widgets → Window → Paper → Hub
 - `Kit.NewAddon(name, { title, desc, icon, open })` → Objekt mit `On`, `Listen`, `Fire`, `Print`, `Call`, `SafeUpdate`; Fehler landen unter dem Addon-Namen in der gemeinsamen Fehlerliste
-- `Kit.W` = Widgets (Label, Box, Button, Input, MoneyInput, Check, Seg, Tip, List, Menu, Chart, AcceptLinks, MinimapButton, CloseButton, SizeGrip, SearchClear = X zum Leeren im Suchfeld + Esc leert, seit 0.15.0), Farben in `Kit.W.C`
+- `Kit.W` = Widgets (Label, Box, Button, Input, MoneyInput, Check, Seg, Tip, List, Menu, Chart, AcceptLinks, MinimapButton, CloseButton, SizeGrip, SearchClear = X zum Leeren im Suchfeld + Esc leert, seit 0.15.0; CopyBox = mehrzeiliges Kopierfeld, seit 0.16.0), Farben in `Kit.W.C`
 - Pergament im Quest-Stil (Paper.lua, nach FrameXML QuestMapFrame.DetailsFrame): `W.Paper` (Atlas QuestDetailsBackgrounds + Rahmen questlog-frame), `W.PaperTop` (questlog-reward-top-frame), `W.PaperTitle` (QuestTitleFont), `W.PaperText` (QuestFont), `W.PaperInput` (Schreiblinie), `W.PaperPlaceholder`, `W.PaperCheck` (UI-CheckBox wie in den Spiel-Optionen), `W.PaperTextButton`, `W.PaperRule`, `W.PaperBand` (Belohnungen-Leiste, .title/.text), `W.PaperNote`, `W.PaperTabs` (Register als edle Leder-Etiketten mit runder Wimpelspitze am rechten Fensterrand, Media/tab_leather.tga + Naht aus ungefärbtem Naturgarn Media/tab_thread.tga; **Kanten glatt und sauber (keine Wellen, nichts Ausgefranstes); Länge fest und kurz (96×48 px), nie mit dem Namen mitwachsen lassen** – lange Namen zweizeilig, voller Name im Tooltip), `W.PaperStrike(fs)` (Bleistift-Durchstreichen, Media/strike.tga; Grafiken erzeugt mit tools/make-*.py); Farben aus GetMaterialTextColors("Parchment"); jede Grafik mit Ersatz, falls der Client sie nicht hat
 - Spielfenster (seit 0.14.0): `W.GameFrame({ name, title, icon, w, h, onClose })` = echter äußerer WoW-Rahmen wie „Karte & Questlog“ (PortraitFrameTemplate: goldener Titel, rotes X, Porträt-Kreis), `.inset` dunkler Questlog-Grund für helle Spielschrift (GameFontHighlight/GameFontNormal), `.close`, `.kitReal`; Ersatzrahmen, falls das Template fehlt. OnDragStop setzt der Aufrufer
 - Stil „Modern“: alle Paper-Bausteine schalten automatisch auf flach/dunkel um (`W.PaperModern()`), mit heller Standardschrift, schlichten Registern (farbiger Streifen links) und geradem Strich; Klassisch bleibt Pergament/Leder
@@ -22,7 +22,8 @@ Familie von WoW-Addons im selben Look. Grundlage ist der Baukasten aus Kaboom Ca
 - `Kit.NewWindow(A, opts)` = Hauptfenster mit Reitern (Klassisch/Modern), `:AddPage`, `:Show`, `:Toggle`, `:BarAdd`, `:SetStatus`
 - Preise: Quellen melden sich mit `Kit.RegisterPriceSource(name, fn, prio)` (Capital 80, Capital Lite 60), alle anderen fragen `Kit.Price(itemID)`
 - Händlerpreise (seit 0.13.0, `Kit.API = 2`): `Kit.VendorBuy(itemID)` = Einkaufspreis beim Händler, gelernt beim Öffnen eines Händlers (`KaboomKitDB.vendor`), sonst feste Richtwerte für Fäden
-- Chatbefehle: `/kaboom`, `/kaboom fehler`, `/kaboom fehler leer`
+- Reiter „Hilfe“ in `/kaboom` (seit 0.16.0): `Kit.Report()` = kopierbarer Bericht (Spielversion, Sprache, Stil, Versionen aller Kaboom-Addons, letzte 5 Fehler), Link `Kit.ISSUES_URL` (Platzhalter, Repo ist privat). Sendet nichts.
+- Chatbefehle: `/kaboom`, `/kaboom fehler`, `/kaboom fehler leer`, `/kaboom bericht`
 
 ## Neues Addon anlegen
 - Ordner `KaboomXyz/`, `.toc` mit `## Dependencies: KaboomKit` und eigener `## SavedVariables`
