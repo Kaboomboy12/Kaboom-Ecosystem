@@ -305,7 +305,7 @@ end
 -- parent bestimmt die Sichtbarkeit (z. B. die Seite), anchor ist das Fenster, an dessen rechter Kante sie sitzen.
 ---------------------------------------------------------------------------
 -- Kräftige Farben; sie färben die helle, verwitterte Wimpel-Fläche (Media/tab_fill.tga) ein.
--- Rand und Goldlinie (Media/tab_edge.tga) liegen ungefärbt darüber. Erzeugt mit tools/make-tab.py.
+-- Ohne Randlinie, jedes Register einfarbig. Erzeugt mit tools/make-tab.py.
 C.tabTints = {
 	{ 0.58, 0.06, 0.20 }, -- Weinrot (Bordeaux)
 	{ 0.14, 0.32, 0.85 }, -- Königsblau
@@ -318,7 +318,6 @@ C.tabText = { 1, 0.94, 0.80, 1 }
 C.tabTextOff = { 0.90, 0.84, 0.72, 1 }
 local TAB_W, TAB_H, TAB_GAP = 112, 42, 4
 W.TAB_FILL = "Interface\\AddOns\\KaboomKit\\Media\\tab_fill"
-W.TAB_EDGE = "Interface\\AddOns\\KaboomKit\\Media\\tab_edge"
 local function tabLook(b, on)
 	local c = b.tint
 	local k = on and 1 or 0.78
@@ -340,16 +339,12 @@ function W.PaperTabs(parent, anchor, opts)
 		local b = CreateFrame("Button", nil, holder)
 		b:SetSize(TAB_W, TAB_H)
 		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-		-- Wimpel: helle, verwitterte Fläche (eingefärbt) + Lederrand und Goldlinie darüber
+		-- Wimpel: helle, leicht verwitterte Fläche, einfarbig eingefärbt
 		local paper = b:CreateTexture(nil, "BACKGROUND")
 		paper:SetAllPoints()
 		paper:SetTexture(W.TAB_FILL)
 		paper:SetTexCoord(0, 1, 0.125, 0.875)
 		b.paper = paper
-		local edge = b:CreateTexture(nil, "BORDER")
-		edge:SetAllPoints()
-		edge:SetTexture(W.TAB_EDGE)
-		edge:SetTexCoord(0, 1, 0.125, 0.875)
 		local hl = b:CreateTexture(nil, "HIGHLIGHT")
 		hl:SetAllPoints()
 		hl:SetTexture(W.TAB_FILL)

@@ -1,6 +1,5 @@
 # Erzeugt die Wimpel-Grafiken für W.PaperTabs (KaboomKit/Media):
 #   tab_fill.tga  helle, verwitterte Fläche in Graustufen -> wird per SetVertexColor kräftig eingefärbt
-#   tab_edge.tga  dunkler Lederrand + feine Goldlinie, bleibt ungefärbt (liegt darüber)
 # Form: links gerade (steckt hinter dem Fenster), rechts Spitze mit abgerundetem Ende.
 # Leinwand 256x128 (Zweierpotenz), Wimpel in den Zeilen 16..112 (TexCoord 0.125..0.875).
 # Aufruf: python3 tools/make-tab.py
@@ -30,7 +29,7 @@ def shape(inset):
     ang = math.atan2(half, L)
     ccx = tip - r / math.sin(ang)
     circ = (xx - ccx) ** 2 + (yy - cy) ** 2 <= r * r
-    tri = np.where(xx > ccx, circ, tri)
+    tri = np.where(xx > ccx + r * math.sin(ang), circ, tri)
     return (body | tri).astype(np.float32)
 
 def noise(sx, sy=None):
@@ -51,13 +50,13 @@ gold_i = shape(10.5)
 lum = 0.97 + 0.10 * (noise(80) - 0.5) + 0.08 * (noise(20) - 0.5) + 0.05 * (noise(5) - 0.5)
 lum += 0.05 * (noise(64, 4) - 0.5)                            # Fasern quer
 spots = np.clip((noise(40) - 0.72) * 4, 0, 1)
-lum -= 0.22 * blur(spots, 3 * S)                              # Flecken
+lum -= 0.10 * blur(spots, 3 * S)                              # Flecken
 worn = np.clip((noise(28) - 0.75) * 5, 0, 1)
 lum += 0.10 * blur(worn, 2 * S)                               # abgegriffen, heller
 age = np.clip((1 - blur(outer, 9 * S)) * 1.8, 0, 1)
-lum *= 1 - 0.50 * age                                         # Ränder nachgedunkelt
+lum *= 1 - 0.12 * age                                         # Ränder nachgedunkelt
 xs = np.linspace(0, 1, w, dtype=np.float32)[None, :]
-lum *= 1 - np.clip(1 - xs * w / (16 * S), 0, 1) * 0.45        # Schatten links (steckt im Buch)
+lum *= 1 - np.clip(1 - xs * w / (16 * S), 0, 1) * 0.25        # Schatten links (steckt im Buch)
 lum = np.clip(lum, 0, 1)
 
 fill = np.dstack([lum, lum, lum, outer])
@@ -79,7 +78,7 @@ def save(arr, name):
     return im
 
 f = save(fill, "tab_fill.tga")
-e = save(edge, "tab_edge.tga")
+e = Image.new("RGBA", f.size, (0, 0, 0, 0))  # kein Rand mehr (Dave: einheitliche Farbe)
 
 # Vorschau mit den Farben aus Paper.lua
 tints = [(0.58, 0.06, 0.20), (0.14, 0.32, 0.85), (0.05, 0.58, 0.32), (0.92, 0.66, 0.08), (0.40, 0.18, 0.72), (0.88, 0.40, 0.10)]
