@@ -304,25 +304,33 @@ end
 -- tabs:SetItems({ "Name 1", "Name 2" }, selectedIndex, { "(3)", ... } )
 -- parent bestimmt die Sichtbarkeit (z. B. die Seite), anchor ist das Fenster, an dessen rechter Kante sie sitzen.
 ---------------------------------------------------------------------------
--- Kräftige Farben; sie färben die helle, verwitterte Wimpel-Fläche (Media/tab_fill.tga) ein.
--- Ohne Randlinie, jedes Register einfarbig. Erzeugt mit tools/make-tab.py.
+-- Gefärbtes Pergament: kräftige, leicht gedeckte Farben auf drei Pergament-Varianten
+-- (Media/tab_fill1..3.tga: Fasern, Flecken, ausgeblichen, ausgefranste Kanten; erzeugt mit tools/make-tab.py).
 C.tabTints = {
-	{ 0.58, 0.06, 0.20 }, -- Weinrot (Bordeaux)
-	{ 0.14, 0.32, 0.85 }, -- Königsblau
-	{ 0.05, 0.58, 0.32 }, -- Smaragd
-	{ 0.92, 0.66, 0.08 }, -- Gold
-	{ 0.40, 0.18, 0.72 }, -- Violett
-	{ 0.88, 0.40, 0.10 }, -- Kupfer
+	{ 0.62, 0.10, 0.20 }, -- Weinrot (Bordeaux)
+	{ 0.20, 0.34, 0.78 }, -- Königsblau
+	{ 0.12, 0.56, 0.34 }, -- Smaragd
+	{ 0.88, 0.64, 0.16 }, -- Gold
+	{ 0.42, 0.22, 0.70 }, -- Violett
+	{ 0.84, 0.42, 0.16 }, -- Kupfer
 }
-C.tabText = { 1, 0.94, 0.80, 1 }
-C.tabTextOff = { 0.90, 0.84, 0.72, 1 }
-local TAB_W, TAB_H, TAB_GAP = 112, 42, 4
-W.TAB_FILL = "Interface\\AddOns\\KaboomKit\\Media\\tab_fill"
+C.tabText = { 1, 0.95, 0.84, 1 }
+C.tabTextOff = { 0.92, 0.86, 0.74, 1 }
+local TAB_W, TAB_MAX, TAB_H, TAB_GAP = 112, 190, 42, 4
+local TAB_PAD = 46 -- Platz links (Schatten) und rechts (Spitze) neben dem Text
+W.TAB_FILLS = {
+	"Interface\\AddOns\\KaboomKit\\Media\\tab_fill1",
+	"Interface\\AddOns\\KaboomKit\\Media\\tab_fill2",
+	"Interface\\AddOns\\KaboomKit\\Media\\tab_fill3",
+}
 local function tabLook(b, on)
 	local c = b.tint
-	local k = on and 1 or 0.78
+	local k = on and 1 or 0.82
 	b.paper:SetVertexColor(c[1] * k, c[2] * k, c[3] * k, 1)
-	b:SetWidth(on and TAB_W + 12 or TAB_W)
+	-- Breite passend zum Namen, damit nichts abgeschnitten wird
+	local tw = b.text.GetUnboundedStringWidth and b.text:GetUnboundedStringWidth() or b.text:GetStringWidth()
+	local wdt = math.min(TAB_MAX, math.max(b.isNew and 80 or TAB_W, math.ceil(tw) + TAB_PAD))
+	b:SetWidth(on and wdt + 12 or wdt)
 	ink(b.text, on and C.tabText or C.tabTextOff)
 end
 
@@ -330,7 +338,7 @@ function W.PaperTabs(parent, anchor, opts)
 	local T = { buttons = {}, opts = opts or {} }
 	local holder = CreateFrame("Frame", nil, parent)
 	holder:SetPoint("TOPLEFT", anchor, "TOPRIGHT", -6, -64)
-	holder:SetSize(TAB_W + 12, 10)
+	holder:SetSize(TAB_MAX + 12, 10)
 	holder:SetFrameStrata(anchor:GetFrameStrata())
 	holder:SetFrameLevel(math.max(1, anchor:GetFrameLevel() - 1))
 	T.holder = holder
@@ -339,18 +347,25 @@ function W.PaperTabs(parent, anchor, opts)
 		local b = CreateFrame("Button", nil, holder)
 		b:SetSize(TAB_W, TAB_H)
 		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-		-- Wimpel: helle, leicht verwitterte Fläche, einfarbig eingefärbt
-		local paper = b:CreateTexture(nil, "BACKGROUND")
+		-- Wimpel aus gefärbtem Pergament, Variante je Register, darunter ein weicher Schatten aufs Fenster
+		local tex = W.TAB_FILLS[(i - 1) % #W.TAB_FILLS + 1]
+		local shadow = b:CreateTexture(nil, "BACKGROUND", nil, -2)
+		shadow:SetPoint("TOPLEFT", 2, -3)
+		shadow:SetPoint("BOTTOMRIGHT", 4, -4)
+		shadow:SetTexture(tex)
+		shadow:SetTexCoord(0, 1, 0.125, 0.875)
+		shadow:SetVertexColor(0, 0, 0, 0.5)
+		local paper = b:CreateTexture(nil, "BACKGROUND", nil, 0)
 		paper:SetAllPoints()
-		paper:SetTexture(W.TAB_FILL)
+		paper:SetTexture(tex)
 		paper:SetTexCoord(0, 1, 0.125, 0.875)
 		b.paper = paper
 		local hl = b:CreateTexture(nil, "HIGHLIGHT")
 		hl:SetAllPoints()
-		hl:SetTexture(W.TAB_FILL)
+		hl:SetTexture(tex)
 		hl:SetTexCoord(0, 1, 0.125, 0.875)
 		hl:SetBlendMode("ADD")
-		hl:SetVertexColor(0.25, 0.22, 0.15, 1)
+		hl:SetVertexColor(0.22, 0.18, 0.12, 1)
 		b.text = W.Label(b, "", TEXT_FONT)
 		b.text:SetPoint("LEFT", 16, 0)
 		b.text:SetPoint("RIGHT", -28, 0)
@@ -396,7 +411,6 @@ function W.PaperTabs(parent, anchor, opts)
 				b.full = self.opts.newText or "+ Neu"
 				b.text:SetText(b.full)
 				tabLook(b, false)
-				b:SetWidth(88)
 			end
 			b:Show()
 		end
