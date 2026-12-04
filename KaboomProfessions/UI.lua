@@ -1,191 +1,110 @@
--- Kaboom Professions: Kasten unter dem Rezept und Gewinnspalte in der Rezeptliste.
+-- Kaboom Professions: Preiszeilen im Berufefenster und Gewinnspalte in der Rezeptliste.
 -- Hängt sich nur an die offiziellen Berufefenster (neu: ProfessionsFrame, alt: TradeSkillFrame / CraftFrame).
--- Klassisch = Pergament, Modern = flach und dunkel (W.Paper schaltet selbst um).
+-- Seit 0.2.0 schlicht eingebettet wie die Texte des Fensters selbst: kein Rahmen, kein Hintergrund,
+-- Spielschrift (Beschriftung gold, Werte weiß), Gold mit Münzsymbolen. Einzelpreise der Zutaten im Tooltip.
 local Kit = KaboomKit
 if not (type(Kit) == "table" and Kit.addons and Kit.addons.KaboomProfessions) then return end -- ohne KaboomKit nichts tun (Meldung kommt aus Core.lua)
 local P = Kit.addons.KaboomProfessions
 local W = Kit.W
-local C = W.C
 
-local ROW_H, PAD, MAX_ROWS = 16, 8, 10
-local GREEN, RED, GREY = "|cff3fbf4f", "|cffd04030", "|cff9a9a9a"
+local ROW_H = 14
+local GREEN, RED, GREY = "|cff40c040", "|cffe04030", "|cff9d9d9d"
 
-local function modern() return W.PaperModern and W.PaperModern() end
-local function money(c)
-	c = math.floor((c or 0) + 0.5)
-	if modern() then return Kit.MoneyColored(c) end
-	return Kit.MoneyPlain(c)
-end
+local function money(c) return Kit.Money(math.floor((c or 0) + 0.5)) end
 local function signed(c)
 	c = math.floor((c or 0) + 0.5)
-	local col = c >= 0 and GREEN or RED
-	return col .. (c >= 0 and "+" or "-") .. Kit.MoneyPlain(math.abs(c)) .. "|r"
+	return (c >= 0 and (GREEN .. "+") or (RED .. "-")) .. "|r" .. Kit.Money(math.abs(c))
 end
-local function ink(fs, soft)
-	if not modern() and W.Ink then W.Ink(fs, soft and C.inkSoft or C.ink) end
-	return fs
+local function signedPlain(c)
+	c = math.floor((c or 0) + 0.5)
+	return (c >= 0 and GREEN .. "+" or RED .. "-") .. Kit.MoneyPlain(math.abs(c)) .. "|r"
 end
 
 ---------------------------------------------------------------------------
--- Der Kasten
+-- Die Preiszeilen (drei Zeilen + ggf. Hinweis), ohne eigenen Rahmen
 ---------------------------------------------------------------------------
 local panels = {} -- je Fenster einer: modern, trade, craft
 
-local function line(parent, font, justify)
-	local fs = W.Label(parent, "", font or "GameFontHighlightSmall", justify)
-	fs:SetWordWrap(false)
-	return fs
-end
-
 local function makePanel(key, parent, width)
-	local f = W.Paper(parent)
-	f:SetSize(width, 100)
-	f:SetFrameLevel(parent:GetFrameLevel() + 5)
-	f.title = ink(line(f, "GameFontNormal"))
-	f.title:SetPoint("TOPLEFT", PAD, -PAD)
-	f.title:SetText("Kosten und Gewinn")
-	if not modern() then W.Ink(f.title, C.inkTitle) end
-	f.rows = {}
-	for i = 1, MAX_ROWS do
-		local r = CreateFrame("Frame", nil, f)
-		r:SetHeight(ROW_H)
-		r:SetPoint("TOPLEFT", PAD, -(PAD + 18 + (i - 1) * ROW_H))
-		r:SetPoint("RIGHT", -PAD, 0)
-		r.icon = r:CreateTexture(nil, "ARTWORK")
-		r.icon:SetSize(ROW_H - 2, ROW_H - 2)
-		r.icon:SetPoint("LEFT")
-		r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-		r.value = ink(line(r, nil, "RIGHT"))
-		r.value:SetPoint("RIGHT")
-		r.name = ink(line(r))
-		r.name:SetPoint("LEFT", r.icon, "RIGHT", 4, 0)
-		r.name:SetPoint("RIGHT", r.value, "LEFT", -6, 0)
-		r:EnableMouse(true)
-		r:SetScript("OnEnter", function(self)
-			if not self.data then return end
-			local d = self.data
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:SetHyperlink("item:" .. d.id)
-			GameTooltip:AddLine(" ")
-			if d.each then
-				GameTooltip:AddDoubleLine("Stückpreis (" .. (d.src == "händler" and "Händler" or "AH") .. ")", Kit.MoneyColored(d.each), 1, 1, 1, 1, 1, 1)
-			else
-				GameTooltip:AddLine("Kein Preis bekannt – einmal im AH scannen (Kaboom Capital) oder beim Händler ansehen.", 0.8, 0.8, 0.8, true)
-			end
-			GameTooltip:Show()
-		end)
-		r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-		f.rows[i] = r
-	end
-	f.rule = f:CreateTexture(nil, "ARTWORK")
-	f.rule:SetHeight(1)
-	f.rule:SetPoint("LEFT", PAD, 0)
-	f.rule:SetPoint("RIGHT", -PAD, 0)
-	local function sumLine()
-		local l = ink(line(f))
-		local v = ink(line(f, nil, "RIGHT"))
-		v:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
-		v:SetPoint("TOP", l, "TOP")
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetSize(width, ROW_H * 3)
+	f:EnableMouse(true)
+	local function row(i)
+		local l = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		l:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
+		l:SetJustifyH("LEFT")
+		local v = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		v:SetPoint("TOPLEFT", 120, -(i - 1) * ROW_H)
+		v:SetJustifyH("LEFT")
 		return l, v
 	end
-	f.costL, f.costV = sumLine()
-	f.outL, f.outV = sumLine()
-	f.diffL, f.diffV = sumLine()
-	f.note = ink(line(f), true)
+	f.costL, f.costV = row(1)
+	f.outL, f.outV = row(2)
+	f.diffL, f.diffV = row(3)
+	f.note = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	f.note:SetPoint("TOPLEFT", 0, -3 * ROW_H - 1)
+	f.note:SetPoint("RIGHT", f, "RIGHT", 0, 0)
+	f.note:SetJustifyH("LEFT")
 	f.note:SetWordWrap(true)
-	f.note:SetPoint("RIGHT", -PAD, 0)
-	f.diffL:SetFontObject(W.F("GameFontNormal"))
-	f.diffV:SetFontObject(W.F("GameFontNormal"))
+	f.costL:SetText("Herstellungskosten:")
+	f.diffL:SetText("Gewinn:")
+	-- Einzelpreise der Zutaten im Tooltip
+	f:SetScript("OnEnter", function(self)
+		local c = self.calc
+		if not c then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:AddLine("Kaboom Professions")
+		for _, d in ipairs(c.rows) do
+			local nm = d.name or Kit.ItemName(d.id) or ("item:" .. d.id)
+			local val = d.total and (Kit.Money(d.total) .. (d.src == "händler" and (GREY .. " (Händler)|r") or "")) or (GREY .. "kein Preis|r")
+			GameTooltip:AddDoubleLine(d.count .. "× " .. nm, val, 1, 1, 1, 1, 1, 1)
+		end
+		if c.diff then
+			GameTooltip:AddLine(" ")
+			GameTooltip:AddDoubleLine("Nach 5 % AH-Gebühr", signed(c.afterFee), 1, 0.82, 0, 1, 1, 1)
+		end
+		GameTooltip:AddLine("Preise: Kaboom Capital bzw. Capital Lite, Händlerware zum Händlerpreis.", 0.6, 0.6, 0.6, true)
+		GameTooltip:Show()
+	end)
+	f:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	panels[key] = f
 	return f
 end
 
-local function place(fs, f, y)
-	fs:ClearAllPoints()
-	fs:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
-end
-
--- Kasten mit Rechnung füllen; gibt die Höhe zurück
-local function fillPanel(f, c, name)
+-- Zeilen mit Rechnung füllen; gibt die Höhe zurück
+local function fillPanel(f, c)
+	f.calc = c
 	if not c then f:Hide() return 0 end
-	if not modern() then f.rule:SetColorTexture(0.35, 0.22, 0.08, 0.5) else f.rule:SetColorTexture(1, 1, 1, 0.12) end
-	local y = PAD + 18
-	for i, r in ipairs(f.rows) do
-		local d = c.rows[i]
-		r.data = d
-		if d then
-			local nm = d.name or Kit.ItemName(d.id)
-			if not nm then Kit.RequestItem(d.id) end
-			r.icon:SetTexture(d.icon or Kit.ItemIcon(d.id))
-			r.name:SetText((d.count > 1 and (d.count .. "× ") or "") .. (nm or "…"))
-			if d.total then
-				r.value:SetText(money(d.total) .. (d.src == "händler" and (GREY .. " H|r") or ""))
-			else
-				r.value:SetText(GREY .. "–|r")
-			end
-			r:Show()
-			y = y + ROW_H
-		else
-			r:Hide()
-		end
-	end
-	if #c.rows == 0 then y = y + ROW_H end
-	y = y + 4
-	f.rule:ClearAllPoints()
-	f.rule:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
-	f.rule:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
-	y = y + 5
-
-	place(f.costL, f, y)
-	f.costL:SetText("Herstellungskosten")
 	if c.missing > 0 then
-		f.costV:SetText((c.cost > 0 and ("mind. " .. money(c.cost)) or (GREY .. "–|r")))
+		f.costV:SetText(c.cost > 0 and (GREY .. "mind.|r " .. money(c.cost)) or (GREY .. "–|r"))
 	else
 		f.costV:SetText(money(c.cost))
 	end
-	y = y + ROW_H
-
-	place(f.outL, f, y)
 	if c.out then
 		local made = c.made or 1
-		local n = (made ~= 1) and (" (" .. (made % 1 == 0 and tostring(made) or string.format("%.1f", made)) .. " Stück)") or ""
-		f.outL:SetText("AH-Preis fertig" .. n)
+		f.outL:SetText(made ~= 1 and ("AH-Preis (" .. (made % 1 == 0 and tostring(made) or string.format("%.1f", made)) .. " St.):") or "AH-Preis:")
 		f.outV:SetText(c.outTotal and money(c.outTotal) or (GREY .. "–|r"))
 	else
-		f.outL:SetText("AH-Preis fertig")
-		f.outV:SetText(GREY .. "kein Gegenstand|r")
+		f.outL:SetText("AH-Preis:")
+		f.outV:SetText(GREY .. "stellt keinen Gegenstand her|r")
 	end
-	y = y + ROW_H + 2
-
-	place(f.diffL, f, y)
-	f.diffL:SetText("Unterschied")
 	local note
 	if c.diff then
-		f.diffV:SetText(signed(c.diff))
-		if c.diff >= 0 then
-			note = "Selbst herstellen ist " .. Kit.MoneyPlain(c.diff) .. " billiger als kaufen."
-		else
-			note = "Kaufen ist " .. Kit.MoneyPlain(-c.diff) .. " billiger als herstellen."
-		end
-		note = note .. " Beim Verkauf nach 5 % AH-Gebühr: " .. signed(c.afterFee) .. "."
+		f.diffV:SetText(signed(c.diff) .. GREY .. "  (nach Gebühr|r " .. signedPlain(c.afterFee) .. GREY .. ")|r")
 	else
 		f.diffV:SetText(GREY .. "–|r")
-		if not c.out then
-			note = "Stellt keinen Gegenstand her, darum kein AH-Vergleich."
-		elseif c.missing > 0 then
-			note = "Für " .. c.missing .. (c.missing == 1 and " Zutat" or " Zutaten") .. " fehlt ein Preis."
-		else
-			note = "Für den fertigen Gegenstand fehlt ein AH-Preis."
+		if c.out and c.missing > 0 then
+			note = "Preis fehlt für " .. c.missing .. (c.missing == 1 and " Zutat." or " Zutaten.")
+		elseif c.out then
+			note = "Kein AH-Preis für den fertigen Gegenstand."
 		end
 	end
-	y = y + ROW_H + 4
-	place(f.note, f, y)
-	f.note:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
-	f.note:SetText(note)
-	y = y + math.max(ROW_H, (f.note:GetStringHeight() or ROW_H)) + PAD
-	f:SetHeight(y)
+	f.note:SetText(note or "")
+	f.note:SetShown(note ~= nil)
+	local h = ROW_H * 3 + (note and ROW_H or 0)
+	f:SetHeight(h)
 	f:Show()
-	return y
+	return h
 end
 
 ---------------------------------------------------------------------------
@@ -218,7 +137,7 @@ local function listValue(row, c)
 		row:SetText("")
 		return
 	end
-	row:SetText(signed(c.diff))
+	row:SetText(signedPlain(c.diff))
 end
 
 local function hookModern()
