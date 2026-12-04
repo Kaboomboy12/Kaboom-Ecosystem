@@ -499,12 +499,6 @@ local function factionName()
 	return "Fraktion"
 end
 
--- Der AH-Umschalter gilt nicht im Vergleich (der zeigt beide)
-local function lockHouseSwitch(locked)
-	local buttons = UI.houseSeg and UI.houseSeg.buttons or {}
-	for _, b in ipairs(buttons) do b:SetEnabled(not locked) end
-end
-
 local function buildCompare(parent)
 	local panel = CreateFrame("Frame", "ScalableLootCompare", parent)
 	panel:SetAllPoints(parent)
@@ -566,12 +560,10 @@ local function buildCompare(parent)
 		for _, page in pairs(UI.pages) do
 			if page.frame then page.frame:Hide() end
 		end
-		lockHouseSwitch(true)
 		W.CloseMenu()
 		refreshCompare()
 	end)
 	panel:SetScript("OnHide", function()
-		lockHouseSwitch(false)
 		local page = UI.pages[UI.current]
 		if page and page.frame then page.frame:Show() end
 	end)
@@ -636,7 +628,9 @@ local function makeWindow()
 
 	-- Knopfleiste links: AH-Umschalter, AH-Vergleich
 	local hist = FB.History
+	-- Der Vergleich zeigt beide Häuser: ein Klick auf ein AH schließt ihn und wechselt zu diesem AH (seit 1.6.1)
 	local houseSeg = W.Seg(bar, { hist.HouseName("faction"), hist.HouseName("neutral") }, function(i)
+		if compare.panel and compare.panel:IsShown() then compare.panel:Hide() end
 		hist:SetHouse((i == 2) and "neutral" or "faction")
 	end, { 96, 96 })
 	houseSeg:SetPoint("LEFT", 0, 0)
