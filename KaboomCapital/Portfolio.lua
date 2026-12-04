@@ -621,11 +621,14 @@ local total = hold.total
 local cost, costVal = 0, 0
 for _, it in ipairs(hold.list) do
 it.share = total > 0 and it.value / total * 100 or nil
-local s = H:Stats(it.id, 168, "faction")
+-- Spalte „Änderung“ folgt dem gewählten Zeitraum (24 Std / 7 Tage / 30 Tage)
+local hours = P.range == 1 and 24 or (P.range == 3 and 720 or 168)
+it.chg = nil
+local s = H:Stats(it.id, hours, "faction")
 if s and s.firstP and s.lastP and s.firstP > 0 and s.firstAt ~= s.lastAt then
 it.chg = (s.lastP - s.firstP) / s.firstP * 100
 elseif FB.AnalyseUI and FB.AnalyseUI.ChangeFor then
-it.chg = FB.AnalyseUI.ChangeFor(it.id, 168, 1)
+it.chg = FB.AnalyseUI.ChangeFor(it.id, hours, 1)
 end
 if it.cost and it.price then cost, costVal = cost + it.cost, costVal + it.value end
 end
@@ -686,6 +689,7 @@ if desc then return x > y end
 return x < y
 end)
 for _, h in ipairs(self.heads) do
+if h.key == "chg" then h.text = self.range == 1 and "24 Std" or (self.range == 3 and "30 Tage" or "7 Tage") end
 local mark = ""
 if h.key == key then mark = desc and " v" or " ^" end
 h.label:SetText(h.text .. mark)

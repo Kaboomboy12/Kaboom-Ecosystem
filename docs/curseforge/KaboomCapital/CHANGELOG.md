@@ -3,6 +3,7 @@
 ## 1.6.0
 
 - Portfolio: Wertentwicklung jetzt auch für die letzten 24 Stunden (Knopf „24 Std“ neben 7 und 30 Tagen), stündlich
+- Die Spalte mit der Preisänderung in der Bestandsliste folgt dem gewählten Zeitraum (24 Std / 7 Tage / 30 Tage)
 
 ## 1.5.2
 
