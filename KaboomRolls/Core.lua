@@ -225,7 +225,13 @@ R:On("CHAT_MSG_LOOT", function(msg) R:ParseLoot(msg) end)
 -- Testwurf: 5 erfundene Spieler, zufällige Wahl (oder gar nicht), Würfe treffen nacheinander ein.
 -- Spielt nur im eigenen Fenster, sendet und würfelt nichts im Spiel.
 ---------------------------------------------------------------------------
-local TEST_ITEMS = { 2059, 6505, 9770, 4197, 1173, 15411, 9394, 2263, 6318, 2236 }
+-- Erfundene epische Beute: fester Name, Qualität und Symbol, ganz ohne Spieldaten
+local TEST_ITEMS = {
+	{ "Klinge des Probewurfs", "Interface\\Icons\\INV_Sword_39" },
+	{ "Helm der falschen Würfel", "Interface\\Icons\\INV_Helmet_08" },
+	{ "Stab des Zufalls", "Interface\\Icons\\INV_Staff_13" },
+	{ "Umhang der Testgruppe", "Interface\\Icons\\INV_Misc_Cape_18" },
+}
 local TEST_PEOPLE = {
 	{ "Brakus", "WARRIOR" }, { "Elwyn", "PRIEST" }, { "Morgana", "MAGE" }, { "Thoral", "HUNTER" }, { "Kira", "ROGUE" },
 	{ "Fenrik", "PALADIN" }, { "Lyssa", "DRUID" }, { "Grimbold", "WARLOCK" }, { "Tamsin", "SHAMAN" },
@@ -234,14 +240,9 @@ local testN = 0
 function R:Test()
 	if not self.db then return end
 	testN = testN + 1
-	local id = TEST_ITEMS[math.random(#TEST_ITEMS)]
-	local name, link, quality = GetItemInfo(id)
-	if not name then Kit.RequestItem(id) end
-	quality = quality or ((math.random(2) == 1) and 2 or 3)
-	if quality < 2 then quality = 2 end
+	local it = TEST_ITEMS[math.random(#TEST_ITEMS)]
 	local d = {
-		rollID = "test" .. testN, test = true, link = link or ("item:" .. id), itemID = id,
-		icon = Kit.ItemIcon(id), quality = quality, name = (name or "Testgegenstand") .. " (Test)", count = 1,
+		rollID = "test" .. testN, test = true, icon = it[2], quality = 4, name = it[1] .. " (Test)", count = 1,
 		at = time(), ends = time() + 12, list = {},
 	}
 	-- 5 zufällige Mitspieler
