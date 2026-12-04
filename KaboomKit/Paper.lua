@@ -405,3 +405,36 @@ function W.PaperTabs(parent, anchor, opts)
 	end
 	return T
 end
+
+---------------------------------------------------------------------------
+-- Durchstreichen wie mit altem, schwarzem Bleistift (seit 0.8.0)
+-- local s = W.PaperStrike(fontString); s:Set(true/false)
+-- Strich (Media/strike.tga, erzeugt mit tools/make-strike.py) liegt über dem Text und ist so lang wie der Text;
+-- jede Zeile nimmt einen anderen Ausschnitt, damit nicht alle Striche gleich aussehen.
+---------------------------------------------------------------------------
+W.STRIKE_TEX = "Interface\\AddOns\\KaboomKit\\Media\\strike"
+local strikeSeed = 0
+function W.PaperStrike(fs)
+	local parent = fs:GetParent()
+	local tex = parent:CreateTexture(nil, "OVERLAY")
+	tex:SetTexture(W.STRIKE_TEX)
+	tex:Hide()
+	strikeSeed = strikeSeed + 1
+	local seed = strikeSeed
+	local S = { tex = tex }
+	function S:Set(on)
+		if not on then tex:Hide() return end
+		local full = fs:GetWidth() or 0
+		local sw = fs:GetStringWidth() or 0
+		local len = math.max(12, math.min(sw, full > 0 and full or sw) + 6)
+		tex:ClearAllPoints()
+		tex:SetPoint("LEFT", fs, "LEFT", -3, -1)
+		tex:SetSize(len, 14)
+		-- Ausschnitt passend zur Länge (Strich bleibt gleich dick), Startpunkt je Zeile verschieden
+		local part = math.min(1, len / 512)
+		local start = ((seed * 0.37) % 1) * (1 - part)
+		tex:SetTexCoord(start, start + part, 0, 1)
+		tex:Show()
+	end
+	return S
+end

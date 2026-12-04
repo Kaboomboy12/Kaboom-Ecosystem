@@ -150,6 +150,7 @@ local function makeRow(list)
 	r.text:SetPoint("LEFT", cb, "RIGHT", 4, 0)
 	r.text:SetPoint("RIGHT", del, "LEFT", -6, 0)
 	r.text:SetWordWrap(false)
+	if W.PaperStrike then r.strike = W.PaperStrike(r.text) end
 	r:SetScript("OnClick", function(self, button)
 		if not self.item then return end
 		if button == "RightButton" then rowMenu(self) else N:ToggleTodo(self.item.i) end
@@ -172,6 +173,7 @@ local function fillRow(r, d)
 	r.text:SetText(e.t)
 	local c = e.done and C.inkSoft or C.ink
 	r.text:SetTextColor(c[1], c[2], c[3])
+	if r.strike then r.strike:Set(e.done and true or false) end
 end
 
 
