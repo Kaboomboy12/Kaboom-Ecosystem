@@ -157,42 +157,25 @@ function W.PaperPlaceholder(edit, text)
 	return p
 end
 
--- Häkchen wie im Questlog (Kästchen "questlog-icon-ticksquare", gelbes Häkchen); Ersatz: Spiel-Kästchen
+-- Häkchen wie in den Spiel-Optionen (UI-CheckBox-Up/-Down/-Highlight/-Check)
 local function pcLabelWidth(self, w)
 	self.label:SetWidth(w)
 	self.label:SetWordWrap(true)
 	self:SetHitRectInsets(0, -math.min(w, self.label:GetStringWidth()) - 6, 0, 0)
 end
 function W.PaperCheck(parent, text, size)
-	size = size or 20
-	local c
-	if hasAtlas("questlog-icon-ticksquare") and hasAtlas("questlog-icon-checkmark-yellow") then
-		c = CreateFrame("CheckButton", nil, parent)
-		c:SetSize(size, size)
-		local n = c:CreateTexture(nil, "ARTWORK")
-		n:SetAtlas("questlog-icon-ticksquare", false)
-		n:SetAllPoints()
-		c:SetNormalTexture(n)
-		local h = c:CreateTexture(nil, "HIGHLIGHT")
-		h:SetAtlas("questlog-icon-ticksquare", false)
-		h:SetAllPoints()
-		h:SetBlendMode("ADD")
-		h:SetAlpha(0.35)
-		local m = c:CreateTexture(nil, "OVERLAY")
-		m:SetAtlas("questlog-icon-checkmark-yellow", false)
-		m:SetPoint("CENTER", 1, 1)
-		m:SetSize(size * 0.9, size * 0.9)
-		c:SetCheckedTexture(m)
-	else
-		c = W.NewFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-		c:SetSize(size + 4, size + 4)
-		if c.text then c.text:SetText("") end
-		if c.Text then c.Text:SetText("") end
-	end
+	size = size or 24
+	local c = CreateFrame("CheckButton", nil, parent)
+	c:SetSize(size, size)
+	c:SetNormalTexture("Interface\\Buttons\\UI-CheckBox-Up")
+	c:SetPushedTexture("Interface\\Buttons\\UI-CheckBox-Down")
+	c:SetHighlightTexture("Interface\\Buttons\\UI-CheckBox-Highlight", "ADD")
+	c:SetCheckedTexture("Interface\\Buttons\\UI-CheckBox-Check")
+	c:SetDisabledCheckedTexture("Interface\\Buttons\\UI-CheckBox-Check-Disabled")
 	c.label = W.PaperText(c, text or "")
 	c.label:SetJustifyH("LEFT")
 	c.label:SetJustifyV("MIDDLE")
-	c.label:SetPoint("LEFT", c, "RIGHT", 4, 0)
+	c.label:SetPoint("LEFT", c, "RIGHT", 2, 0)
 	c.label:SetWordWrap(false)
 	c:SetHitRectInsets(0, -(c.label:GetStringWidth() + 6), 0, 0)
 	c.SetLabelWidth = pcLabelWidth

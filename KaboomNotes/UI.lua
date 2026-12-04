@@ -1,17 +1,20 @@
--- Kaboom Notizen: Fenster mit Notizzettel (Pergament), Aufgabenliste und freiem Text
+-- Kaboom Notizen: Fenster mit To-do-Listen und Notizen auf Pergament (Stil der Quest-Details)
+-- Reiter: To-dos (mehrere Listen), Notizen (mehrere Notizen), Einstellungen
 local Kit = KaboomKit
 local W = Kit.W
 local C = W.C
 local N = KaboomNotes
 
 local ROW_H = 26
+local TOP_H = 40
+local BAND_H = 92
 
-local ui = {}
-local layout -- weiter unten belegt
-local editing -- Nummer der Aufgabe, die gerade im Eingabefeld geändert wird
+local ui = { todo = {}, note = {} }
+local editing -- Nummer der Aufgabe, die gerade in der Eingabezeile geändert wird
+local refreshTodo, refreshNote
 
 ---------------------------------------------------------------------------
--- Namen abfragen (Blizzard-Dialog mit Eingabefeld)
+-- Dialoge (Blizzard-Fenster mit Eingabefeld bzw. Ja/Nein)
 ---------------------------------------------------------------------------
 StaticPopupDialogs.KABOOMNOTES_NAME = {
 	text = "%s",
@@ -39,20 +42,23 @@ StaticPopupDialogs.KABOOMNOTES_NAME = {
 	timeout = 0, whileDead = 1, hideOnEscape = 1, preferredIndex = 3,
 }
 StaticPopupDialogs.KABOOMNOTES_DELETE = {
-	text = "Zettel \"%s\" mit allen Aufgaben und Text löschen?",
+	text = "\"%s\" löschen?",
 	button1 = YES,
 	button2 = NO,
-	OnAccept = function() N:DeleteSheet() end,
+	OnAccept = function(self, data) if data then N.Call("Löschen", data) end end,
 	timeout = 0, whileDead = 1, hideOnEscape = 1, preferredIndex = 3,
 }
 local function askName(title, default, fn)
 	StaticPopup_Show("KABOOMNOTES_NAME", title, nil, { default = default, fn = fn })
 end
+local function askDelete(name, fn)
+	StaticPopup_Show("KABOOMNOTES_DELETE", name, nil, fn)
+end
 
 ---------------------------------------------------------------------------
--- Aufklappliste der Zettel
+-- Aufklapplisten oben (Liste bzw. Notiz wählen, neu, umbenennen, löschen)
 ---------------------------------------------------------------------------
-local function sheetMenu(anchor)
+local function todoMenu(anchor)
 	W.Menu(anchor, function()
 		local list = {}
 		for i, s in ipairs(N:Sheets()) do
@@ -64,34 +70,69 @@ local function sheetMenu(anchor)
 				onClick = function() N:Select(i) end,
 			}
 		end
-		list[#list + 1] = { text = "|cff40ff40+|r Neuer Zettel …", onClick = function()
-			askName("Name für den neuen Zettel:", "", function(t) N:NewSheet(strtrim(t or "")) end)
+		list[#list + 1] = { text = "|cff40ff40+|r Neue To-do-Liste …", onClick = function()
+			askName("Name der neuen To-do-Liste:", "", function(t) N:NewSheet(strtrim(t or "")) end)
 		end }
-		list[#list + 1] = { text = "Zettel umbenennen …", onClick = function()
-			askName("Neuer Name für den Zettel:", N:Current().name, function(t) N:RenameSheet(t) end)
+		list[#list + 1] = { text = "Umbenennen …", onClick = function()
+			askName("Neuer Name der Liste:", N:Current().name, function(t) N:RenameSheet(t) end)
 		end }
-		list[#list + 1] = { text = "|cffff6060Zettel löschen …|r", onClick = function()
-			StaticPopup_Show("KABOOMNOTES_DELETE", N:Current().name)
+		list[#list + 1] = { text = "|cffff6060Liste löschen …|r", onClick = function()
+			askDelete(N:Current().name, function() N:DeleteSheet() end)
 		end }
 		return list
 	end)
 end
 
+local function noteMenu(anchor)
+	W.Menu(anchor, function()
+		local list = {}
+		for i, n in ipairs(N:Notes()) do
+			list[#list + 1] = { text = n.name, checked = i == N.db.curNote, onClick = function() N:SelectNote(i) end }
+		end
+		list[#list + 1] = { text = "|cff40ff40+|r Neue Notiz …", onClick = function()
+			askName("Name der neuen Notiz:", "", function(t) N:NewNote(strtrim(t or "")) end)
+		end }
+		list[#list + 1] = { text = "Umbenennen …", onClick = function()
+			askName("Neuer Name der Notiz:", N:CurrentNote().name, function(t) N:RenameNote(t) end)
+		end }
+		list[#list + 1] = { text = "|cffff6060Notiz löschen …|r", onClick = function()
+			askDelete(N:CurrentNote().name, function() N:DeleteNote() end)
+		end }
+		return list
+	end)
+end
+
+-- Kopfleiste: Auswahlknopf (Name der Liste/Notiz) links, "+ Neu" rechts
+local function makeTop(paper, menu, tipTitle, tipText, newText, onNew)
+	local top = W.PaperTop(paper, TOP_H)
+	local pick = W.Button(top, "", 160, 22)
+	pick:SetPoint("LEFT", 10, 2)
+	pick:SetScript("OnClick", function(self) menu(self) end)
+	W.Tip(pick, tipTitle, tipText)
+	local new = W.Button(top, newText, 70, 22)
+	new:SetPoint("RIGHT", -10, 2)
+	new:SetScript("OnClick", onNew)
+	return top, pick
+end
+
 ---------------------------------------------------------------------------
 -- Aufgaben-Zeilen
 ---------------------------------------------------------------------------
+local PH_NEW = "Neue Aufgabe eintippen und Enter drücken"
+local PH_EDIT = "Aufgabe ändern, Enter speichert, Esc bricht ab"
+
 local function startEdit(i)
 	local e = N:Current().todos[i]
 	if not e then return end
 	editing = i
+	ui.todo.placeholder:SetText(PH_EDIT)
 	ui.input:SetText(e.t)
 	ui.input:SetFocus()
 	ui.input:HighlightText()
-	ui.add:SetText("Ändern")
 end
 local function stopEdit()
 	editing = nil
-	ui.add:SetText("Hinzufügen")
+	if ui.todo.placeholder then ui.todo.placeholder:SetText(PH_NEW) end
 end
 
 local function rowMenu(row)
@@ -111,8 +152,8 @@ local function makeRow(list)
 	local hl = r:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetAllPoints()
 	hl:SetColorTexture(0.45, 0.3, 0.1, 0.12)
-	local cb = W.PaperCheck(r, "", 18)
-	cb:SetPoint("LEFT", 2, 0)
+	local cb = W.PaperCheck(r, "", 22)
+	cb:SetPoint("LEFT", 0, 0)
 	cb:SetScript("OnClick", function()
 		if r.item then N:ToggleTodo(r.item.i) end
 	end)
@@ -122,7 +163,7 @@ local function makeRow(list)
 	del:SetScript("OnClick", function() if r.item then N:DeleteTodo(r.item.i) end end)
 	r.text = W.PaperText(r, "")
 	r.text:SetJustifyV("MIDDLE")
-	r.text:SetPoint("LEFT", cb, "RIGHT", 6, 0)
+	r.text:SetPoint("LEFT", cb, "RIGHT", 4, 0)
 	r.text:SetPoint("RIGHT", del, "LEFT", -6, 0)
 	r.text:SetWordWrap(false)
 	r:SetScript("OnClick", function(self, button)
@@ -149,143 +190,127 @@ local function fillRow(r, d)
 	r.text:SetTextColor(c[1], c[2], c[3])
 end
 
+
 ---------------------------------------------------------------------------
--- Seite "Zettel"
+-- Reiter "To-dos"
 ---------------------------------------------------------------------------
-local function refresh()
-	if not ui.list then return end
+function refreshTodo()
+	local t = ui.todo
+	if not t.list then return end
 	local s = N:Current()
 	local data, open, done = {}, 0, 0
 	for i, e in ipairs(s.todos) do
 		if e.done then done = done + 1 else open = open + 1 end
 		if not (e.done and N.opt.hideDone) then data[#data + 1] = { e = e, i = i } end
 	end
-	ui.list:SetData(data)
-	ui.empty:SetShown(#data == 0)
-	ui.empty:SetText(#s.todos == 0 and "Noch keine Aufgaben." or "Alles erledigt.")
-	if not ui.text:HasFocus() and ui.text:GetText() ~= (s.text or "") then ui.text:SetText(s.text or "") end
-	ui.band.text:SetText(string.format("Offen: %d     Erledigt: %d", open, done))
-	layout()
-	ui.title:SetText(s.name)
-	ui.clear:SetEnabled(done > 0)
-	ui.hide:SetChecked(N.opt.hideDone)
-	if ui.sheetBtn then ui.sheetBtn:SetText("Zettel: " .. s.name) end
+	t.list:SetData(data)
+	t.empty:SetShown(#data == 0)
+	t.empty:SetText(#s.todos == 0 and "Noch keine Aufgaben." or "Alles erledigt.")
+	t.band.text:SetText(string.format("Offen: %d     Erledigt: %d", open, done))
+	t.clear:SetEnabled(done > 0)
+	t.hide:SetChecked(N.opt.hideDone)
+	t.pick:SetText(s.name)
 	local allOpen = N:Counts()
-	ui.win:SetStatus(allOpen > 0 and string.format("|cffffd100%d offen|r (alle Zettel)", allOpen) or "")
+	ui.win:SetStatus(allOpen > 0 and string.format("|cffffd100%d offen|r (alle Listen)", allOpen) or "")
 end
-N.Refresh = refresh
+N.Refresh = function() refreshTodo() refreshNote() end
 
-local BAND_H = 92
-local TOP_H = 40
-
--- Aufgabenliste so hoch wie nötig (höchstens so, dass für Notizen noch Platz bleibt)
-function layout()
-	if not ui.list then return end
-	local h = ui.paper:GetHeight() or 0
-	local used = TOP_H + 34 + 32 + 30 + BAND_H + 80 -- Kopf, Titel, Eingabe, "Notizen", Leiste, Mindestplatz Notizen
-	local rows = math.max(1, #(ui.list.data or {}))
-	local want = rows * ROW_H + 4
-	ui.list:SetHeight(math.max(ROW_H + 4, math.min(want, h - used)))
-end
-
-local function buildSheet(p, win)
+local function buildTodo(p, win)
 	ui.win = win
+	local t = ui.todo
 	local paper = W.Paper(p)
 	paper:SetAllPoints()
-	ui.paper = paper
+	t.top, t.pick = makeTop(paper, todoMenu, "To-do-Liste wählen",
+		"Mehrere Listen, z. B. eine je Charakter oder Thema. Hier wechseln, umbenennen oder löschen.",
+		"+ Neu", function()
+			askName("Name der neuen To-do-Liste:", "", function(x) N:NewSheet(strtrim(x or "")) end)
+		end)
 
-	-- Kopfleiste wie hinter "Zurück": Zettel wählen
-	local top = W.PaperTop(paper, TOP_H)
-	local sheetBtn = W.Button(top, "Zettel: Allgemein", 150, 22)
-	sheetBtn:SetPoint("LEFT", 10, 2)
-	sheetBtn:SetScript("OnClick", function(self) sheetMenu(self) end)
-	W.Tip(sheetBtn, "Zettel wählen", "Mehrere Zettel, z. B. einen je Charakter oder Thema. Hier wechseln, neu anlegen, umbenennen oder löschen.")
-	ui.sheetBtn = sheetBtn
-
-	-- Titel = Name des Zettels (wie der Questname)
-	local title = W.PaperTitle(paper, "")
-	title:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 14, -10)
-	title:SetPoint("RIGHT", paper, "RIGHT", -14, 0)
-	title:SetWordWrap(false)
-	ui.title = title
-
-	-- Eingabe neue Aufgabe (eine Schreiblinie, kein Kasten)
-	local add = W.Button(paper, "Hinzufügen", 96, 22)
-	add:SetPoint("TOPRIGHT", top, "BOTTOMRIGHT", -14, -40)
-	ui.add = add
+	-- eine Eingabezeile: tippen, Enter
 	local input = W.PaperInput(paper, 200, 200)
-	input:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
-	input:SetPoint("RIGHT", add, "LEFT", -10, 0)
-	W.PaperPlaceholder(input, "Neue Aufgabe eintippen, Enter …")
+	input:SetPoint("TOPLEFT", t.top, "BOTTOMLEFT", 14, -10)
+	input:SetPoint("RIGHT", paper, "RIGHT", -14, 0)
+	t.placeholder = W.PaperPlaceholder(input, PH_NEW)
 	ui.input = input
-	local function submit()
-		local t = input:GetText()
+	input:SetScript("OnEnterPressed", function(self)
+		local x = self:GetText()
 		if editing then
-			N:SetTodo(editing, t)
+			N:SetTodo(editing, x)
 			stopEdit()
-			input:SetText("")
-			input:ClearFocus()
-		elseif strtrim(t) ~= "" then
-			N:AddTodo(t)
-			input:SetText("")
+			self:SetText("")
+			self:ClearFocus()
+		elseif strtrim(x) ~= "" then
+			N:AddTodo(x)
+			self:SetText("")
 		end
-	end
-	input:SetScript("OnEnterPressed", submit)
+	end)
 	input:SetScript("OnEscapePressed", function(self)
 		if editing then stopEdit() self:SetText("") end
 		self:ClearFocus()
 	end)
-	add:SetScript("OnClick", submit)
-
-	-- Aufgabenliste (Höhe passt sich an, siehe layout)
-	local list = W.List(paper, ROW_H, makeRow, fillRow)
-	list:SetPoint("TOPLEFT", input, "BOTTOMLEFT", -4, -8)
-	list:SetPoint("RIGHT", paper, "RIGHT", -12, 0)
-	list:SetHeight(ROW_H + 4)
-	ui.list = list
-	local empty = W.PaperText(paper, "Noch keine Aufgaben.", true)
-	empty:SetPoint("TOPLEFT", list, "TOPLEFT", 4, -5)
-	empty:SetPoint("RIGHT", list, "RIGHT", -4, 0)
-	ui.empty = empty
-
-	-- Überschrift "Notizen" wie "Beschreibung"
-	local head = W.PaperTitle(paper, "Notizen")
-	head:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 4, -12)
-	ui.split = head
 
 	-- Leiste unten wie "Belohnungen"
 	local band = W.PaperBand(paper, BAND_H, "Fortschritt")
-	ui.band = band
+	t.band = band
 	local clear = W.Button(band, "Erledigte löschen", 120, 22)
 	clear:SetPoint("BOTTOMRIGHT", -10, 10)
 	clear:SetScript("OnClick", function() N:ClearDone() end)
-	ui.clear = clear
-	local hide = W.PaperCheck(band, "Erledigte ausblenden", 18)
-	hide:SetPoint("BOTTOMLEFT", 12, 12)
+	t.clear = clear
+	local hide = W.PaperCheck(band, "Erledigte ausblenden", 22)
+	hide:SetPoint("BOTTOMLEFT", 10, 10)
 	W.Ink(hide.label, C.bandText)
 	hide:SetScript("OnClick", function(self)
 		N.opt.hideDone = self:GetChecked() and true or false
-		refresh()
+		refreshTodo()
 	end)
-	ui.hide = hide
+	t.hide = hide
 
-	-- Freier Text (Mausrad blättert)
-	local scroll, text = W.PaperNote(paper, 4000)
-	scroll:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -6)
-	scroll:SetPoint("BOTTOMRIGHT", band, "TOPRIGHT", -14, 8)
+	-- Aufgaben füllen den Platz bis zur Leiste
+	local list = W.List(paper, ROW_H, makeRow, fillRow)
+	list:SetPoint("TOPLEFT", input, "BOTTOMLEFT", -4, -8)
+	list:SetPoint("BOTTOMRIGHT", band, "TOPRIGHT", -12, 6)
+	t.list = list
+	local empty = W.PaperText(paper, "", true)
+	empty:SetPoint("TOPLEFT", list, "TOPLEFT", 4, -5)
+	empty:SetPoint("RIGHT", list, "RIGHT", -4, 0)
+	t.empty = empty
+end
+
+---------------------------------------------------------------------------
+-- Reiter "Notizen"
+---------------------------------------------------------------------------
+function refreshNote()
+	local t = ui.note
+	if not t.text then return end
+	local n = N:CurrentNote()
+	if not t.text:HasFocus() and t.text:GetText() ~= (n.text or "") then t.text:SetText(n.text or "") end
+	t.pick:SetText(n.name)
+	t.hintCheck()
+end
+
+local function buildNote(p, win)
+	ui.win = win
+	local t = ui.note
+	local paper = W.Paper(p)
+	paper:SetAllPoints()
+	t.top, t.pick = makeTop(paper, noteMenu, "Notiz wählen",
+		"Mehrere Notizen, z. B. Einkaufsliste, Routen oder Ideen. Hier wechseln, umbenennen oder löschen.",
+		"+ Neu", function()
+			askName("Name der neuen Notiz:", "", function(x) N:NewNote(strtrim(x or "")) end)
+		end)
+	local scroll, text = W.PaperNote(paper, 8000)
+	scroll:SetPoint("TOPLEFT", t.top, "BOTTOMLEFT", 14, -10)
+	scroll:SetPoint("BOTTOMRIGHT", paper, "BOTTOMRIGHT", -14, 12)
 	text:SetScript("OnTextChanged", function(self, user)
-		if user then N:Current().text = self:GetText() end
+		if user then N:CurrentNote().text = self:GetText() end
 	end)
-	ui.text = text
+	t.text = text
 	local hint = W.PaperText(paper, "Hier frei schreiben …", true)
 	hint:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, 0)
-	local function hintCheck() hint:SetShown(not text:HasFocus() and text:GetText() == "") end
-	text:HookScript("OnTextChanged", hintCheck)
-	text:HookScript("OnEditFocusGained", hintCheck)
-	text:HookScript("OnEditFocusLost", hintCheck)
-
-	paper:SetScript("OnSizeChanged", layout)
-	layout()
+	function t.hintCheck() hint:SetShown(not text:HasFocus() and text:GetText() == "") end
+	text:HookScript("OnTextChanged", t.hintCheck)
+	text:HookScript("OnEditFocusGained", t.hintCheck)
+	text:HookScript("OnEditFocusLost", t.hintCheck)
 end
 
 ---------------------------------------------------------------------------
@@ -294,7 +319,7 @@ end
 local OPTS = {
 	{ key = "onLogin", text = "Beim Einloggen öffnen" },
 	{ key = "onRest", text = "Im Gasthaus oder in einer Hauptstadt öffnen" },
-	{ key = "onlyFilled", text = "Nur öffnen, wenn etwas auf den Zetteln steht" },
+	{ key = "onlyFilled", text = "Nur öffnen, wenn offene Aufgaben oder Notizen da sind" },
 	{ key = "button", text = "Schriftrolle an der Minikarte zeigen", apply = function() N:MakeButton() end },
 }
 local checks = {}
@@ -303,7 +328,7 @@ local function buildOptions(p)
 	paper:SetAllPoints()
 	local title = W.PaperTitle(paper, "Erinnerung", true)
 	title:SetPoint("TOPLEFT", 16, -12)
-	local intro = W.PaperText(paper, "Wann sich der Zettel von selbst öffnet, damit du siehst, was noch zu tun ist.")
+	local intro = W.PaperText(paper, "Wann sich das Fenster von selbst öffnet, damit du siehst, was noch zu tun ist.")
 	intro:SetPoint("TOPLEFT", 16, -38)
 	intro:SetPoint("RIGHT", -16, 0)
 	local prev, first = intro, nil
@@ -311,7 +336,7 @@ local function buildOptions(p)
 		local c = W.PaperCheck(paper, o.text)
 		if first then
 			-- unter den (evtl. umgebrochenen) Text der vorigen Zeile, links bündig
-			c:SetPoint("TOPLEFT", prev.label, "BOTTOMLEFT", -24, -8)
+			c:SetPoint("TOPLEFT", prev.label, "BOTTOMLEFT", -26, -6)
 		else
 			c:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", -2, -8)
 			first = c
@@ -324,8 +349,8 @@ local function buildOptions(p)
 		prev = c
 	end
 	local help = W.PaperTitle(paper, "Bedienung")
-	help:SetPoint("TOPLEFT", prev.label, "BOTTOMLEFT", -22, -16)
-	local note = W.PaperText(paper, "Die Zettel gelten für alle deine Charaktere.\nSchnell notieren: /notiz Text\nFenster öffnen: /notiz oder Klick auf die Schriftrolle.\nDie Schriftrolle lässt sich mit der Maus um die Minikarte ziehen.")
+	help:SetPoint("TOPLEFT", prev.label, "BOTTOMLEFT", -24, -16)
+	local note = W.PaperText(paper, "To-do-Listen und Notizen gelten für alle deine Charaktere.\nSchnell eine Aufgabe notieren: /notiz Text\nFenster öffnen: /notiz oder Klick auf die Schriftrolle.\nDie Schriftrolle lässt sich mit der Maus um die Minikarte ziehen.")
 	note:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -6)
 	note:SetPoint("RIGHT", -16, 0)
 	local reset = W.Button(paper, "Schriftrolle zurücksetzen", 170, 22)
@@ -340,6 +365,7 @@ local function buildOptions(p)
 	end)
 end
 
+
 ---------------------------------------------------------------------------
 -- Fenster
 ---------------------------------------------------------------------------
@@ -350,26 +376,31 @@ local win = Kit.NewWindow(N, {
 	w = 400, h = 540, minW = 340, minH = 420,
 	store = function() return N.db and N.db.window end,
 })
-win:AddPage("Zettel", buildSheet, function(full) if full then refresh() end end)
+win:AddPage("To-dos", buildTodo, function(full) if full then refreshTodo() end end)
+win:AddPage("Notizen", buildNote, function(full) if full then refreshNote() end end)
 win:AddPage("Einstellungen", buildOptions, nil, function()
 	for key, c in pairs(checks) do c:SetChecked(N.opt[key] and true or false) end
 end)
 N.win = win
 
 N:Listen("CHANGED", function()
-	if editing then stopEdit() ui.input:SetText("") end
-	if win:IsShown() then refresh() end
+	if editing then stopEdit() if ui.input then ui.input:SetText("") end end
+	if win:IsShown() then
+		refreshTodo()
+		refreshNote()
+	end
 end)
 
 function N:Toggle()
 	if not self.db then return end
 	win:Toggle()
 end
+-- Erinnerung: zeigt die To-dos, wenn welche offen sind, sonst die Notizen
 function N:Show(why)
 	if not self.db then return end
-	win:Show("Zettel")
+	local open = self:Counts()
+	win:Show(open > 0 and "To-dos" or (why and "Notizen") or nil)
 	if why then
-		local open = self:Counts()
 		local where = why == "rest" and "Ruhegebiet betreten" or "Willkommen zurück"
 		win:SetStatus(string.format("|cffffd100%s|r · %d offen", where, open))
 	end

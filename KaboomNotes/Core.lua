@@ -19,8 +19,9 @@ local OPT_DEFAULTS = {
 }
 
 ---------------------------------------------------------------------------
--- Zettel
--- db.sheets[i] = { name, todos = { { t = "Text", done = true|nil } }, text = "" }
+-- To-do-Listen und Notizen (getrennt, seit 0.4.0)
+-- db.sheets[i] = { name, todos = { { t = "Text", done = true|nil } } }   (To-do-Listen, aktuelle: db.cur)
+-- db.notes[i]  = { name, text }                                           (Notizen, aktuelle: db.curNote)
 ---------------------------------------------------------------------------
 function N:Sheets() return self.db.sheets end
 function N:Current()
@@ -36,7 +37,7 @@ function N:Select(i)
 end
 function N:NewSheet(name)
 	local s = self.db.sheets
-	s[#s + 1] = { name = (name and name ~= "") and name or ("Zettel " .. (#s + 1)), todos = {}, text = "" }
+	s[#s + 1] = { name = (name and name ~= "") and name or ("To-do " .. (#s + 1)), todos = {} }
 	self.db.cur = #s
 	self:Fire("CHANGED")
 end
@@ -49,8 +50,41 @@ end
 function N:DeleteSheet()
 	local s = self.db.sheets
 	table.remove(s, self.db.cur)
-	if #s == 0 then s[1] = { name = "Allgemein", todos = {}, text = "" } end
+	if #s == 0 then s[1] = { name = "Allgemein To-do", todos = {} } end
 	self.db.cur = math.min(self.db.cur, #s)
+	self:Fire("CHANGED")
+end
+
+-- Notizen
+function N:Notes() return self.db.notes end
+function N:CurrentNote()
+	local n = self.db.notes
+	if not n[self.db.curNote] then self.db.curNote = 1 end
+	return n[self.db.curNote]
+end
+function N:SelectNote(i)
+	if self.db.notes[i] then
+		self.db.curNote = i
+		self:Fire("CHANGED")
+	end
+end
+function N:NewNote(name)
+	local n = self.db.notes
+	n[#n + 1] = { name = (name and name ~= "") and name or ("Notiz " .. (#n + 1)), text = "" }
+	self.db.curNote = #n
+	self:Fire("CHANGED")
+end
+function N:RenameNote(name)
+	if name and strtrim(name) ~= "" then
+		self:CurrentNote().name = strtrim(name)
+		self:Fire("CHANGED")
+	end
+end
+function N:DeleteNote()
+	local n = self.db.notes
+	table.remove(n, self.db.curNote)
+	if #n == 0 then n[1] = { name = "Allgemein", text = "" } end
+	self.db.curNote = math.min(self.db.curNote, #n)
 	self:Fire("CHANGED")
 end
 
@@ -101,7 +135,9 @@ function N:Counts()
 		for _, e in ipairs(s.todos) do
 			if not e.done then open = open + 1 end
 		end
-		if strtrim(s.text or "") ~= "" then filled = true end
+	end
+	for _, n in ipairs(self.db.notes) do
+		if strtrim(n.text or "") ~= "" then filled = true end
 	end
 	return open, filled or open > 0
 end
@@ -142,14 +178,27 @@ N:On("ADDON_LOADED", function(name)
 	if name ~= ADDON then return end
 	KaboomNotesDB = KaboomNotesDB or {}
 	local db = KaboomNotesDB
-	db.version = 1
 	db.opt = db.opt or {}
 	for k, v in pairs(OPT_DEFAULTS) do
 		if db.opt[k] == nil then db.opt[k] = v end
 	end
 	db.sheets = db.sheets or {}
-	if #db.sheets == 0 then db.sheets[1] = { name = "Allgemein", todos = {}, text = "" } end
+	db.notes = db.notes or {}
+	-- 0.4.0: freier Text der Zettel wird zu eigenen Notizen, "Allgemein" heißt "Allgemein To-do"
+	if (db.version or 1) < 2 then
+		for _, sh in ipairs(db.sheets) do
+			if strtrim(sh.text or "") ~= "" then
+				db.notes[#db.notes + 1] = { name = sh.name == "Allgemein" and "Allgemein" or sh.name, text = sh.text }
+			end
+			sh.text = nil
+			if sh.name == "Allgemein" then sh.name = "Allgemein To-do" end
+		end
+	end
+	db.version = 2
+	if #db.sheets == 0 then db.sheets[1] = { name = "Allgemein To-do", todos = {} } end
+	if #db.notes == 0 then db.notes[1] = { name = "Allgemein", text = "" } end
 	db.cur = db.cur or 1
+	db.curNote = db.curNote or 1
 	db.window = db.window or {}
 	db.minimap = db.minimap or {}
 	N.db, N.opt = db, db.opt
