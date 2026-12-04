@@ -202,6 +202,10 @@ function R:Menu(anchor)
 		onClick = function() self:SetButton(not self.opt.button) end,
 	}
 	entries[#entries + 1] = {
+		text = "Testwurf (5 erfundene Spieler)",
+		onClick = function() self:Test() end,
+	}
+	entries[#entries + 1] = {
 		text = "Alle Runden löschen",
 		onClick = function() wipe(self.db.drops) cur = 1 self:Fire("CHANGED") end,
 	}
