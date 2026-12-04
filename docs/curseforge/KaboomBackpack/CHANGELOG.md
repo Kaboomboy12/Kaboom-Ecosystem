@@ -1,5 +1,11 @@
 # Kaboom Abenteuerrucksack – Änderungen
 
+## 0.4.0
+
+- Auswahlfenster „Was kommt mit?“: alle üblichen Raid-Verbrauchsgüter als Symbole mit Tooltip, auch die neuen aus Forever (Natur-Fläschchen, neue Elixiere, Tränke und Essen); Klick = mitnehmen. Öffnet sich bei jeder neuen Liste und über „Vorschläge“
+- Was du öfter einpackst und nicht vorgeschlagen wird, kommt unter „Oft mitgenommen“ dazu
+- Vorschläge beim Tippen zeigen immer den Namen (nie mehr „item:123“)
+
 ## 0.3.1
 
 - Vorschläge beim Tippen ruckeln nicht mehr: erst ab 5 Buchstaben, erst wenn kurz Ruhe ist, Namensliste wird einmal (verteilt) vorbereitet, keine Nachladeflut mehr
