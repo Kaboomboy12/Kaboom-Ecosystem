@@ -1,5 +1,9 @@
 # Kaboom Capital – Änderungen
 
+## 1.5.1
+
+- Kern, Verlauf, Scanner, Tooltip und Käufe/Verkäufe von Grund auf neu geschrieben (gleiche Funktion, gleiche gespeicherte Daten)
+
 ## 1.5.0 – erste Veröffentlichung
 
 - Auktionshaus-Analyse: Preis- und Bestandsverlauf (Stunden 32 Tage, danach Tage bis 400 Tage)
