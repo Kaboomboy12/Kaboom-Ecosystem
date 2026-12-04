@@ -12,9 +12,10 @@ Familie von WoW-Addons im selben Look. Grundlage ist der Baukasten aus Kaboom Ca
 
 ## KaboomKit (Baukasten)
 - Globale Tabelle `KaboomKit` (in den Dateien `local Kit = KaboomKit`), SavedVariables `KaboomKitDB` (opt.style, opt.fontScale, errors, window)
-- Ladereihenfolge: Core → Widgets → Window → Hub
+- Ladereihenfolge: Core → Widgets → Window → Paper → Hub
 - `Kit.NewAddon(name, { title, desc, icon, open })` → Objekt mit `On`, `Listen`, `Fire`, `Print`, `Call`, `SafeUpdate`; Fehler landen unter dem Addon-Namen in der gemeinsamen Fehlerliste
-- `Kit.W` = Widgets (Label, Box, Button, Input, MoneyInput, Check, Seg, Tip, List, Menu, Chart, AcceptLinks), Farben in `Kit.W.C`
+- `Kit.W` = Widgets (Label, Box, Button, Input, MoneyInput, Check, Seg, Tip, List, Menu, Chart, AcceptLinks, MinimapButton), Farben in `Kit.W.C`
+- Pergament im Quest-Stil (Paper.lua): `W.Paper`, `W.PaperTitle` (QuestTitleFont), `W.PaperText` (QuestFont), `W.PaperInput`, `W.PaperPlaceholder`, `W.PaperCheck`, `W.PaperRule`, `W.PaperBand` (Leiste wie „Belohnungen“), `W.PaperNote` (mehrzeiliger Text, Mausrad); Tinte `C.ink`, `C.inkTitle`, `C.inkSoft`
 - `Kit.NewWindow(A, opts)` = Hauptfenster mit Reitern (Klassisch/Modern), `:AddPage`, `:Show`, `:Toggle`, `:BarAdd`, `:SetStatus`
 - Preise: Quellen melden sich mit `Kit.RegisterPriceSource(name, fn, prio)`, alle anderen fragen `Kit.Price(itemID)`
 - Chatbefehle: `/kaboom`, `/kaboom fehler`, `/kaboom fehler leer`
