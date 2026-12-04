@@ -3,7 +3,7 @@
 ## Notes: Notizzettel an der Minikarte: Aufgaben zum Abhaken und freier Text. Öffnet sich beim Einloggen und im Gasthaus/in der Stadt als Erinnerung. |cffff8040Benötigt: Kaboom Kit.|r
 ## Author: Kaboomboy12
 ## Category: Kaboom
-## Version: 0.7.1
+## Version: 0.8.0
 ## Dependencies: KaboomKit
 ## SavedVariables: KaboomNotesDB
 
