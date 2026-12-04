@@ -1,5 +1,11 @@
 # Kaboom Abenteuerrucksack – Änderungen
 
+## 0.5.0
+
+- Rucksäcke (Listen) als Register rechts am Fenster, wie bei Kaboom Notizen; „+ Neuer Rucksack“ unten
+- Motiv je Rucksack aus bekannten Taschen wählbar (Rechtsklick aufs Register oder Klick oben auf den Namen → „Rucksack-Motiv wählen“)
+- Spaltenüberschriften stehen jetzt genau über den Zahlen (Packliste und Einkaufen)
+
 ## 0.4.0
 
 - Auswahlfenster „Was kommt mit?“: alle üblichen Raid-Verbrauchsgüter als Symbole mit Tooltip, auch die neuen aus Forever (Natur-Fläschchen, neue Elixiere, Tränke und Essen); Klick = mitnehmen. Öffnet sich bei jeder neuen Liste und über „Vorschläge“

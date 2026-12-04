@@ -50,3 +50,30 @@ for _, cat in ipairs(B.CATALOG) do
 	B.CATS[#B.CATS + 1] = cat.name
 	for _, id in ipairs(cat.items) do B.CAT_OF[id] = cat end
 end
+
+-- Rucksack-Motive für die Register (seit 0.5.0): bekannte Taschen aus dem Spiel.
+-- Bild kommt per Gegenstandsnummer aus dem Spiel; tex = Ersatzbild, falls das Spiel die Nummer nicht kennt.
+B.BAGS = {
+	{ id = 4500,  name = "Reiserucksack",                   tex = "Interface\\Icons\\INV_Misc_Bag_08" },
+	{ id = 3914,  name = "Gesellenrucksack",                tex = "Interface\\Icons\\INV_Misc_Bag_09" },
+	{ id = 17966, name = "Onyxias Rucksack",                tex = "Interface\\Icons\\INV_Misc_Bag_10" },
+	{ id = 14156, name = "Bodenlose Tasche",                tex = "Interface\\Icons\\INV_Misc_Bag_10_Black" },
+	{ id = 14155, name = "Mondstofftasche",                 tex = "Interface\\Icons\\INV_Misc_Bag_10_Blue" },
+	{ id = 14046, name = "Runenstofftasche",                tex = "Interface\\Icons\\INV_Misc_Bag_10_Green" },
+	{ id = 21342, name = "Kernteufelsstofftasche",          tex = "Interface\\Icons\\INV_Misc_Bag_10_Red" },
+	{ id = 21341, name = "Teufelsstofftasche",              tex = "Interface\\Icons\\INV_Misc_Bag_11" },
+	{ id = 22252, name = "Cenarius' Ranzen",                tex = "Interface\\Icons\\INV_Misc_Bag_12" },
+	{ id = 22249, name = "Große Verzauberungstasche",       tex = "Interface\\Icons\\INV_Misc_Bag_13" },
+	{ id = 22248, name = "Verzauberte Runenstofftasche",    tex = "Interface\\Icons\\INV_Misc_Bag_14" },
+	{ id = 19914, name = "Pantherfellsack",                 tex = "Interface\\Icons\\INV_Misc_Bag_15" },
+	{ id = 10050, name = "Magiestofftasche",                tex = "Interface\\Icons\\INV_Misc_Bag_16" },
+	{ id = 5765,  name = "Schwarzer Seidenrucksack",        tex = "Interface\\Icons\\INV_Misc_Bag_17" },
+	{ id = 4245,  name = "Kleiner Seidenrucksack",          tex = "Interface\\Icons\\INV_Misc_Bag_18" },
+	{ id = 4241,  name = "Grüne Wolltasche",                tex = "Interface\\Icons\\INV_Misc_Bag_19" },
+	{ id = 4238,  name = "Leinentasche",                    tex = "Interface\\Icons\\INV_Misc_Bag_20" },
+	{ id = 4499,  name = "Riesiger brauner Sack",           tex = "Interface\\Icons\\INV_Misc_Bag_21" },
+	{ id = 1725,  name = "Großer Tornister",                tex = "Interface\\Icons\\INV_Misc_Bag_22" },
+	{ id = 4496,  name = "Kleiner brauner Beutel",          tex = "Interface\\Icons\\INV_Misc_Bag_07" },
+	{ id = 804,   name = "Großer blauer Sack",              tex = "Interface\\Icons\\INV_Misc_Bag_07_Blue" },
+	{ id = 857,   name = "Großer roter Sack",               tex = "Interface\\Icons\\INV_Misc_Bag_07_Red" },
+}
