@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="SCALABLELOOT_WINDOW" header="SCALABLELOOT" category="ADDONS">
+        if ScalableLoot and ScalableLoot.ToggleWindow then ScalableLoot:ToggleWindow() end
+    </Binding>
+</Bindings>

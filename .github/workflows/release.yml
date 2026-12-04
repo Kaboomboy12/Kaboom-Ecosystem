@@ -1,0 +1,20 @@
+name: Release-ZIP
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ZIP je Addon-Ordner
+        run: |
+          for d in */; do
+            d="${d%/}"
+            if [ -f "$d/$d.toc" ]; then zip -r "$d-${GITHUB_REF_NAME}.zip" "$d"; fi
+          done
+      - run: gh release create "$GITHUB_REF_NAME" *.zip --title "Kaboom $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

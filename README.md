@@ -2,3 +2,15 @@
 
 Addon-Familie für WoW (Classic-Client `_forever_`) im gemeinsamen Look.
 Jeder Ordner mit einer `.toc` ist ein eigenes Addon und kommt so, wie er ist, nach `Interface\AddOns\`.
+
+| Ordner | Was |
+|---|---|
+| `KaboomKit/` | Gemeinsamer Baukasten: Aussehen, Fenster, Knöpfe, Listen, Diagramme, Fehlerliste, Preis-Schnittstelle. Übersicht im Spiel: `/kaboom` |
+| `KaboomNotes/` | Notizzettel: Schriftrolle an der Minikarte, Aufgaben zum Abhaken, freier Text, mehrere Zettel; öffnet sich beim Einloggen und im Ruhegebiet. `/notiz` |
+| `KaboomCapital/` | **Kaboom Capital** (früher ScalableLoot): Auktionshaus-Analyse. Speicherdatei beim Umstieg von ScalableLoot.lua in KaboomCapital.lua umbenennen. `/sloot` |
+
+Das alte Repo `scalableloot` ist nur noch Archiv.
+
+## Weitergeben
+Tag `vX.Y.Z` pushen → GitHub Actions baut je Addon-Ordner ein ZIP und hängt alle an ein Release.
+Lokal: `tools/build-zip.ps1`.
