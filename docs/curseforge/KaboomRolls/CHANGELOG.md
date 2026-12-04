@@ -1,5 +1,9 @@
 # Kaboom Greed/Need Observer – Änderungen
 
+## 0.5.1
+
+- Fensterhöhe fest für 5 Namen; bei mehr Namen (Raid) blättern mit Mausrad oder Bildlaufleiste
+
 ## 0.5.0
 
 - Fensterhöhe passt sich der Zahl der Namen an, keine leere Fläche mehr darunter

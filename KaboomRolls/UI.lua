@@ -8,8 +8,8 @@ local W = Kit.W
 local C = W.C
 
 local WIN_W, WIN_H, ROW_H = 300, 330, 18
--- Höhe passt sich der Zahl der Namen an (seit 0.5.0): Rahmen + Kopfzeile + Namen, keine leere Fläche darunter
-local LIST_TOP, LIST_BOTTOM, MAX_ROWS, EMPTY_H = 20, 6, 20, 70
+-- Höhe fest für genau 5 Namen (seit 0.5.1), mehr Namen (Raid) mit Mausrad/Bildlaufleiste
+local LIST_TOP, LIST_BOTTOM, ROWS = 20, 6, 5
 local ui = {}
 local cur = 1 -- angezeigte Runde (1 = neueste)
 
@@ -196,7 +196,7 @@ local function makePanel(k)
 	p.list = list
 
 	if main then
-		-- Griff ändert nur die Breite; die Höhe folgt der Zahl der Namen
+		-- Griff ändert nur die Breite; die Höhe bleibt fest bei 5 Namen
 		W.SizeGrip(f, 240, 100, 600, 900, function(_, w)
 			R.db.window.w, R.db.window.h = math.floor(w + 0.5), nil
 			savePos(f)
@@ -290,13 +290,12 @@ local function fillPanel(p, d)
 	p.sum:SetText(table.concat(parts, "  ·  "))
 	local rows = sorted(d)
 	p.list:SetData(rows)
-	p.fitH = p.chrome + math.max(1, math.min(#rows, MAX_ROWS)) * ROW_H
 end
 
 -- Fensterhöhe an den Inhalt anpassen; beim Ziehen am Griff bleibt die Höhe fest
 local function fit(p)
 	local f = p.frame
-	local h = p.drop and p.fitH or (p.chrome - LIST_TOP + EMPTY_H)
+	local h = p.chrome + ROWS * ROW_H
 	if math.abs((f:GetHeight() or 0) - h) > 0.5 then f:SetHeight(h) end
 	if p.main then
 		if f.SetResizeBounds then f:SetResizeBounds(240, h, 600, h)
