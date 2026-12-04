@@ -222,6 +222,75 @@ R:On("START_LOOT_ROLL", function(rollID, rollTime) R:StartRoll(rollID, rollTime)
 R:On("CHAT_MSG_LOOT", function(msg) R:ParseLoot(msg) end)
 
 ---------------------------------------------------------------------------
+-- Testwurf: 5 erfundene Spieler, zufällige Wahl (oder gar nicht), Würfe treffen nacheinander ein.
+-- Spielt nur im eigenen Fenster, sendet und würfelt nichts im Spiel.
+---------------------------------------------------------------------------
+local TEST_ITEMS = { 2059, 6505, 9770, 4197, 1173, 15411, 9394, 2263, 6318, 2236 }
+local TEST_PEOPLE = {
+	{ "Brakus", "WARRIOR" }, { "Elwyn", "PRIEST" }, { "Morgana", "MAGE" }, { "Thoral", "HUNTER" }, { "Kira", "ROGUE" },
+	{ "Fenrik", "PALADIN" }, { "Lyssa", "DRUID" }, { "Grimbold", "WARLOCK" }, { "Tamsin", "SHAMAN" },
+}
+local testN = 0
+function R:Test()
+	if not self.db then return end
+	testN = testN + 1
+	local id = TEST_ITEMS[math.random(#TEST_ITEMS)]
+	local name, link, quality = GetItemInfo(id)
+	if not name then Kit.RequestItem(id) end
+	quality = quality or ((math.random(2) == 1) and 2 or 3)
+	if quality < 2 then quality = 2 end
+	local d = {
+		rollID = "test" .. testN, test = true, link = link or ("item:" .. id), itemID = id,
+		icon = Kit.ItemIcon(id), quality = quality, name = (name or "Testgegenstand") .. " (Test)", count = 1,
+		at = time(), ends = time() + 12, list = {},
+	}
+	-- 5 zufällige Mitspieler
+	local pool = {}
+	for i, p in ipairs(TEST_PEOPLE) do pool[i] = p end
+	for i = 1, 5 do
+		local k = math.random(i, #pool)
+		pool[i], pool[k] = pool[k], pool[i]
+		d.list[i] = { name = pool[i][1], class = pool[i][2] }
+	end
+	table.insert(self.db.drops, 1, d)
+	for i = #self.db.drops, KEEP + 1, -1 do self.db.drops[i] = nil end
+	self:Fire("NEWDROP")
+	self:Fire("CHANGED")
+	self:Show(d)
+	-- Wahl: ob jemand Bedarf nimmt, ist Zufall; manche würfeln gar nicht
+	local CH = { "need", "greed", "greed", "pass", "none" }
+	for _, e in ipairs(d.list) do
+		local pick = CH[math.random(#CH)]
+		if pick ~= "none" then
+			C_Timer.After(0.5 + math.random() * 7, function()
+				if d.done then return end
+				e.choice = pick
+				R:Fire("CHANGED")
+			end)
+		end
+	end
+	-- Ende: Würfe und Gewinner (Bedarf schlägt Gier)
+	C_Timer.After(10, function()
+		local best
+		for _, e in ipairs(d.list) do
+			if e.choice == "need" or e.choice == "greed" then
+				e.roll = math.random(100)
+				local rank = (e.choice == "need" and 1000 or 0) + e.roll
+				if not best or rank > best.rank then best = { e = e, rank = rank } end
+			end
+		end
+		d.done = true
+		if best then
+			best.e.won = true
+			d.winner = best.e.name
+		else
+			d.allPassed = true
+		end
+		R:Fire("CHANGED")
+	end)
+end
+
+---------------------------------------------------------------------------
 -- Start, Knopf an der Minikarte, Befehle
 ---------------------------------------------------------------------------
 R:On("ADDON_LOADED", function(name)
@@ -270,7 +339,9 @@ SLASH_KABOOMROLLS2 = "/rolls"
 SlashCmdList.KABOOMROLLS = function(msg)
 	if not R.db then return end
 	msg = strlower(strtrim(msg or ""))
-	if msg == "leer" then
+	if msg == "test" then
+		R:Test()
+	elseif msg == "leer" then
 		wipe(R.db.drops)
 		R:Fire("CHANGED")
 		R.Print("Liste geleert.")
