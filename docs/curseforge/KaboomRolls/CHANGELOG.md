@@ -1,5 +1,10 @@
 # Kaboom Greed/Need Observer – Änderungen
 
+## 0.6.0
+
+- Zahnrad: Transparenz (100 bis 40 %)
+- Zahnrad: Fenster blendet aus, wenn alle Würfe fertig sind (15 s bis 2 Minuten, Standard 2 Minuten, oder nie). Nur wenn es sich von selbst geöffnet hat; Maus über dem Fenster hält die Zeit an
+
 ## 0.5.1
 
 - Fensterhöhe fest für 5 Namen; bei mehr Namen (Raid) blättern mit Mausrad oder Bildlaufleiste

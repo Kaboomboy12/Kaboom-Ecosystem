@@ -61,3 +61,26 @@ local rowsMain = 0 for _, o in ipairs(M.objs) do if o._parent and o.item and o.i
 print("größe", hgt("KaboomRollsFrame"), hgt("KaboomRollsFrame2"), hgt("KaboomRollsFrame3"))
 print("errors", #(KaboomKitDB.errors or {}))
 for _, e in ipairs(KaboomKitDB.errors or {}) do print(e.msg or e[1] or e.text) end
+-- 0.6.0: Transparenz und Ausblenden nach dem Würfeln
+R.opt.alpha, R.opt.fade = 0.7, 15
+R:Toggle(false)
+items[5] = { "E", 4005 }
+M.now = M.now + 100
+M.fire("START_LOOT_ROLL", 5, 60000)
+local f = _G.KaboomRollsFrame
+local function a() return string.format("%.2f", f:GetAlpha()) end
+print("neu offen", f:IsShown(), "alpha", a())
+R.FadeTick() M.now = M.now + 20 R.FadeTick()
+print("läuft noch: bleibt", f:IsShown(), a())
+for _, d in ipairs(R:Drops()) do d.done = true end
+R.FadeTick() M.now = M.now + 10 R.FadeTick()
+print("fertig +10 s", f:IsShown(), a())
+M.mouseOver = f M.now = M.now + 30 R.FadeTick()
+print("maus drüber +30 s", f:IsShown(), a())
+M.mouseOver = nil R.FadeTick() M.now = M.now + 16.5 R.FadeTick()
+print("blendet aus", f:IsShown(), a())
+M.now = M.now + 2 R.FadeTick()
+print("weg", f:IsShown())
+R:Toggle(true) M.now = M.now + 300 R.FadeTick()
+print("von Hand offen bleibt", f:IsShown(), a())
+for _, e in ipairs(KaboomKitDB.errors or {}) do if not e.msg:find("Minimap") then print("ERR", e.msg) end end

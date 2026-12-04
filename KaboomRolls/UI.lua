@@ -97,6 +97,56 @@ local GROUP_SECS = 15 -- Runden, die so dicht nacheinander starten, gehören zus
 local MAX_EXTRA = 4
 R.UIPanels = panels -- für Tests
 
+-- Transparenz und Ausblenden (seit 0.6.0)
+-- Ausblenden nur, wenn sich das Fenster von selbst geöffnet hat (neue Beute), nicht beim Öffnen von Hand oder Blättern.
+-- Sind alle gezeigten Runden fertig, läuft die Zeit (opt.fade); Maus über dem Fenster hält sie an. Dann 3 s ausblenden.
+local FADE_OUT = 3
+local fade = { auto = false } -- auto, doneAt (GetTime), out (Anteil 0–1 während des Ausblendens)
+local function applyAlpha()
+	local a = R.opt and R.opt.alpha or 1
+	if fade.out then a = a * (1 - fade.out) end
+	for _, p in ipairs(panels) do p.frame:SetAlpha(a) end
+end
+local function stopFade()
+	fade.doneAt, fade.out = nil, nil
+	applyAlpha()
+end
+local function allDone()
+	local list = (#group > 0) and group or { panels[1] and panels[1].drop }
+	if #list == 0 then return false end
+	for _, d in ipairs(list) do if not (d and d.done) then return false end end
+	return true
+end
+local function mouseOver()
+	for _, p in ipairs(panels) do if p.frame:IsShown() and p.frame:IsMouseOver() then return true end end
+	return false
+end
+local function fadeTick()
+	local secs = R.opt.fade or 0
+	if not fade.auto or secs <= 0 or not allDone() then
+		if fade.doneAt then stopFade() end
+		return
+	end
+	local now = GetTime()
+	if mouseOver() then
+		fade.doneAt = now
+		if fade.out then fade.out = nil applyAlpha() end
+		return
+	end
+	fade.doneAt = fade.doneAt or now
+	local t = now - fade.doneAt - secs
+	if t < 0 then return end
+	if t >= FADE_OUT then
+		fade.auto = false
+		stopFade()
+		R:Toggle(false)
+		return
+	end
+	fade.out = t / FADE_OUT
+	applyAlpha()
+end
+R.FadeTick = fadeTick -- für Tests
+
 local function makePanel(k)
 	local main = k == 1
 	local s = R.db.window
@@ -168,13 +218,13 @@ local function makePanel(k)
 		local nxt = iconButton(inset, "Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up", "Ältere Runde", 22)
 		nxt:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Down")
 		nxt:SetPoint("RIGHT", gear, "LEFT", -6, 0)
-		nxt:SetScript("OnClick", function() cur = math.min(#R:Drops(), cur + 1) R:Refresh() end)
+		nxt:SetScript("OnClick", function() fade.auto = false stopFade() cur = math.min(#R:Drops(), cur + 1) R:Refresh() end)
 		p.pos = W.Label(inset, "", "GameFontHighlightSmall", "CENTER")
 		p.pos:SetPoint("RIGHT", nxt, "LEFT", -2, 0)
 		local prv = iconButton(inset, "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up", "Neuere Runde", 22)
 		prv:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Down")
 		prv:SetPoint("RIGHT", p.pos, "LEFT", -2, 0)
-		prv:SetScript("OnClick", function() cur = math.max(1, cur - 1) R:Refresh() end)
+		prv:SetScript("OnClick", function() fade.auto = false stopFade() cur = math.max(1, cur - 1) R:Refresh() end)
 		p.prv, p.nxt = prv, nxt
 		right = prv
 		p.empty = W.Label(inset, "Noch keine Würfelrunde. Das Fenster öffnet sich, sobald in der Gruppe grüne oder bessere Beute zum Würfeln kommt.", "GameFontHighlight")
@@ -207,12 +257,14 @@ local function makePanel(k)
 	-- Restzeit jede Sekunde
 	local acc = 0
 	f:SetScript("OnUpdate", R.SafeUpdate("Fenster", function(_, e)
+		if main and fade.auto then fadeTick() end
 		acc = acc + e
 		if acc < 1 then return end
 		acc = 0
 		if p.drop and not p.drop.done then R:Refresh() end
 	end))
 	panels[k] = p
+	applyAlpha()
 	return p
 end
 
@@ -231,6 +283,23 @@ function R:Menu(anchor)
 			text = "Von selbst öffnen ab " .. QUALITY_NAMES[q],
 			checked = (self.opt.minQuality or 2) == q,
 			onClick = function() self.opt.minQuality = q end,
+		}
+	end
+	entries[#entries + 1] = { text = "Transparenz", disabled = true }
+	for _, a in ipairs({ 1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4 }) do
+		entries[#entries + 1] = {
+			text = a == 1 and "   Deckend (100 %)" or string.format("   Durchsichtig %d %%", (1 - a) * 100 + 0.5),
+			checked = math.abs((self.opt.alpha or 1) - a) < 0.01,
+			onClick = function() self.opt.alpha = a applyAlpha() end,
+		}
+	end
+	entries[#entries + 1] = { text = "Ausblenden, wenn alle Würfe fertig sind", disabled = true }
+	for _, sec in ipairs({ 15, 30, 60, 90, 120, 0 }) do
+		entries[#entries + 1] = {
+			text = sec == 0 and "   Nie (nur von Hand schließen)" or (sec < 60 and ("   nach " .. sec .. " Sekunden")
+				or (sec == 60 and "   nach 1 Minute" or (sec == 90 and "   nach 1½ Minuten" or "   nach 2 Minuten"))),
+			checked = (self.opt.fade or 0) == sec,
+			onClick = function() self.opt.fade = sec stopFade() end,
 		}
 	end
 	entries[#entries + 1] = {
@@ -358,6 +427,8 @@ function R:Toggle(show)
 	build()
 	if not ui.frame then return end
 	if show == nil then show = not ui.frame:IsShown() end
+	fade.auto = false -- von Hand geöffnet/geschlossen: nicht von selbst ausblenden
+	stopFade()
 	ui.frame:SetShown(show)
 	self:Refresh()
 end
@@ -384,6 +455,7 @@ function R:Show(d)
 	end
 	cur = group[1] and indexOf(group[1]) or 1
 	self:Toggle(true)
+	fade.auto = true -- von selbst geöffnet: darf nach dem Würfeln wieder verschwinden
 end
 
 R:Listen("NEWDROP", function() if cur > 1 then cur = cur + 1 end end)
