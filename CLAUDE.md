@@ -12,7 +12,7 @@ Familie von WoW-Addons im selben Look. Grundlage ist der Baukasten aus Kaboom Ca
 
 ## KaboomKit (Baukasten)
 - Globale Tabelle `KaboomKit` (in den Dateien `local Kit = KaboomKit`), SavedVariables `KaboomKitDB` (opt.style, opt.fontScale, errors, window)
-- Ladereihenfolge: Core → Widgets → Window → Paper → Hub
+- Ladereihenfolge: Core → Widgets → Window → Paper → Tasks → Hub
 - `Kit.NewAddon(name, { title, desc, icon, open })` → Objekt mit `On`, `Listen`, `Fire`, `Print`, `Call`, `SafeUpdate`; Fehler landen unter dem Addon-Namen in der gemeinsamen Fehlerliste
 - `Kit.W` = Widgets (Label, Box, Button, Input, MoneyInput, Check, Seg, Tip, List, Menu, Chart, AcceptLinks, MinimapButton, CloseButton, SizeGrip, SearchClear = X zum Leeren im Suchfeld + Esc leert, seit 0.15.0; CopyBox = mehrzeiliges Kopierfeld, seit 0.16.0), Farben in `Kit.W.C`
 - Pergament im Quest-Stil (Paper.lua, nach FrameXML QuestMapFrame.DetailsFrame): `W.Paper` (Atlas QuestDetailsBackgrounds + Rahmen questlog-frame), `W.PaperTop` (questlog-reward-top-frame), `W.PaperTitle` (QuestTitleFont), `W.PaperText` (QuestFont), `W.PaperInput` (Schreiblinie), `W.PaperPlaceholder`, `W.PaperCheck` (UI-CheckBox wie in den Spiel-Optionen), `W.PaperTextButton`, `W.PaperRule`, `W.PaperBand` (Belohnungen-Leiste, .title/.text), `W.PaperNote`, `W.PaperTabs` (Register als edle Leder-Etiketten mit runder Wimpelspitze am rechten Fensterrand, Media/tab_leather.tga + Naht aus ungefärbtem Naturgarn Media/tab_thread.tga; **Kanten glatt und sauber (keine Wellen, nichts Ausgefranstes); Länge fest und kurz (96×48 px), nie mit dem Namen mitwachsen lassen** – lange Namen zweizeilig, voller Name im Tooltip), `W.PaperStrike(fs)` (Bleistift-Durchstreichen, Media/strike.tga; Grafiken erzeugt mit tools/make-*.py); Farben aus GetMaterialTextColors("Parchment"); jede Grafik mit Ersatz, falls der Client sie nicht hat
@@ -23,7 +23,8 @@ Familie von WoW-Addons im selben Look. Grundlage ist der Baukasten aus Kaboom Ca
 - Preise: Quellen melden sich mit `Kit.RegisterPriceSource(name, fn, prio)` (Capital 80, Capital Lite 60), alle anderen fragen `Kit.Price(itemID)`
 - Händlerpreise (seit 0.13.0, `Kit.API = 2`): `Kit.VendorBuy(itemID)` = Einkaufspreis beim Händler, gelernt beim Öffnen eines Händlers (`KaboomKitDB.vendor`), sonst feste Richtwerte für Fäden
 - Reiter „Hilfe“ in `/kaboom` (seit 0.16.0): `Kit.Report()` = kopierbarer Bericht (Spielversion, Sprache, Stil, Versionen aller Kaboom-Addons, letzte 5 Fehler), Link `Kit.ISSUES_URL` = github.com/Kaboomboy12/kaboom-support/issues (öffentliches Repo für Meldungen: README, Vorlagen fehler.yml/wunsch.yml, Labels je Addon). Sendet nichts.
-- Chatbefehle: `/kaboom`, `/kaboom fehler`, `/kaboom fehler leer`, `/kaboom bericht`
+- Taskmanager (seit 0.17.0, Tasks.lua, `Kit.Tasks:Toggle()`): eigenes Fenster `KaboomKitTasks` (W.GameFrame), nur über Knopf „Taskmanager“ im Reiter Addons oder `/kaboom task`. Alle geladenen Addons (auch fremde): Rechenzeit aus `C_AddOnProfiler` (RecentAverageTime, SessionAverageTime, PeakTime, CountTimeOver50Ms; immer an, kein scriptProfile), Speicher über `UpdateAddOnMemoryUsage` alle 5 s. Misst **nur, solange das Fenster offen ist** (OnUpdate, 1×/s). Rechtsklick: Addon zum Abschalten vormerken (`C_AddOns.DisableAddOn`, alle Charaktere), Knopf „Neu laden“; KaboomKit selbst nicht abschaltbar. `KaboomKitDB.tasks` = Fensterposition/-größe
+- Chatbefehle: `/kaboom`, `/kaboom task`, `/kaboom fehler`, `/kaboom fehler leer`, `/kaboom bericht`
 
 ## Neues Addon anlegen
 - Ordner `KaboomXyz/`, `.toc` mit `## Dependencies: KaboomKit` und eigener `## SavedVariables`
