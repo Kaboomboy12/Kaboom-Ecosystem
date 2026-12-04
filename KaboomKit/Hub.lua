@@ -88,7 +88,7 @@ end, function(full)
 	addonsPage.empty:SetShown(#data == 0)
 	local names = {}
 	for _, s in ipairs(Kit.PriceSources()) do names[#names + 1] = s.name end
-	addonsPage.prices:SetText("Preisquellen für alle Addons: " .. (#names > 0 and table.concat(names, ", ") or "keine (ScalableLoot meldet sich später hier an)"))
+	addonsPage.prices:SetText("Preisquellen für alle Addons: " .. (#names > 0 and table.concat(names, ", ") or "keine (Kaboom Capital meldet sich hier an, sobald es geladen ist)"))
 end)
 
 ---------------------------------------------------------------------------
@@ -141,6 +141,11 @@ end)
 local ERR_H = 34
 local errPage = {}
 
+local function ownerName(owner)
+	local a = owner and Kit.addons[owner]
+	return a and a.title or owner or "?"
+end
+
 local function errRow(list)
 	local r = CreateFrame("Frame", nil, list)
 	r:EnableMouse(true)
@@ -157,7 +162,7 @@ local function errRow(list)
 		local e = self.item
 		if not e then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:AddLine(e.owner .. " · " .. e.where, 1, 0.82, 0)
+		GameTooltip:AddLine(ownerName(e.owner) .. " · " .. e.where, 1, 0.82, 0)
 		GameTooltip:AddLine(e.msg, 1, 1, 1, true)
 		for line in tostring(e.stack or ""):gmatch("[^\n]+") do
 			if line:find("AddOns", 1, true) then
@@ -172,7 +177,7 @@ end
 
 local function errFill(r, e, idx)
 	r.bg:SetColorTexture(unpack(idx % 2 == 0 and C.rowAlt or { 0, 0, 0, 0 }))
-	r.head:SetText(string.format("|cffff6060%dx|r %s · %s  |cff9d9d9d%s bis %s, v%s|r", e.n, e.owner or "?", e.where, e.first, e.last, e.v or "?"))
+	r.head:SetText(string.format("|cffff6060%dx|r %s · %s  |cff9d9d9d%s bis %s, v%s|r", e.n, ownerName(e.owner), e.where, e.first, e.last, e.v or "?"))
 	r.msg:SetText(e.msg)
 end
 
@@ -216,7 +221,7 @@ local function printErrors()
 	Kit.Print("%d verschiedene Fehler (neueste zuerst):", #list)
 	for i = 1, math.min(8, #list) do
 		local e = list[i]
-		Kit.Print("|cffff6060%dx|r %s · %s: %s |cff9d9d9d(%s bis %s, v%s)|r", e.n, e.owner or "?", e.where, e.msg, e.first, e.last, e.v or "?")
+		Kit.Print("|cffff6060%dx|r %s · %s: %s |cff9d9d9d(%s bis %s, v%s)|r", e.n, ownerName(e.owner), e.where, e.msg, e.first, e.last, e.v or "?")
 		local shown = 0
 		for line in tostring(e.stack or ""):gmatch("[^\n]+") do
 			if line:find("AddOns", 1, true) and not line:find("KaboomKit\\Core.lua", 1, true) then

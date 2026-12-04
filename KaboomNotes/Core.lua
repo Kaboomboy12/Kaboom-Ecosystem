@@ -3,7 +3,7 @@ local Kit = KaboomKit
 local ADDON = ...
 
 local N = Kit.NewAddon(ADDON, {
-	title = "Kaboom Notizen",
+	title = "Notizen",
 	desc = "Notizzettel mit Aufgaben zum Abhaken und freiem Text. Erinnert beim Einloggen und im Gasthaus.",
 	icon = "Interface\\Icons\\INV_Scroll_03",
 	open = function() KaboomNotes:Toggle() end,
@@ -166,7 +166,7 @@ function N:MakeButton()
 	self.button = Kit.W.MinimapButton({
 		name = "KaboomNotesMinimapButton",
 		icon = "Interface\\Icons\\INV_Scroll_03",
-		title = "Kaboom Notizen",
+		title = "Notizen",
 		tip = "Klick: Notizzettel öffnen oder schließen.",
 		angle = 160,
 		store = function() return N.db.minimap end,

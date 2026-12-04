@@ -8,7 +8,9 @@ Jeder Ordner mit einer `.toc` ist ein eigenes Addon und kommt so, wie er ist, na
 | `KaboomKit/` | Gemeinsamer Baukasten: Aussehen, Fenster, Knöpfe, Listen, Diagramme, Fehlerliste, Preis-Schnittstelle. Übersicht im Spiel: `/kaboom` |
 | `KaboomNotes/` | Notizzettel: Schriftrolle an der Minikarte, Aufgaben zum Abhaken, freier Text, mehrere Zettel; öffnet sich beim Einloggen und im Ruhegebiet. `/notiz` |
 
-ScalableLoot liegt vorerst weiter im eigenen Repo `scalableloot` und zieht später auf den Baukasten um.
+| `ScalableLoot/` | **Kaboom Capital** (früher ScalableLoot): Auktionshaus-Analyse. Ordner und gespeicherte Daten heißen weiter ScalableLoot. `/sloot` |
+
+Das alte Repo `scalableloot` ist nur noch Archiv.
 
 ## Weitergeben
 Tag `vX.Y.Z` pushen → GitHub Actions baut je Addon-Ordner ein ZIP und hängt alle an ein Release.

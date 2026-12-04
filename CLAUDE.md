@@ -35,4 +35,5 @@ Familie von WoW-Addons im selben Look. Grundlage ist der Baukasten aus ScalableL
 ## Addons
 | Ordner | Was | Befehle | SavedVariables |
 |---|---|---|---|
+| ScalableLoot | **Kaboom Capital**: AH-Analyse (früher ScalableLoot). Eigene Regeln, Datenformat und Versionsschema `<Patch>-<NN>`: siehe `docs/ScalableLoot.md`. Nutzt (noch) eigene Widgets.lua/Window.lua; `Kaboom.lua` bindet an KaboomKit an | `/sloot` | `ScalableLootDB` (Name nie ändern) |
 | KaboomNotes | Notizzettel (Pergament), Aufgaben mit Häkchen, freier Text, mehrere Zettel; Erinnerung beim Einloggen / im Ruhegebiet; Schriftrolle an der Minikarte (`Kit.W.MinimapButton`) | `/notiz`, `/notiz Text` | `KaboomNotesDB` (opt, sheets, cur, window, minimap) |

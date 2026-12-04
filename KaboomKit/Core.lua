@@ -23,7 +23,8 @@ local function trace(e)
 	return { msg = tostring(e), stack = debugstack and debugstack(2, 10, 0) or "" }
 end
 
-function Kit.ReportError(info, where, owner)
+-- quiet = true: nur in die Liste eintragen (für Addons, die selbst schon im Chat melden, z. B. Kaboom Capital)
+function Kit.ReportError(info, where, owner, quiet)
 	if type(info) ~= "table" then info = { msg = tostring(info), stack = "" } end
 	where, owner = where or "?", owner or Kit.NAME
 	local list = errorStore()
@@ -39,9 +40,10 @@ function Kit.ReportError(info, where, owner)
 	table.insert(list, 1, { key = key, owner = owner, where = where, msg = info.msg, stack = info.stack,
 		n = 1, first = now, last = now, v = a and a.version or Kit.VERSION })
 	while #list > 30 do table.remove(list) end
+	if Kit.Fire then Kit:Fire("ERRORS") end
+	if quiet then return end
 	Kit.Print("|cffff6060Fehler in %s (%s):|r %s  |cff9d9d9d(/kaboom fehler)|r", owner, where, info.msg)
 	pcall(geterrorhandler(), info.msg)
-	if Kit.Fire then Kit:Fire("ERRORS") end
 end
 
 function Kit.Errors() return errorStore() end
@@ -233,7 +235,7 @@ function Kit.ColoredName(itemID)
 end
 
 ---------------------------------------------------------------------------
--- Preise: Addons mit Preisdaten (z. B. ScalableLoot) melden sich hier an,
+-- Preise: Addons mit Preisdaten (z. B. Kaboom Capital) melden sich hier an,
 -- andere Addons fragen nur Kit.Price(itemID). Nur lesen, nichts wird gesendet.
 ---------------------------------------------------------------------------
 local priceSources = {}
