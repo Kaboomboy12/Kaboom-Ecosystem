@@ -25,8 +25,9 @@ local OPT_DEFAULTS = {
 R.CHOICES = {
 	need = { text = "Bedarf", color = "ffff6040", order = 1 },
 	greed = { text = "Gier", color = "ff40d040", order = 2 },
-	de = { text = "Entzaubern", color = "ffb070ff", order = 3 },
-	pass = { text = "Passen", color = "ff9d9d9d", order = 4 },
+	tmog = { text = "Transmog", color = "ffff80ff", order = 3 },
+	de = { text = "Entzaubern", color = "ffb070ff", order = 4 },
+	pass = { text = "Passen", color = "ff9d9d9d", order = 5 },
 }
 
 ---------------------------------------------------------------------------
@@ -171,6 +172,17 @@ function R:StartRoll(rollID, rollTime)
 	local link = GetLootRollItemLink and GetLootRollItemLink(rollID)
 	if not (link or name) then return end
 	for _, d in ipairs(self.db.drops) do if d.rollID == rollID and not d.done then return end end
+	-- schon aus den Würfel-Daten angelegt? dann nur ergänzen
+	local id = itemIDOf(link)
+	for _, d in ipairs(self.db.drops) do
+		if d.hist and not d.rollID and not d.done and id and d.itemID == id then
+			d.rollID = rollID
+			d.ends = rollTime and (time() + math.floor(rollTime / 1000 + 0.5)) or d.ends
+			for _, m in ipairs(members()) do findEntry(d, m.name).class = m.class end
+			self:Fire("CHANGED")
+			return
+		end
+	end
 	local d = {
 		rollID = rollID, link = link, itemID = itemIDOf(link), icon = icon, quality = quality or 1, name = name,
 		count = count or 1, at = time(), ends = rollTime and (time() + math.floor(rollTime / 1000 + 0.5)) or nil, list = {},
@@ -181,6 +193,7 @@ function R:StartRoll(rollID, rollTime)
 	for i = #self.db.drops, KEEP + 1, -1 do self.db.drops[i] = nil end
 	self:Fire("CHANGED")
 	if (quality or 0) >= (self.opt.minQuality or 2) then self:Show(d) end
+	if C_Timer then C_Timer.After(0.5, function() R.Call("Würfel-Daten", R.SyncHistory, R) end) end
 end
 
 -- Ersatzmuster, falls der Server eigene Texte schickt, die nicht den Spieltexten entsprechen
@@ -315,7 +328,7 @@ R.Feed = feed -- für Tests
 
 -- Zusammenfassung: Anzahl je Wahl und wie viele noch fehlen
 function R:Summary(d)
-	local s = { need = 0, greed = 0, de = 0, pass = 0, open = 0 }
+	local s = { need = 0, greed = 0, tmog = 0, de = 0, pass = 0, open = 0 }
 	for _, e in ipairs(d.list) do
 		if e.choice then s[e.choice] = s[e.choice] + 1 else s.open = s.open + 1 end
 	end
@@ -323,6 +336,99 @@ function R:Summary(d)
 end
 
 R:On("START_LOOT_ROLL", function(rollID, rollTime) R:StartRoll(rollID, rollTime) end)
+---------------------------------------------------------------------------
+-- Würfel-Daten des Spiels (C_LootHistory, wie das Beute-Fenster von Blizzard).
+-- Der Chat liefert die Zeilen inzwischen oft geschützt ("secret"), darum ist das die Hauptquelle.
+---------------------------------------------------------------------------
+local STATE = { [0] = "need", [1] = "need", [2] = "tmog", [3] = "greed", [5] = "pass" } -- 4 = noch nicht
+local function readable(v)
+	if v == nil then return true end
+	if issecretvalue and issecretvalue(v) then return false end
+	if canaccessvalue and not canaccessvalue(v) then return false end
+	return true
+end
+local function val(v) if readable(v) then return v end end
+
+local function histDrop(key, link)
+	for _, d in ipairs(R.db.drops) do if d.hist == key then return d end end
+	local id = itemIDOf(link)
+	for _, d in ipairs(R.db.drops) do
+		if not d.hist and not d.done and not d.test and (d.itemID == id or not id) then
+			d.hist = key
+			return d
+		end
+	end
+end
+
+local function syncDrop(encounterID, info)
+	if type(info) ~= "table" then return false end
+	local listKey = val(info.lootListKey) or val(info.lootListID)
+	local link = val(info.itemHyperlink)
+	if listKey == nil or not link then return false end
+	local key = tostring(encounterID) .. ":" .. tostring(listKey)
+	local d = histDrop(key, link)
+	if not d then
+		-- Runde ohne START_LOOT_ROLL (z. B. nach /reload): selbst anlegen
+		local name, _, quality, _, _, _, _, _, _, icon = GetItemInfo(link)
+		d = { hist = key, link = link, itemID = itemIDOf(link), icon = icon, quality = quality or 1,
+			name = name or link:match("%[(.-)%]"), count = 1, at = time(), list = {} }
+		local start, dur = val(info.startTime), val(info.duration)
+		if start and dur and GetTime then d.ends = time() + math.floor((start + dur) / 1000 - GetTime() + 0.5) end
+		table.insert(R.db.drops, 1, d)
+		for i = #R.db.drops, KEEP + 1, -1 do R.db.drops[i] = nil end
+		R:Fire("NEWDROP")
+		if (d.quality or 0) >= (R.opt.minQuality or 2) then R:Show(d) end
+	end
+	for _, r in ipairs(val(info.rollInfos) or {}) do
+		local who = val(r.playerName)
+		if who then
+			local e = findEntry(d, who)
+			e.class = e.class or val(r.playerClass)
+			local st = val(r.state)
+			if st ~= nil then e.choice = STATE[st] end
+			local roll = val(r.roll)
+			if roll then e.roll = roll end
+			if val(r.isWinner) then e.won = true d.winner = e.name d.done = true end
+		end
+	end
+	local w = val(info.winner)
+	if type(w) == "table" and val(w.playerName) then
+		local e = findEntry(d, val(w.playerName))
+		e.won = true
+		d.winner, d.done = e.name, true
+	end
+	if val(info.allPassed) then d.done, d.allPassed = true, true end
+	return true
+end
+
+function R:SyncHistory(encounterID)
+	local H = C_LootHistory
+	if not (self.db and H and H.GetSortedDropsForEncounter) then return 0 end
+	local ids = {}
+	if encounterID then
+		ids[1] = encounterID
+	elseif H.GetAllEncounterInfos then
+		for _, enc in ipairs(H.GetAllEncounterInfos() or {}) do
+			local id = val(enc.encounterID)
+			if id then ids[#ids + 1] = id end
+		end
+	end
+	local n = 0
+	for _, id in ipairs(ids) do
+		local drops = H.GetSortedDropsForEncounter(id)
+		if type(drops) == "table" then
+			for _, info in ipairs(drops) do if syncDrop(id, info) then n = n + 1 end end
+		end
+	end
+	if n > 0 then self:Fire("CHANGED") end
+	return n
+end
+R:On("LOOT_HISTORY_UPDATE_DROP", function(encounterID) R:SyncHistory(encounterID) end)
+R:On("LOOT_HISTORY_UPDATE_ENCOUNTER", function(encounterID) R:SyncHistory(encounterID) end)
+R:On("LOOT_HISTORY_ROLL_CHANGED", function() R:SyncHistory() end)
+R:On("LOOT_HISTORY_ROLL_COMPLETE", function() R:SyncHistory() end)
+R:On("LOOT_ROLLS_COMPLETE", function() R:SyncHistory() end)
+
 -- Der Forever-Server schickt die Würfelzeilen nicht immer als Beute-Meldung (z. B. "[Beute]: ..."),
 -- darum mehrere Chat-Ereignisse und zusätzlich alles, was im Chatfenster ankommt.
 for _, ev in ipairs({ "CHAT_MSG_LOOT", "CHAT_MSG_SYSTEM", "CHAT_MSG_CHANNEL", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER",
@@ -465,6 +571,10 @@ SlashCmdList.KABOOMROLLS = function(msg)
 	if msg == "test" then
 		R.Call("Testwurf", R.Test, R)
 	elseif msg == "log" then
+		local H = C_LootHistory
+		local encs = H and H.GetAllEncounterInfos and H.GetAllEncounterInfos() or {}
+		R.Print("Würfel-Daten des Spiels: " .. (H and H.GetSortedDropsForEncounter and "vorhanden" or "fehlen")
+			.. ", Kämpfe " .. #encs .. ", übernommen " .. R:SyncHistory())
 		local u = R.db.unknown
 		if #u == 0 then R.Print("Keine unerkannten Würfelzeilen.") return end
 		printing = true
