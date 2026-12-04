@@ -1,5 +1,9 @@
 # Kaboom Capital – Änderungen
 
+## 1.6.1
+
+- AH-Vergleich: Die Knöpfe für Fraktions-AH und neutrales AH bleiben aktiv; ein Klick schließt den Vergleich und wechselt zu diesem AH
+
 ## 1.6.0
 
 - Portfolio: Wertentwicklung jetzt auch für die letzten 24 Stunden (Knopf „24 Std“ neben 7 und 30 Tagen), stündlich

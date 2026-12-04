@@ -109,6 +109,18 @@ FB.opt.dock = false FB.Scan.ahOpen = true FB:ShowWindow("Analyse") M.fire("AUCTI
 frame:Hide() FB:ShowWindow() FB:ToggleWindow() FB:ShowStandardAH() UI.RestoreBlizzard()
 log("dock fn " .. tostring(UI.Dock ~= nil) .. " compact " .. tostring(UI.compact))
 log("special " .. M.dump(UISpecialFrames))
+-- 1.6.1: AH-Knöpfe bleiben im Vergleich aktiv, Klick schließt den Vergleich
+FB:ShowWindow("Analyse")
+local houseLog = {}
+local setHouse = FB.History.SetHouse
+FB.History.SetHouse = function(self, h) houseLog[#houseLog + 1] = h if setHouse then return setHouse(self, h) end end
+M.run(FB.TT.cmpBtn, "OnClick")
+local cmp = _G.ScalableLootCompare
+local enabled = FB.TT.houseSeg.buttons[2]:IsEnabled()
+local before = cmp:IsShown()
+M.run(FB.TT.houseSeg.buttons[2], "OnClick")
+log("vergleich offen " .. tostring(before) .. " knopf aktiv " .. tostring(enabled) .. " nach Klick offen " .. tostring(cmp:IsShown()) .. " haus " .. tostring(houseLog[#houseLog]))
+FB.History.SetHouse = setHouse
 for _, l in ipairs(M.log) do print(l) end
 for _, l in ipairs(M.uidump()) do print(l) end
 for _, e in ipairs(FB.db.errors) do print("ERR " .. e.where .. " " .. e.msg) end
