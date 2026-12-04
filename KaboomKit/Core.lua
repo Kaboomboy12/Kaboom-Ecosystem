@@ -1,383 +1,463 @@
--- Kaboom Kit: gemeinsamer Kern für alle Kaboom-Addons
--- Enthält: Ereignisse, Fehlerliste, Chat-Ausgabe, Gold- und Zahlenformat, Gegenstands-Hilfen,
--- Anmeldung der Addons (für das Übersichtsfenster) und eine Preis-Schnittstelle.
--- Keine Kommunikation nach außen: keine Addon-Nachrichten, kein Chat an andere, keine Post.
+-- Kaboom Kit · gemeinsamer Kern aller Kaboom-Addons
+-- Spielereignisse und interne Nachrichten, gemeinsame Fehlerliste, Chat-Ausgabe im eigenen Fenster,
+-- Gold-/Zahlen-/Zeitformat, Gegenstands-Hilfen, Anmeldung der Addons, Preis- und Händlerpreis-Schnittstelle.
+-- Spricht mit niemandem: keine Addon-Nachrichten, kein Chat an andere, keine Post.
 local ADDON = ...
 local Kit = {}
 _G.KaboomKit = Kit
 Kit.NAME = "Kaboom"
-Kit.API = 2 -- wird erhöht, wenn sich die Schnittstelle für die Addons ändert
+Kit.API = 2 -- steigt nur, wenn sich die Schnittstelle für die Addons ändert
 
-local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or _G.GetAddOnMetadata
-Kit.VERSION = (GetMeta and GetMeta(ADDON, "Version")) or "?"
-Kit.GetMeta = GetMeta
+local metadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or _G.GetAddOnMetadata
+Kit.GetMeta = metadata
+Kit.VERSION = (metadata and metadata(ADDON, "Version")) or "?"
 
-local OPT_DEFAULTS = { style = "classic", fontScale = 1.1 }
+local DEFAULT_OPTIONS = { style = "classic", fontScale = 1.1 }
+local MAX_ERRORS = 30
+
+local floor, abs, max = math.floor, math.abs, math.max
 
 ---------------------------------------------------------------------------
--- Fehlerliste (gemeinsam für alle Kaboom-Addons, höchstens 30 Einträge)
+-- Fehlerliste
 ---------------------------------------------------------------------------
-local earlyErrors = {}
-local function errorStore() return (Kit.db and Kit.db.errors) or earlyErrors end
-local function trace(e)
-	return { msg = tostring(e), stack = debugstack and debugstack(2, 10, 0) or "" }
+local beforeLoad = {} -- Fehler, bevor die gespeicherten Daten da sind
+local function errorList()
+	local db = Kit.db
+	return (db and db.errors) or beforeLoad
 end
 
--- quiet = true: nur in die Liste eintragen (für Addons, die selbst schon im Chat melden, z. B. Kaboom Capital)
+local function capture(err)
+	local stack = ""
+	if debugstack then stack = debugstack(2, 10, 0) end
+	return { msg = tostring(err), stack = stack }
+end
+
+-- quiet: nur eintragen, nichts im Chat (für Addons, die selbst melden)
 function Kit.ReportError(info, where, owner, quiet)
 	if type(info) ~= "table" then info = { msg = tostring(info), stack = "" } end
-	where, owner = where or "?", owner or Kit.NAME
-	local list = errorStore()
-	local key = owner .. "|" .. where .. "|" .. info.msg
-	local now = date("%d.%m. %H:%M:%S")
-	for _, e in ipairs(list) do
-		if e.key == key then
-			e.n, e.last = e.n + 1, now
+	where = where or "?"
+	owner = owner or Kit.NAME
+	local list = errorList()
+	local id = table.concat({ owner, where, info.msg }, "|")
+	local stamp = date("%d.%m. %H:%M:%S")
+	for i = 1, #list do
+		local known = list[i]
+		if known.key == id then
+			known.n = known.n + 1
+			known.last = stamp
 			return
 		end
 	end
-	local a = Kit.addons and Kit.addons[owner]
-	table.insert(list, 1, { key = key, owner = owner, where = where, msg = info.msg, stack = info.stack,
-		n = 1, first = now, last = now, v = a and a.version or Kit.VERSION })
-	while #list > 30 do table.remove(list) end
+	local addon = Kit.addons and Kit.addons[owner]
+	table.insert(list, 1, {
+		key = id, owner = owner, where = where, msg = info.msg, stack = info.stack,
+		n = 1, first = stamp, last = stamp, v = addon and addon.version or Kit.VERSION,
+	})
+	for i = #list, MAX_ERRORS + 1, -1 do list[i] = nil end
 	if Kit.Fire then Kit:Fire("ERRORS") end
-	if quiet then return end
-	Kit.Print("|cffff6060Fehler in %s (%s):|r %s  |cff9d9d9d(/kaboom fehler)|r", owner, where, info.msg)
-	pcall(geterrorhandler(), info.msg)
+	if not quiet then
+		Kit.Print("|cffff6060Fehler in %s (%s):|r %s  |cff9d9d9d(/kaboom fehler)|r", owner, where, info.msg)
+		pcall(geterrorhandler(), info.msg)
+	end
 end
 
-function Kit.Errors() return errorStore() end
+function Kit.Errors() return errorList() end
+
 function Kit.ClearErrors()
-	wipe(errorStore())
+	wipe(errorList())
 	Kit:Fire("ERRORS")
 end
 
--- Ruft fn geschützt auf; ein Fehler landet in der Fehlerliste statt das Addon anzuhalten
-function Kit.Call(where, fn, ...)
-	local n, a = select("#", ...), { ... }
-	local ok, info = xpcall(function() return fn(unpack(a, 1, n)) end, trace)
-	if not ok then Kit.ReportError(info, where) end
-	return ok
-end
-local function callAs(owner, where, fn, ...)
-	local n, a = select("#", ...), { ... }
-	local ok, info = xpcall(function() return fn(unpack(a, 1, n)) end, trace)
+-- fn(...) geschützt ausführen; Fehler kommen unter owner in die Liste
+local function guarded(owner, where, fn, ...)
+	local count, args = select("#", ...), { ... }
+	local ok, info = xpcall(function() return fn(unpack(args, 1, count)) end, capture)
 	if not ok then Kit.ReportError(info, where, owner) end
 	return ok
 end
 
--- Für OnUpdate: fn(self, elapsed) geschützt; where darf eine Funktion sein (Text erst im Fehlerfall)
-local function safeUpdate(owner, where, fn)
-	local s, e
-	local function call() return fn(s, e) end
-	return function(self, elapsed)
-		s, e = self, elapsed
-		local ok, info = xpcall(call, trace)
-		if not ok then Kit.ReportError(info, type(where) == "function" and where() or where, owner) end
+function Kit.Call(where, fn, ...)
+	local count, args = select("#", ...), { ... }
+	local ok, info = xpcall(function() return fn(unpack(args, 1, count)) end, capture)
+	if not ok then Kit.ReportError(info, where) end
+	return ok
+end
+
+-- OnUpdate-Hülle: fn(self, elapsed) geschützt; where darf eine Funktion sein (wird erst im Fehlerfall gefragt)
+local function guardedUpdate(owner, where, fn)
+	local frame, elapsed
+	local function run() return fn(frame, elapsed) end
+	return function(self, dt)
+		frame, elapsed = self, dt
+		local ok, info = xpcall(run, capture)
+		if ok then return end
+		local label = where
+		if type(where) == "function" then label = where() end
+		Kit.ReportError(info, label, owner)
 	end
 end
-function Kit.SafeUpdate(where, fn) return safeUpdate(Kit.NAME, where, fn) end
+
+function Kit.SafeUpdate(where, fn) return guardedUpdate(Kit.NAME, where, fn) end
 
 ---------------------------------------------------------------------------
--- Ereignisse des Spiels (ein gemeinsamer Rahmen) und interne Nachrichten
+-- Spielereignisse (ein gemeinsamer Rahmen) und interne Nachrichten
 ---------------------------------------------------------------------------
-local eventFrame = CreateFrame("Frame")
-local handlers = {}
-local function onEvent(owner, event, fn)
-	if not handlers[event] then
-		local ok = pcall(eventFrame.RegisterEvent, eventFrame, event)
-		if not ok then return false end
-		handlers[event] = {}
+local events = CreateFrame("Frame")
+local byEvent = {}
+
+local function subscribe(owner, event, fn)
+	local list = byEvent[event]
+	if not list then
+		if not pcall(events.RegisterEvent, events, event) then return false end
+		list = {}
+		byEvent[event] = list
 	end
-	table.insert(handlers[event], { owner = owner, fn = fn })
+	list[#list + 1] = { owner = owner, fn = fn }
 	return true
 end
-eventFrame:SetScript("OnEvent", function(_, event, ...)
-	local list = handlers[event]
+
+events:SetScript("OnEvent", function(_, event, ...)
+	local list = byEvent[event]
 	if not list then return end
 	for i = 1, #list do
-		local h = list[i]
-		callAs(h.owner, event, h.fn, ...)
+		local entry = list[i]
+		guarded(entry.owner, event, entry.fn, ...)
 	end
 end)
-function Kit:On(event, fn) return onEvent(Kit.NAME, event, fn) end
 
-local listeners = {}
-function Kit:Listen(msg, fn)
-	listeners[msg] = listeners[msg] or {}
-	table.insert(listeners[msg], fn)
+function Kit:On(event, fn) return subscribe(Kit.NAME, event, fn) end
+
+-- einfache Nachrichtenliste: msg -> { fn, ... }
+local function newChannel(owner)
+	local subs = {}
+	local function listen(_, msg, fn)
+		local list = subs[msg] or {}
+		subs[msg] = list
+		list[#list + 1] = fn
+	end
+	local function fire(_, msg, ...)
+		local list = subs[msg]
+		if not list then return end
+		for i = 1, #list do
+			if owner then
+				guarded(owner, "Nachricht " .. msg, list[i], ...)
+			else
+				Kit.Call("Nachricht " .. msg, list[i], ...)
+			end
+		end
+	end
+	return listen, fire
 end
-function Kit:Fire(msg, ...)
-	local list = listeners[msg]
-	if not list then return end
-	for i = 1, #list do Kit.Call("Nachricht " .. msg, list[i], ...) end
-end
+
+Kit.Listen, Kit.Fire = newChannel(nil)
 
 ---------------------------------------------------------------------------
--- Chat-Ausgabe (nur im eigenen Chatfenster)
+-- Chat (nur im eigenen Chatfenster)
 ---------------------------------------------------------------------------
-local function printWith(prefix, fmt, ...)
-	local text = select("#", ...) > 0 and string.format(fmt, ...) or tostring(fmt)
+local function say(prefix, fmt, ...)
+	local text
+	if select("#", ...) > 0 then text = fmt:format(...) else text = tostring(fmt) end
 	DEFAULT_CHAT_FRAME:AddMessage(prefix .. text)
 end
-function Kit.Print(fmt, ...) printWith("|cfff0c040Kaboom|r: ", fmt, ...) end
+
+function Kit.Print(fmt, ...) say("|cfff0c040Kaboom|r: ", fmt, ...) end
 
 ---------------------------------------------------------------------------
 -- Zahlen, Gold, Zeit
 ---------------------------------------------------------------------------
-local GOLD, SILVER = 10000, 100
-function Kit.Num(n)
-	n = math.floor((tonumber(n) or 0) + 0.5)
-	local neg = n < 0
-	n = math.abs(n)
-	local s = BreakUpLargeNumbers and BreakUpLargeNumbers(n) or tostring(n)
-	return (neg and "-" or "") .. s
+local COPPER_PER_GOLD, COPPER_PER_SILVER = 10000, 100
+
+local function wholeCopper(v) return floor(tonumber(v) or 0) end
+
+function Kit.Num(value)
+	local n = floor((tonumber(value) or 0) + 0.5)
+	local sign = ""
+	if n < 0 then sign, n = "-", -n end
+	if BreakUpLargeNumbers then return sign .. BreakUpLargeNumbers(n) end
+	return sign .. tostring(n)
 end
+
+function Kit.SplitMoney(copper)
+	copper = wholeCopper(copper)
+	local gold = floor(copper / COPPER_PER_GOLD)
+	local silver = floor(copper % COPPER_PER_GOLD / COPPER_PER_SILVER)
+	return gold, silver, copper % COPPER_PER_SILVER
+end
+
+local function formatMoney(copper, gUnit, sUnit, cUnit)
+	copper = wholeCopper(copper)
+	local sign = copper < 0 and "-" or ""
+	local g, s, c = Kit.SplitMoney(abs(copper))
+	local parts = {}
+	if g > 0 then parts[#parts + 1] = Kit.Num(g) .. gUnit end
+	if s > 0 then parts[#parts + 1] = s .. sUnit end
+	if c > 0 or not parts[1] then parts[#parts + 1] = c .. cUnit end
+	return sign .. table.concat(parts, " ")
+end
+
+function Kit.MoneyPlain(copper) return formatMoney(copper, "g", "s", "k") end
+function Kit.MoneyColored(copper) return formatMoney(copper, "|cffffd100g|r", "|cffc7c7cfs|r", "|cffeda55fk|r") end
+
+-- mit Münzbildern, wenn das Spiel das anbietet
 function Kit.Money(copper)
-	copper = math.floor(tonumber(copper) or 0)
-	local fn = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or _G.GetCoinTextureString
-	if fn and copper >= 0 then
-		local ok, text = pcall(fn, copper)
+	copper = wholeCopper(copper)
+	local coins = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or _G.GetCoinTextureString
+	if coins and copper >= 0 then
+		local ok, text = pcall(coins, copper)
 		if ok and text then return text end
 	end
 	return Kit.MoneyPlain(copper)
 end
-local function moneyParts(copper, gc, sc, cc)
-	copper = math.floor(tonumber(copper) or 0)
-	local neg = copper < 0
-	copper = math.abs(copper)
-	local g, s, c = math.floor(copper / GOLD), math.floor((copper % GOLD) / SILVER), copper % SILVER
-	local parts = {}
-	if g > 0 then parts[#parts + 1] = Kit.Num(g) .. gc end
-	if s > 0 then parts[#parts + 1] = s .. sc end
-	if c > 0 or #parts == 0 then parts[#parts + 1] = c .. cc end
-	return (neg and "-" or "") .. table.concat(parts, " ")
-end
-function Kit.MoneyPlain(copper) return moneyParts(copper, "g", "s", "k") end
-function Kit.MoneyColored(copper) return moneyParts(copper, "|cffffd100g|r", "|cffc7c7cfs|r", "|cffeda55fk|r") end
-function Kit.SplitMoney(copper)
-	copper = math.floor(tonumber(copper) or 0)
-	return math.floor(copper / GOLD), math.floor((copper % GOLD) / SILVER), copper % SILVER
-end
+
 function Kit.JoinMoney(g, s, c)
-	return (tonumber(g) or 0) * GOLD + (tonumber(s) or 0) * SILVER + (tonumber(c) or 0)
+	return (tonumber(g) or 0) * COPPER_PER_GOLD + (tonumber(s) or 0) * COPPER_PER_SILVER + (tonumber(c) or 0)
 end
+
+local function rounded(v) return floor(v + 0.5) end
+
 function Kit.Ago(seconds)
-	seconds = math.max(0, seconds or 0)
-	if seconds < 90 then return "gerade eben" end
-	if seconds < 3600 then return string.format("vor %d Min.", math.floor(seconds / 60 + 0.5)) end
-	if seconds < 86400 * 2 then return string.format("vor %d Std.", math.floor(seconds / 3600 + 0.5)) end
-	return string.format("vor %d Tagen", math.floor(seconds / 86400 + 0.5))
+	local s = max(0, seconds or 0)
+	if s < 90 then return "gerade eben" end
+	if s < 3600 then return ("vor %d Min."):format(rounded(s / 60)) end
+	if s < 2 * 86400 then return ("vor %d Std."):format(rounded(s / 3600)) end
+	return ("vor %d Tagen"):format(rounded(s / 86400))
 end
+
 function Kit.Duration(seconds)
-	seconds = math.max(0, math.floor(seconds or 0))
-	local h, m = math.floor(seconds / 3600), math.floor((seconds % 3600) / 60)
-	if h > 0 then return string.format("%d Std. %02d Min.", h, m) end
-	return string.format("%d Min.", m)
+	local s = max(0, floor(seconds or 0))
+	local hours = floor(s / 3600)
+	local minutes = floor(s % 3600 / 60)
+	if hours > 0 then return ("%d Std. %02d Min."):format(hours, minutes) end
+	return ("%d Min."):format(minutes)
 end
 
 ---------------------------------------------------------------------------
 -- Gegenstände
 ---------------------------------------------------------------------------
-local GetItemInfo = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo
-local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or _G.GetItemInfoInstant
-Kit.GetItemInfo = GetItemInfo
+local itemInfo = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo
+local itemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or _G.GetItemInfoInstant
+Kit.GetItemInfo = itemInfo
+
 function Kit.ItemName(itemID)
 	if not itemID then return nil end
-	if C_Item and C_Item.GetItemNameByID then
-		local n = C_Item.GetItemNameByID(itemID)
-		if n then return n end
-	end
-	return (GetItemInfo(itemID))
+	local byID = C_Item and C_Item.GetItemNameByID
+	local name = byID and byID(itemID)
+	if name then return name end
+	return (itemInfo(itemID))
 end
+
 function Kit.ItemIcon(itemID)
 	if not itemID then return nil end
 	if C_Item and C_Item.GetItemIconByID then return C_Item.GetItemIconByID(itemID) end
 	if GetItemIcon then return GetItemIcon(itemID) end
-	return select(5, GetItemInfoInstant(itemID))
+	local _, _, _, _, icon = itemInfoInstant(itemID)
+	return icon
 end
+
 function Kit.ItemQuality(itemID)
 	if C_Item and C_Item.GetItemQualityByID then return C_Item.GetItemQualityByID(itemID) end
-	return select(3, GetItemInfo(itemID))
+	local _, _, quality = itemInfo(itemID)
+	return quality
 end
-function Kit.VendorPrice(itemID) return select(11, GetItemInfo(itemID)) end
+
+function Kit.VendorPrice(itemID)
+	local sell = select(11, itemInfo(itemID))
+	return sell
+end
+
 function Kit.RequestItem(itemID)
-	if itemID and C_Item and C_Item.RequestLoadItemDataByID then
-		pcall(C_Item.RequestLoadItemDataByID, itemID)
-	end
+	local load = itemID and C_Item and C_Item.RequestLoadItemDataByID
+	if load then pcall(load, itemID) end
 end
+
+-- für Suchen: klein geschrieben, ohne Rand, Umlaute auch groß erkannt
+local UMLAUTS = { ["Ä"] = "ä", ["Ö"] = "ö", ["Ü"] = "ü" }
 function Kit.NormName(text)
-	text = strlower(strtrim(text or ""))
-	return (text:gsub("Ä", "ä"):gsub("Ö", "ö"):gsub("Ü", "ü"))
+	local s = strlower(strtrim(text or ""))
+	for upper, lower in pairs(UMLAUTS) do s = s:gsub(upper, lower) end
+	return s
 end
+
+-- Link, Nummer oder Name -> itemID, Name
 function Kit.ParseItem(text)
 	text = strtrim(text or "")
 	if text == "" then return nil end
-	local id = tonumber(text:match("item:(%d+)")) or tonumber(text:match("^%d+$"))
+	local id = tonumber(text:match("item:(%d+)") or text:match("^%d+$"))
 	if id then return id, Kit.ItemName(id) or text:match("%[(.-)%]") end
-	local name, link = GetItemInfo(text)
-	if link then
-		id = tonumber(link:match("item:(%d+)"))
-		if id then return id, name end
-	end
+	local name, link = itemInfo(text)
+	local fromLink = link and tonumber(link:match("item:(%d+)"))
+	if fromLink then return fromLink, name end
 	return nil, text
 end
--- Name in Qualitätsfarbe (lädt die Daten nach, wenn das Spiel sie noch nicht kennt)
+
+-- Name in Qualitätsfarbe; unbekannte Gegenstände werden nachgeladen
 function Kit.ColoredName(itemID)
 	local name = Kit.ItemName(itemID)
 	if not name then
 		Kit.RequestItem(itemID)
 		return "item:" .. tostring(itemID)
 	end
-	local q = Kit.ItemQuality(itemID)
-	local qc = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
-	return qc and (qc.hex .. name .. "|r") or name
+	local quality = Kit.ItemQuality(itemID)
+	local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+	if color then return color.hex .. name .. "|r" end
+	return name
 end
 
 ---------------------------------------------------------------------------
--- Preise: Addons mit Preisdaten (z. B. Kaboom Capital) melden sich hier an,
--- andere Addons fragen nur Kit.Price(itemID). Nur lesen, nichts wird gesendet.
+-- Preise: Quellen melden sich an (z. B. Kaboom Capital), alle anderen fragen Kit.Price.
+-- Nur lesen, nichts wird gesendet.
 ---------------------------------------------------------------------------
-local priceSources = {}
--- fn(itemID) gibt Preis in Kupfer zurück, dazu optional Zeitpunkt (time()) und Text zur Herkunft
+local sources = {}
+
+-- fn(itemID) -> Kupfer, optional Zeitpunkt (time())
 function Kit.RegisterPriceSource(name, fn, priority)
-	for _, s in ipairs(priceSources) do
-		if s.name == name then s.fn, s.prio = fn, priority or s.prio return end
+	for _, src in ipairs(sources) do
+		if src.name == name then
+			src.fn = fn
+			src.prio = priority or src.prio
+			return
+		end
 	end
-	priceSources[#priceSources + 1] = { name = name, fn = fn, prio = priority or 50 }
-	table.sort(priceSources, function(a, b) return a.prio > b.prio end)
+	sources[#sources + 1] = { name = name, fn = fn, prio = priority or 50 }
+	table.sort(sources, function(a, b) return a.prio > b.prio end)
 	Kit:Fire("PRICES")
 end
-function Kit.PriceSources() return priceSources end
--- Gibt den Preis der ersten Quelle mit Wert zurück: preis, zeitpunkt, quelle
+
+function Kit.PriceSources() return sources end
+
+-- erste Quelle mit Preis: Preis, Zeitpunkt, Name der Quelle
 function Kit.Price(itemID)
 	if not itemID then return nil end
-	for _, s in ipairs(priceSources) do
-		local ok, p, t = pcall(s.fn, itemID)
-		if ok and p and p > 0 then return p, t, s.name end
+	for _, src in ipairs(sources) do
+		local ok, price, at = pcall(src.fn, itemID)
+		if ok and price and price > 0 then return price, at, src.name end
 	end
 	return nil
 end
 
 ---------------------------------------------------------------------------
--- Händlerpreise (seit 0.13.0): Einkaufspreis bei Händlern, für alle Kaboom-Addons.
--- Gelernt, sobald ein Händler offen ist (nur unbegrenzte Ware gegen Gold), gespeichert in KaboomKitDB.vendor.
--- Vorher gelten feste Richtwerte für typische Händlerware. Nur lesen, nichts wird gekauft.
+-- Händlerpreise (seit 0.13.0): gelernt bei offenem Händler (unbegrenzte Ware gegen Gold),
+-- gespeichert in KaboomKitDB.vendor; vorher feste Richtwerte. Es wird nichts gekauft.
 ---------------------------------------------------------------------------
-local VENDOR_SEED = {
+local VENDOR_DEFAULTS = {
 	[2320] = 10,    -- Grober Faden
 	[2321] = 100,   -- Feiner Faden
 	[4291] = 500,   -- Seidenfaden
 	[8343] = 2000,  -- Schwerer Seidenfaden
 	[14341] = 5000, -- Runenfaden
 }
--- Einkaufspreis je Stück beim Händler (Kupfer) oder nil
+
+-- Einkaufspreis je Stück (Kupfer) oder nil
 function Kit.VendorBuy(itemID)
 	if not itemID then return nil end
-	local v = Kit.db and Kit.db.vendor and Kit.db.vendor[itemID]
-	return v or VENDOR_SEED[itemID]
+	local learned = Kit.db and Kit.db.vendor
+	return (learned and learned[itemID]) or VENDOR_DEFAULTS[itemID]
 end
-local function merchantInfo(i)
-	if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
-		local ok, info = pcall(C_MerchantFrame.GetItemInfo, i)
+
+-- Preis, Stapel, verfügbar (nil/negativ = unbegrenzt), Sonderwährung
+local function offer(slot)
+	local api = C_MerchantFrame and C_MerchantFrame.GetItemInfo
+	if api then
+		local ok, info = pcall(api, slot)
 		if ok and type(info) == "table" then
 			return info.price, info.stackCount, info.numAvailable, info.hasExtendedCost
 		end
 	end
 	if GetMerchantItemInfo then
-		local _, _, price, qty, avail, _, _, ext = GetMerchantItemInfo(i)
-		return price, qty, avail, ext
+		local _, _, price, stack, available, _, _, extended = GetMerchantItemInfo(slot)
+		return price, stack, available, extended
 	end
 end
-local function scanMerchant()
+
+local function slotItem(slot)
+	local id = GetMerchantItemID and GetMerchantItemID(slot)
+	if id or not GetMerchantItemLink then return id end
+	local link = GetMerchantItemLink(slot)
+	return link and tonumber(link:match("item:(%d+)"))
+end
+
+local function learnMerchant()
 	if not (Kit.db and GetMerchantNumItems) then return end
-	Kit.db.vendor = Kit.db.vendor or {}
-	local n = 0
-	for i = 1, GetMerchantNumItems() or 0 do
-		local id = GetMerchantItemID and GetMerchantItemID(i)
-		if not id and GetMerchantItemLink then
-			local link = GetMerchantItemLink(i)
-			id = link and tonumber(link:match("item:(%d+)"))
-		end
-		local price, qty, avail, ext = merchantInfo(i)
-		if id and price and price > 0 and not ext and (avail == nil or avail < 0) then
-			local each = math.floor(price / math.max(1, qty or 1) + 0.5)
-			if Kit.db.vendor[id] ~= each then
-				Kit.db.vendor[id] = each
-				n = n + 1
+	local known = Kit.db.vendor or {}
+	Kit.db.vendor = known
+	local changed = false
+	for slot = 1, GetMerchantNumItems() or 0 do
+		local id = slotItem(slot)
+		local price, stack, available, extended = offer(slot)
+		local unlimited = available == nil or available < 0
+		if id and price and price > 0 and not extended and unlimited then
+			local each = rounded(price / max(1, stack or 1))
+			if known[id] ~= each then
+				known[id] = each
+				changed = true
 			end
 		end
 	end
-	if n > 0 then Kit:Fire("PRICES") end
+	if changed then Kit:Fire("PRICES") end
 end
-Kit:On("MERCHANT_SHOW", function() C_Timer.After(0.5, function() Kit.Call("Händler", scanMerchant) end) end)
-Kit:On("MERCHANT_UPDATE", function() Kit.Call("Händler", scanMerchant) end)
+
+Kit:On("MERCHANT_SHOW", function()
+	C_Timer.After(0.5, function() Kit.Call("Händler", learnMerchant) end)
+end)
+Kit:On("MERCHANT_UPDATE", function() Kit.Call("Händler", learnMerchant) end)
 
 ---------------------------------------------------------------------------
 -- Anmeldung der Addons
 ---------------------------------------------------------------------------
 Kit.addons, Kit.addonOrder = {}, {}
 
--- Jedes Kaboom-Addon ruft das einmal auf und bekommt ein eigenes Objekt mit
--- On/Listen/Fire/Print/Call/SafeUpdate, die Fehler unter seinem Namen ablegen.
--- info = { title, desc, icon, open = function() ... end }
+-- Jedes Kaboom-Addon meldet sich einmal an und bekommt ein Objekt mit On/Listen/Fire/Print/Call/SafeUpdate;
+-- dessen Fehler stehen unter seinem Namen. info = { title, desc, icon, open = function() end }
 function Kit.NewAddon(name, info)
 	assert(type(name) == "string", "Kit.NewAddon: Name fehlt")
-	if Kit.addons[name] then return Kit.addons[name] end
+	local existing = Kit.addons[name]
+	if existing then return existing end
 	info = info or {}
 	local A = {
 		name = name,
 		title = info.title or name,
 		desc = info.desc or "",
 		icon = info.icon or "Interface\\Icons\\INV_Misc_QuestionMark",
-		version = (GetMeta and GetMeta(name, "Version")) or info.version or "?",
+		version = (metadata and metadata(name, "Version")) or info.version or "?",
 		open = info.open,
 		Kit = Kit,
 	}
 	local prefix = "|cfff0c040" .. A.title .. "|r: "
-	function A.Print(fmt, ...) printWith(prefix, fmt, ...) end
-	function A.Call(where, fn, ...) return callAs(name, where, fn, ...) end
-	function A.SafeUpdate(where, fn) return safeUpdate(name, where, fn) end
-	function A:On(event, fn) return onEvent(name, event, fn) end
-	local own = {}
-	function A:Listen(msg, fn)
-		own[msg] = own[msg] or {}
-		table.insert(own[msg], fn)
-	end
-	function A:Fire(msg, ...)
-		local list = own[msg]
-		if not list then return end
-		for i = 1, #list do callAs(name, "Nachricht " .. msg, list[i], ...) end
-	end
-	-- Eigener Knopf an der Minikarte an/aus (seit 0.11.0): get() -> true/false, set(on)
-	-- Die Kaboom-Übersicht zeigt dafür einen Schalter je Addon.
-	function A:MinimapOption(get, set)
+	A.Print = function(fmt, ...) say(prefix, fmt, ...) end
+	A.Call = function(where, fn, ...) return guarded(name, where, fn, ...) end
+	A.SafeUpdate = function(where, fn) return guardedUpdate(name, where, fn) end
+	A.On = function(_, event, fn) return subscribe(name, event, fn) end
+	A.Listen, A.Fire = newChannel(name)
+	-- Knopf an der Minikarte an/aus (seit 0.11.0); die Übersicht zeigt dafür einen Schalter
+	A.MinimapOption = function(self, get, set)
 		self.minimap = { get = get, set = set }
 		Kit:Fire("ADDONS")
 	end
 	Kit.addons[name] = A
-	table.insert(Kit.addonOrder, name)
+	Kit.addonOrder[#Kit.addonOrder + 1] = name
 	Kit:Fire("ADDONS")
 	return A
 end
 
 ---------------------------------------------------------------------------
--- Gespeicherte Daten und Start
+-- Gespeicherte Daten
 ---------------------------------------------------------------------------
-Kit:On("ADDON_LOADED", function(name)
-	if name ~= ADDON then return end
-	KaboomKitDB = KaboomKitDB or {}
-	local db = KaboomKitDB
+Kit:On("ADDON_LOADED", function(loaded)
+	if loaded ~= ADDON then return end
+	local db = KaboomKitDB or {}
+	KaboomKitDB = db
 	db.version = 1
-	db.opt = db.opt or {}
-	for k, v in pairs(OPT_DEFAULTS) do
-		if db.opt[k] == nil then db.opt[k] = v end
+	local opt = db.opt or {}
+	db.opt = opt
+	for key, value in pairs(DEFAULT_OPTIONS) do
+		if opt[key] == nil then opt[key] = value end
 	end
 	db.errors = db.errors or {}
 	db.vendor = db.vendor or {}
-	for i = #earlyErrors, 1, -1 do table.insert(db.errors, 1, earlyErrors[i]) end
-	wipe(earlyErrors)
-	Kit.db, Kit.opt = db, db.opt
+	-- frühe Fehler vorne einreihen, Reihenfolge bleibt
+	for i = #beforeLoad, 1, -1 do table.insert(db.errors, 1, beforeLoad[i]) end
+	wipe(beforeLoad)
+	Kit.db, Kit.opt = db, opt
 	if Kit.W and Kit.W.ApplyStyle then Kit.W.ApplyStyle() end
 	Kit:Fire("LOADED")
 end)
