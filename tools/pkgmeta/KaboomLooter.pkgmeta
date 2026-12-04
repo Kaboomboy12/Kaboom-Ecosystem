@@ -11,6 +11,7 @@ ignore:
   - KaboomCapital
   - KaboomNotes
   - KaboomProfessions
+  - KaboomCapitalLite
   - docs
   - tools
   - .github
@@ -22,3 +23,4 @@ required-dependencies:
 
 optional-dependencies:
   - kaboom-capital
+  - kaboom-capital-lite

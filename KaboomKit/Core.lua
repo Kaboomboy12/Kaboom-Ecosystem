@@ -6,7 +6,7 @@ local ADDON = ...
 local Kit = {}
 _G.KaboomKit = Kit
 Kit.NAME = "Kaboom"
-Kit.API = 1 -- wird erhöht, wenn sich die Schnittstelle für die Addons ändert
+Kit.API = 2 -- wird erhöht, wenn sich die Schnittstelle für die Addons ändert
 
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or _G.GetAddOnMetadata
 Kit.VERSION = (GetMeta and GetMeta(ADDON, "Version")) or "?"
@@ -260,6 +260,60 @@ function Kit.Price(itemID)
 end
 
 ---------------------------------------------------------------------------
+-- Händlerpreise (seit 0.13.0): Einkaufspreis bei Händlern, für alle Kaboom-Addons.
+-- Gelernt, sobald ein Händler offen ist (nur unbegrenzte Ware gegen Gold), gespeichert in KaboomKitDB.vendor.
+-- Vorher gelten feste Richtwerte für typische Händlerware. Nur lesen, nichts wird gekauft.
+---------------------------------------------------------------------------
+local VENDOR_SEED = {
+	[2320] = 10,    -- Grober Faden
+	[2321] = 100,   -- Feiner Faden
+	[4291] = 500,   -- Seidenfaden
+	[8343] = 2000,  -- Schwerer Seidenfaden
+	[14341] = 5000, -- Runenfaden
+}
+-- Einkaufspreis je Stück beim Händler (Kupfer) oder nil
+function Kit.VendorBuy(itemID)
+	if not itemID then return nil end
+	local v = Kit.db and Kit.db.vendor and Kit.db.vendor[itemID]
+	return v or VENDOR_SEED[itemID]
+end
+local function merchantInfo(i)
+	if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+		local ok, info = pcall(C_MerchantFrame.GetItemInfo, i)
+		if ok and type(info) == "table" then
+			return info.price, info.stackCount, info.numAvailable, info.hasExtendedCost
+		end
+	end
+	if GetMerchantItemInfo then
+		local _, _, price, qty, avail, _, _, ext = GetMerchantItemInfo(i)
+		return price, qty, avail, ext
+	end
+end
+local function scanMerchant()
+	if not (Kit.db and GetMerchantNumItems) then return end
+	Kit.db.vendor = Kit.db.vendor or {}
+	local n = 0
+	for i = 1, GetMerchantNumItems() or 0 do
+		local id = GetMerchantItemID and GetMerchantItemID(i)
+		if not id and GetMerchantItemLink then
+			local link = GetMerchantItemLink(i)
+			id = link and tonumber(link:match("item:(%d+)"))
+		end
+		local price, qty, avail, ext = merchantInfo(i)
+		if id and price and price > 0 and not ext and (avail == nil or avail < 0) then
+			local each = math.floor(price / math.max(1, qty or 1) + 0.5)
+			if Kit.db.vendor[id] ~= each then
+				Kit.db.vendor[id] = each
+				n = n + 1
+			end
+		end
+	end
+	if n > 0 then Kit:Fire("PRICES") end
+end
+Kit:On("MERCHANT_SHOW", function() C_Timer.After(0.5, function() Kit.Call("Händler", scanMerchant) end) end)
+Kit:On("MERCHANT_UPDATE", function() Kit.Call("Händler", scanMerchant) end)
+
+---------------------------------------------------------------------------
 -- Anmeldung der Addons
 ---------------------------------------------------------------------------
 Kit.addons, Kit.addonOrder = {}, {}
@@ -320,6 +374,7 @@ Kit:On("ADDON_LOADED", function(name)
 		if db.opt[k] == nil then db.opt[k] = v end
 	end
 	db.errors = db.errors or {}
+	db.vendor = db.vendor or {}
 	for i = #earlyErrors, 1, -1 do table.insert(db.errors, 1, earlyErrors[i]) end
 	wipe(earlyErrors)
 	Kit.db, Kit.opt = db, db.opt

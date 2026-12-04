@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Kaboom |cfff0c040Capital Lite|r
+## Notes: Nur die Preise aus dem Auktionshaus für Kaboom Professions und Kaboom Looter: Komplettscan und Preise beim Stöbern, ohne Verlauf und Analyse. Bleibt aus, wenn das volle Kaboom Capital aktiv ist. |cffff8040Benötigt: Kaboom Kit.|r
+## Author: Kaboomboy12
+## Category: Kaboom
+## Version: 0.1.0
+## Dependencies: KaboomKit
+## OptionalDeps: KaboomCapital
+## SavedVariables: KaboomCapitalLiteDB
+
+Core.lua

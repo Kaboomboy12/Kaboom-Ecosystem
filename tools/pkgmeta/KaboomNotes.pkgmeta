@@ -11,6 +11,7 @@ ignore:
   - KaboomCapital
   - KaboomLooter
   - KaboomProfessions
+  - KaboomCapitalLite
   - docs
   - tools
   - .github

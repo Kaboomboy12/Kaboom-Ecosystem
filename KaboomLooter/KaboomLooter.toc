@@ -5,7 +5,7 @@
 ## Category: Kaboom
 ## Version: 0.4.1
 ## Dependencies: KaboomKit
-## OptionalDeps: KaboomCapital
+## OptionalDeps: KaboomCapital, KaboomCapitalLite
 ## SavedVariables: KaboomLooterDB
 
 Core.lua

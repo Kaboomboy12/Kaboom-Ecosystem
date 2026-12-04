@@ -6,8 +6,9 @@
 | KaboomKit | – | – |
 | KaboomCapital | – | KaboomKit |
 | KaboomNotes | KaboomKit | – |
-| KaboomLooter | KaboomKit | KaboomCapital |
-| KaboomProfessions | KaboomKit | KaboomCapital |
+| KaboomLooter | KaboomKit | KaboomCapital oder KaboomCapitalLite |
+| KaboomProfessions | KaboomKit | KaboomCapital oder KaboomCapitalLite |
+| KaboomCapitalLite | KaboomKit | – (nicht zusammen mit KaboomCapital nötig; dann bleibt Lite aus) |
 
 - In der .toc: Pflicht unter `## Dependencies:`, empfohlen unter `## OptionalDeps:`; in `## Notes` steht „Benötigt: Kaboom Kit.“
 - Fehlt KaboomKit ganz, lädt WoW das Addon nicht und zeigt es in der Addon-Liste als „Abhängigkeit fehlt“ (WoW führt dann keinen Code aus, eine Chatmeldung ist nicht möglich).
