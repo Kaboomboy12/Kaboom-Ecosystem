@@ -1,7 +1,7 @@
 # Erzeugt KaboomKit/Media/tab_leather.tga: edles, älteres Leder-Etikett als Wimpel (abgerundete Spitze).
 # Deutliche Narbung und Poren, Patina (dunklere, abgegriffene Ränder, hellere abgenutzte Stellen),
 # tiefe Prägelinie am Rand, Sattlernaht mit einzelnen Stichen. Kanten glatt und sauber.
-# Hell gehalten, wird per SetVertexColor eingefärbt. 256x128 (= 96x48 im Spiel, 2:1).
+# Hell gehalten, wird per SetVertexColor eingefärbt. Naht separat: tab_thread.tga (ungefärbt). 256x128 (= 96x48 im Spiel, 2:1).
 # Aufruf: python3 tools/make-tab.py
 import numpy as np
 from PIL import Image, ImageFilter, ImageDraw
@@ -127,7 +127,11 @@ holes = np.asarray(holes, np.float32)
 lum -= 0.45 * np.clip(blur(holes, 0.8 * S), 0, 1)              # Stichlöcher
 tshade = blur(thread, 0.9 * S)
 lum = lum * (1 - 0.30 * tshade)                                 # Schatten unter dem Faden
-lum = lum * (1 - thread) + (0.98 + 0.06 * (noise(2) - 0.5)) * thread  # Faden hell
+# Faden kommt als eigene, ungefärbte Ebene (tab_thread.tga): natürliches, ungefärbtes Leinen-/Hanfgarn
+tl = np.clip(0.80 + 0.22 * (noise(2) - 0.5) + 0.10 * (blur(thread, 0.5 * S) - 0.5), 0, 1)
+thr_rgb = np.dstack([tl * 0.93, tl * 0.86, tl * 0.70])        # cremig-beige
+thr = np.dstack([thr_rgb, np.clip(thread, 0, 1) * alpha])
+Image.fromarray((np.clip(thr, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").resize((W, H), Image.LANCZOS).save(os.path.join(OUT, "tab_thread.tga"))
 
 lum = np.clip(lum, 0, 1)
 rgb = np.dstack([lum, lum * 0.97, lum * 0.92])
@@ -145,7 +149,9 @@ for i in range(7):
     sh = arr.copy(); sh[..., :3] = 0; sh[..., 3] *= 0.5
     shi = Image.fromarray((sh * 255).astype(np.uint8), "RGBA").resize((ww, 48), Image.LANCZOS).filter(ImageFilter.GaussianBlur(2))
     arr[..., :3] *= np.array(t, np.float32) * k
-    col = Image.fromarray((np.clip(arr, 0, 1) * 255).astype(np.uint8), "RGBA").resize((ww, 48), Image.LANCZOS)
+    col = Image.fromarray((np.clip(arr, 0, 1) * 255).astype(np.uint8), "RGBA")
+    col.alpha_composite(Image.open(os.path.join(OUT, "tab_thread.tga")).convert("RGBA"))
+    col = col.resize((ww, 48), Image.LANCZOS)
     bg.alpha_composite(shi, (12, 11 + i * 54))
     bg.alpha_composite(col, (10, 8 + i * 54))
 bg.resize((bg.width * 3, bg.height * 3), Image.LANCZOS).save("/tmp/tabs_preview.png")

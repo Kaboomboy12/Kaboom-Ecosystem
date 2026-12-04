@@ -319,6 +319,7 @@ C.tabText = { 1, 0.95, 0.84, 1 }
 C.tabTextOff = { 0.92, 0.86, 0.74, 1 }
 local TAB_W, TAB_H, TAB_GAP = 96, 48, 4
 W.TAB_FILLS = { "Interface\\AddOns\\KaboomKit\\Media\\tab_leather" }
+W.TAB_THREAD = "Interface\\AddOns\\KaboomKit\\Media\\tab_thread" -- Naht aus ungefärbtem Garn, nicht eingefärbt
 local function tabLook(b, on)
 	local c = b.tint
 	local k = on and 1 or 0.82
@@ -353,6 +354,9 @@ function W.PaperTabs(parent, anchor, opts)
 		paper:SetTexture(tex)
 		paper:SetTexCoord(0, 1, 0, 1)
 		b.paper = paper
+		local thread = b:CreateTexture(nil, "BORDER")
+		thread:SetAllPoints()
+		thread:SetTexture(W.TAB_THREAD)
 		local hl = b:CreateTexture(nil, "HIGHLIGHT")
 		hl:SetAllPoints()
 		hl:SetTexture(tex)
