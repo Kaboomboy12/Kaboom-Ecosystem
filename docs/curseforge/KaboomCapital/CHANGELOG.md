@@ -1,5 +1,9 @@
 # Kaboom Capital – Änderungen
 
+## 1.5.2
+
+- Baukasten (Widgets), Fenster, Optionen und Analyse-Seite von Grund auf neu geschrieben (gleiche Funktion, gleiche gespeicherte Daten)
+
 ## 1.5.1
 
 - Kern, Verlauf, Scanner, Tooltip und Käufe/Verkäufe von Grund auf neu geschrieben (gleiche Funktion, gleiche gespeicherte Daten)
