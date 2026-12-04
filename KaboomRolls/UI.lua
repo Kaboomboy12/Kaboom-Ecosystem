@@ -1,29 +1,18 @@
 -- Kaboom Greed/Need Observer: Fenster mit der aktuellen Würfelrunde, blättern durch frühere Runden.
--- Bausteine aus KaboomKit: Klassisch = Pergament, Modern = flach und dunkel (W.Paper schaltet selbst um).
+-- Echter WoW-Fensterrahmen (W.GameFrame aus KaboomKit 0.14.0) mit dunklem Questlog-Grund und heller Spielschrift.
 local Kit = KaboomKit
 if not (type(Kit) == "table" and Kit.addons and Kit.addons.KaboomRolls) then return end -- ohne KaboomKit nichts tun (Meldung kommt aus Core.lua)
 local R = Kit.addons.KaboomRolls
 local W = Kit.W
 local C = W.C
 
-local WIN_W, WIN_H, ROW_H = 300, 280, 18
+local WIN_W, WIN_H, ROW_H = 330, 330, 20
 local ui = {}
 local cur = 1 -- angezeigte Runde (1 = neueste)
 
-local function modern() return W.PaperModern and W.PaperModern() end
-
--- Klassisch (Pergament): kräftige dunkle Tinte statt heller Spielfarben, sonst kaum lesbar
-local INK_CHOICE = { need = "ff8a1408", greed = "ff245a10", de = "ff55207f", pass = "ff4a4038" }
-local INK_QUALITY = { [2] = "ff1a6a0e", [3] = "ff0a3f8c", [4] = "ff5c1890", [5] = "ff8a4a00" }
-local function choiceColor(k)
-	if not modern() and INK_CHOICE[k] then return INK_CHOICE[k] end
-	return R.CHOICES[k].color
-end
-local function openText(t) return (modern() and "|cff9d9d9d" or "|cff6a5a48") .. t .. "|r" end
-local function classRGB(class)
-	local c = class and (C_ClassColor and C_ClassColor.GetClassColor and C_ClassColor.GetClassColor(class) or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]))
-	if c and c.r then return c.r, c.g, c.b end
-end
+-- Helle Spielfarben auf dunklem Questlog-Grund (wie das Spiel selbst)
+local function choiceColor(k) return R.CHOICES[k].color end
+local function openText(t) return "|cff9d9d9d" .. t .. "|r" end
 local function classColor(class)
 	local c = class and (C_ClassColor and C_ClassColor.GetClassColor and C_ClassColor.GetClassColor(class) or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]))
 	if c and c.GenerateHexColor then return "|c" .. c:GenerateHexColor() end
@@ -40,30 +29,21 @@ local function makeRow(list)
 	r.bg = r:CreateTexture(nil, "BACKGROUND")
 	r.bg:SetAllPoints()
 	r.bg:SetColorTexture(0, 0, 0, 0)
-	r.roll = W.Label(r, "", "GameFontHighlightSmall", "RIGHT")
+	r.roll = W.Label(r, "", "GameFontHighlight", "RIGHT")
 	r.roll:SetPoint("RIGHT", -4, 0)
 	r.roll:SetWidth(34)
-	r.choice = W.Label(r, "", "GameFontHighlightSmall", "LEFT")
+	r.choice = W.Label(r, "", "GameFontHighlight", "LEFT")
 	r.choice:SetPoint("RIGHT", r.roll, "LEFT", -6, 0)
-	r.choice:SetWidth(80)
-	-- Klassenfarbe als kleiner Punkt, der Name selbst in Tinte (klassisch) bzw. Klassenfarbe (modern)
-	r.dot = r:CreateTexture(nil, "ARTWORK")
-	r.dot:SetSize(7, 7)
-	r.dot:SetPoint("LEFT", 4, 0)
-	r.dot:SetTexture(W.DOT_TEX or "Interface\\Buttons\\WHITE8x8")
-	r.name = W.Label(r, "", "GameFontHighlightSmall", "LEFT")
-	r.name:SetPoint("LEFT", r.dot, "RIGHT", 5, 0)
+	r.choice:SetWidth(84)
+	r.name = W.Label(r, "", "GameFontHighlight", "LEFT")
+	r.name:SetPoint("LEFT", 4, 0)
 	r.name:SetPoint("RIGHT", r.choice, "LEFT", -6, 0)
 	r.name:SetWordWrap(false)
-	if not modern() then W.Ink(r.name, C.ink) W.Ink(r.roll, C.ink) end
 	return r
 end
 local function fillRow(r, e)
 	local nm = e.name or "?"
-	local cr, cg, cb = classRGB(e.class)
-	r.dot:SetShown(cr ~= nil)
-	if cr then r.dot:SetVertexColor(cr, cg, cb, 1) end
-	local col = modern() and classColor(e.class) or nil
+	local col = classColor(e.class)
 	r.name:SetText((e.won and "|TInterface\\Buttons\\UI-GroupLoot-Coin-Up:14:14|t " or "") .. (col and (col .. nm .. "|r") or nm))
 	local c = e.choice and R.CHOICES[e.choice]
 	if c then
@@ -72,11 +52,7 @@ local function fillRow(r, e)
 		r.choice:SetText(openText("noch nicht"))
 	end
 	r.roll:SetText(e.roll and tostring(e.roll) or "")
-	if e.won then
-		if modern() then r.bg:SetColorTexture(0.9, 0.75, 0.2, 0.14) else r.bg:SetColorTexture(0.75, 0.5, 0.05, 0.28) end
-	else
-		r.bg:SetColorTexture(0, 0, 0, 0)
-	end
+	if e.won then r.bg:SetColorTexture(1, 0.82, 0, 0.16) else r.bg:SetColorTexture(0, 0, 0, 0) end
 end
 
 local function sorted(d)
@@ -101,71 +77,54 @@ local function savePos(f)
 	R.db.window.point, R.db.window.x, R.db.window.y = p, x, y
 end
 
+local function iconButton(parent, tex, tip, size)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(size or 18, size or 18)
+	b:SetNormalTexture(tex)
+	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	W.Tip(b, tip)
+	return b
+end
+
 local function build()
 	if ui.frame then return end
+	if not W.GameFrame then R.Print("Bitte Kaboom Kit aktualisieren (mindestens 0.14.0).") return end
 	W.ApplyStyle()
 	local s = R.db.window
-	local f = CreateFrame("Frame", "KaboomRollsFrame", UIParent)
-	f:SetSize(s.w or WIN_W, s.h or WIN_H)
+	local f = W.GameFrame({
+		name = "KaboomRollsFrame", title = "Greed/Need Observer",
+		icon = "Interface\\Buttons\\UI-GroupLoot-Dice-Up",
+		w = s.w or WIN_W, h = s.h or WIN_H,
+		onClose = function() R:Toggle(false) end,
+	})
 	f:SetPoint(s.point or "CENTER", UIParent, s.point or "CENTER", s.x or 260, s.y or 80)
-	f:SetFrameStrata("MEDIUM")
-	f:SetClampedToScreen(true)
-	f:SetMovable(true)
-	f:EnableMouse(true)
-	f:RegisterForDrag("LeftButton")
-	f:SetScript("OnDragStart", f.StartMoving)
 	f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() savePos(self) end)
-	f:Hide() -- neue Frames sind sichtbar; sonst würde der erste Toggle gleich wieder schließen
+	W.Tip(f.close, "Schließen", "Öffnet sich bei der nächsten Beute ab grüner Qualität wieder. /wuerfel öffnet von Hand.")
 	ui.frame = f
+	local inset = f.inset
 
-	local main = W.Paper(f)
-	main:SetAllPoints()
-	local title = W.PaperText(main, "Greed/Need Observer", true)
-	title:SetFontObject(W.F("GameFontNormalSmall"))
-	W.Ink(title, modern() and C.inkSoft or C.inkTitle)
-	title:SetPoint("TOPLEFT", 12, -12)
-	local close = W.CloseButton(main, function() R:Toggle(false) end)
-	if modern() then close:SetPoint("TOPRIGHT", -6, -6) else close:SetPoint("TOPRIGHT", 2, 2) end
-	W.Tip(close, "Schließen", "Öffnet sich bei der nächsten Beute ab grüner Qualität wieder. /wuerfel öffnet von Hand.")
-	local gear = W.PaperTextButton(main, "", "Einstellungen")
-	local gi = gear:CreateTexture(nil, "ARTWORK")
-	gi:SetTexture("Interface\\Buttons\\UI-OptionsButton")
-	gi:SetSize(14, 14)
-	gi:SetPoint("CENTER")
-	gear:SetPoint("RIGHT", close, "LEFT", modern() and -4 or 2, 0)
-	gear:SetScript("OnClick", function(self) R:Menu(self) end)
-
-	-- Blättern zwischen den Runden
-	local nxt = W.PaperTextButton(main, ">", "Ältere Runde")
-	nxt:SetPoint("RIGHT", gear, "LEFT", -6, 0)
-	nxt:SetScript("OnClick", function() cur = math.min(#R:Drops(), cur + 1) R:Refresh() end)
-	ui.pos = W.PaperText(main, "")
-	ui.pos:SetFontObject(W.F("GameFontHighlightSmall"))
-	W.Ink(ui.pos, modern() and C.inkSoft or C.ink)
-	ui.pos:SetPoint("RIGHT", nxt, "LEFT", -4, 0)
-	local prv = W.PaperTextButton(main, "<", "Neuere Runde")
-	prv:SetPoint("RIGHT", ui.pos, "LEFT", -4, 0)
-	prv:SetScript("OnClick", function() cur = math.max(1, cur - 1) R:Refresh() end)
-	ui.prv, ui.nxt = prv, nxt
-
-	-- Gegenstand
-	local item = CreateFrame("Button", nil, main)
-	item:SetPoint("TOPLEFT", 12, -32)
-	item:SetPoint("RIGHT", -12, 0)
-	item:SetHeight(30)
+	-- Gegenstand: in der Kopfzeile rechts neben dem Porträt
+	local item = CreateFrame("Button", nil, f)
+	if f.kitReal then
+		item:SetPoint("TOPLEFT", 62, -26)
+		item:SetPoint("BOTTOMRIGHT", inset, "TOPRIGHT", -4, 3)
+	else
+		item:SetPoint("TOPLEFT", inset, "TOPLEFT", 6, -4)
+		item:SetPoint("RIGHT", inset, "RIGHT", -4, 0)
+		item:SetHeight(32)
+	end
 	ui.icon = item:CreateTexture(nil, "ARTWORK")
-	ui.icon:SetSize(28, 28)
+	ui.icon:SetSize(30, 30)
 	ui.icon:SetPoint("LEFT")
 	ui.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	ui.item = W.Label(item, "", "GameFontNormal")
-	ui.item:SetPoint("TOPLEFT", ui.icon, "TOPRIGHT", 6, 0)
+	ui.item:SetPoint("TOPLEFT", ui.icon, "TOPRIGHT", 6, -1)
 	ui.item:SetPoint("RIGHT")
 	ui.item:SetWordWrap(false)
 	ui.status = W.Label(item, "", "GameFontHighlightSmall")
-	ui.status:SetPoint("BOTTOMLEFT", ui.icon, "BOTTOMRIGHT", 6, 0)
+	ui.status:SetPoint("BOTTOMLEFT", ui.icon, "BOTTOMRIGHT", 6, 1)
 	ui.status:SetPoint("RIGHT")
 	ui.status:SetWordWrap(false)
-	if not modern() then W.Ink(ui.status, C.ink) end
 	item:SetScript("OnEnter", function(self)
 		local d = R:Drops()[cur]
 		if not (d and d.link) then return end
@@ -176,22 +135,40 @@ local function build()
 	item:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	ui.itemBtn = item
 
-	ui.sum = W.Label(main, "", "GameFontHighlightSmall")
-	ui.sum:SetPoint("TOPLEFT", 12, -68)
-	ui.sum:SetPoint("RIGHT", -12, 0)
+	-- Obere Zeile im Inneren: Zusammenfassung links, Blättern und Zahnrad rechts
+	local top = f.kitReal and -6 or -40
+	local gear = iconButton(inset, "Interface\\Buttons\\UI-OptionsButton", "Einstellungen", 16)
+	gear:SetPoint("TOPRIGHT", -6, top)
+	gear:SetScript("OnClick", function(self) R:Menu(self) end)
+	local nxt = iconButton(inset, "Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up", "Ältere Runde", 22)
+	nxt:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Down")
+	nxt:SetPoint("RIGHT", gear, "LEFT", -6, 0)
+	nxt:SetScript("OnClick", function() cur = math.min(#R:Drops(), cur + 1) R:Refresh() end)
+	ui.pos = W.Label(inset, "", "GameFontHighlightSmall", "CENTER")
+	ui.pos:SetPoint("RIGHT", nxt, "LEFT", -2, 0)
+	local prv = iconButton(inset, "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up", "Neuere Runde", 22)
+	prv:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Down")
+	prv:SetPoint("RIGHT", ui.pos, "LEFT", -2, 0)
+	prv:SetScript("OnClick", function() cur = math.max(1, cur - 1) R:Refresh() end)
+	ui.prv, ui.nxt = prv, nxt
+
+	ui.sum = W.Label(inset, "", "GameFontHighlightSmall")
+	ui.sum:SetPoint("LEFT", inset, "LEFT", 8, 0)
+	ui.sum:SetPoint("TOP", gear, "TOP", 0, -2)
+	ui.sum:SetPoint("RIGHT", prv, "LEFT", -6, 0)
 	ui.sum:SetWordWrap(false)
-	if not modern() then W.Ink(ui.sum, C.ink) end
 
-	ui.empty = W.PaperText(main, "Noch keine Würfelrunde. Das Fenster öffnet sich, sobald in der Gruppe grüne oder bessere Beute zum Würfeln kommt.", true)
-	ui.empty:SetPoint("TOPLEFT", 12, -40)
-	ui.empty:SetPoint("RIGHT", -12, 0)
+	ui.empty = W.Label(inset, "Noch keine Würfelrunde. Das Fenster öffnet sich, sobald in der Gruppe grüne oder bessere Beute zum Würfeln kommt.", "GameFontHighlight")
+	ui.empty:SetPoint("TOPLEFT", 10, -12)
+	ui.empty:SetPoint("RIGHT", -10, 0)
+	ui.empty:SetWordWrap(true)
 
-	local list = W.List(main, ROW_H, makeRow, fillRow)
-	list:SetPoint("TOPLEFT", 8, -86)
-	list:SetPoint("BOTTOMRIGHT", -8, 16)
+	local list = W.List(inset, ROW_H, makeRow, fillRow)
+	list:SetPoint("TOPLEFT", 4, top - 22)
+	list:SetPoint("BOTTOMRIGHT", -4, 14)
 	ui.list = list
 
-	W.SizeGrip(f, 240, 180, 600, 700, function(_, w, h)
+	W.SizeGrip(f, 260, 220, 600, 700, function(_, w, h)
 		R.db.window.w, R.db.window.h = math.floor(w + 0.5), math.floor(h + 0.5)
 		savePos(f)
 	end)
@@ -249,7 +226,7 @@ function R:Refresh()
 	ui.icon:SetTexture(d.icon or W.QUESTION)
 	local q = d.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[d.quality]
 	local nm = d.name or (d.link and d.link:match("%[(.-)%]")) or "?"
-	ui.item:SetText(((d.count or 1) > 1 and (d.count .. "× ") or "") .. (q and (modern() and q.hex or ("|c" .. (INK_QUALITY[d.quality] or "ff2a1a0a"))) or "") .. nm .. (q and "|r" or ""))
+	ui.item:SetText(((d.count or 1) > 1 and (d.count .. "× ") or "") .. (q and q.hex or "") .. nm .. (q and "|r" or ""))
 	local st
 	if d.winner then
 		local w
@@ -280,6 +257,7 @@ end
 function R:Toggle(show)
 	if not self.db then return end
 	build()
+	if not ui.frame then return end
 	if show == nil then show = not ui.frame:IsShown() end
 	ui.frame:SetShown(show)
 	if show then self:Refresh() end

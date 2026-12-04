@@ -1184,3 +1184,85 @@ function W.MinimapButton(opts)
 	mmPlace(b)
 	return b
 end
+
+---------------------------------------------------------------------------
+-- Spielfenster (seit 0.14.0): der echte äußere WoW-Rahmen wie bei „Karte & Questlog“
+-- (PortraitFrameTemplate: Metallrahmen, goldener Titel, rotes X, Porträt-Kreis oben links),
+-- innen dunkler Questlog-Hintergrund mit heller Spielschrift. Ersatz, falls der Client das Template nicht hat.
+-- opts = { name, title, icon, w, h, onClose }  →  Frame mit .inset (Innenfläche), .close (X-Knopf)
+---------------------------------------------------------------------------
+local function atlasOK(name)
+	return name and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) ~= nil
+end
+function W.GameFrame(opts)
+	opts = opts or {}
+	local f
+	for _, tpl in ipairs({ "PortraitFrameTemplate", "ButtonFrameTemplate" }) do
+		local ok, fr = pcall(CreateFrame, "Frame", opts.name, UIParent, tpl)
+		if ok and fr then f = fr break end
+	end
+	local real = f ~= nil
+	if not f then
+		f = CreateFrame("Frame", opts.name, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+		Fill(f, { 0.06, 0.05, 0.04, 0.97 })
+		Edge(f, { 0.45, 0.36, 0.2, 1 })
+	end
+	f:SetSize(opts.w or 320, opts.h or 300)
+	if f.ButtonFrameTemplate_HidePortrait == nil and ButtonFrameTemplate_HideButtonBar then pcall(ButtonFrameTemplate_HideButtonBar, f) end
+	-- Titel
+	if f.SetTitle then
+		f:SetTitle(opts.title or "")
+	elseif f.TitleText or (f.TitleContainer and f.TitleContainer.TitleText) then
+		(f.TitleText or f.TitleContainer.TitleText):SetText(opts.title or "")
+	else
+		local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		t:SetPoint("TOP", 0, -6)
+		t:SetText(opts.title or "")
+		f.kitTitle = t
+	end
+	-- Porträt
+	if opts.icon then
+		if f.SetPortraitToAsset then
+			pcall(f.SetPortraitToAsset, f, opts.icon)
+		else
+			local p = (f.PortraitContainer and f.PortraitContainer.portrait) or f.portrait or (f.GetPortrait and f:GetPortrait())
+			if p then
+				if SetPortraitToTexture then pcall(SetPortraitToTexture, p, opts.icon) else p:SetTexture(opts.icon) end
+			end
+		end
+	end
+	-- X-Knopf
+	local close = f.CloseButton or (f.TitleContainer and f.TitleContainer.CloseButton)
+	if not close then
+		local ok, b = pcall(CreateFrame, "Button", nil, f, "UIPanelCloseButton")
+		close = ok and b or W.Button(f, "X", 20, 20)
+		close:SetPoint("TOPRIGHT", 2, 2)
+	end
+	close:SetScript("OnClick", function() if opts.onClose then Kit.Call("Schließen", opts.onClose) else f:Hide() end end)
+	f.close = close
+	-- Innenfläche: dunkler Questlog-Hintergrund unter dem Porträt
+	local inset = CreateFrame("Frame", nil, f)
+	inset:SetPoint("TOPLEFT", real and 8 or 6, real and -62 or -28)
+	inset:SetPoint("BOTTOMRIGHT", -8, 8)
+	local bg = inset:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints()
+	local atlas
+	for _, a in ipairs({ "QuestLog-main-background", "questlog-main-background", "QuestLogBackground" }) do
+		if atlasOK(a) then atlas = a break end
+	end
+	if atlas then bg:SetAtlas(atlas, false) else bg:SetColorTexture(0.11, 0.085, 0.06, 1) end
+	local shade = inset:CreateTexture(nil, "BORDER")
+	shade:SetAllPoints()
+	shade:SetColorTexture(0, 0, 0, atlas and 0.45 or 0) -- abgedunkelt, damit die helle Schrift gut lesbar ist
+	Edge(inset, { 0.28, 0.22, 0.13, 1 })
+	f.inset = inset
+	f.kitReal = real
+	f:SetFrameStrata("MEDIUM")
+	f:SetClampedToScreen(true)
+	f:SetMovable(true)
+	f:EnableMouse(true)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", f.StartMoving)
+	f:Hide()
+	return f
+end
