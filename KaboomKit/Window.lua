@@ -204,12 +204,9 @@ function Win:Build()
 		close:SetPoint("RIGHT", -3, 0)
 		close:SetScript("OnClick", function() f:Hide() end)
 		W.Tip(close, "Schließen")
-		local ic = f:CreateTexture(nil, "OVERLAY")
-		ic:SetTexture(icon)
-		ic:SetSize(42, 42)
-		ic:SetPoint("TOPLEFT", 8, -6)
-		ic:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		-- Modern: kein Symbol oben links (passte nicht zum flachen Look und ragte in die Kopfleiste)
 	end
+	local left = classic and 58 or 10
 	tinsert(UISpecialFrames, fname)
 
 	local function startMove() f:StartMoving() end
@@ -218,7 +215,7 @@ function Win:Build()
 		self:SavePos()
 	end
 	local drag = CreateFrame("Frame", nil, f)
-	drag:SetPoint("TOPLEFT", 58, 0)
+	drag:SetPoint("TOPLEFT", classic and 58 or 0, 0)
 	drag:SetPoint("TOPRIGHT", -28, 0)
 	drag:SetHeight(22)
 	drag:EnableMouse(true)
@@ -228,7 +225,7 @@ function Win:Build()
 
 	-- Leiste oben: links eigene Knöpfe des Addons, rechts der Statustext
 	local bar = CreateFrame("Frame", nil, f)
-	bar:SetPoint("TOPLEFT", 58, -24)
+	bar:SetPoint("TOPLEFT", left, -24)
 	bar:SetPoint("TOPRIGHT", -10, -24)
 	bar:SetHeight(30)
 	bar:EnableMouse(true)
