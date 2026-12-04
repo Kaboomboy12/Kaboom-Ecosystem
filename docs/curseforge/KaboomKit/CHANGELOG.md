@@ -1,5 +1,9 @@
 # Kaboom Kit – Änderungen
 
+## 0.17.1
+
+- Taskmanager: Speicher wird nur noch beim Öffnen und auf Knopfdruck gemessen (die Messung ließ das Spiel kurz stocken und erschien als „Hänger“ bei Kaboom Kit); zeigt jetzt, was der Taskmanager selbst kostet
+
 ## 0.17.0
 
 - Neu: Taskmanager (Knopf im Reiter „Addons“ oder `/kaboom task`): Rechenzeit und Speicher aller geladenen Addons, auch fremder; misst nur bei offenem Fenster; Rechtsklick schaltet ein Addon nach dem Neuladen ab
