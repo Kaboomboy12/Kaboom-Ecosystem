@@ -143,6 +143,57 @@ local function listValue(row, c)
 	row:SetText(signedPlain(c.diff))
 end
 
+-- Rezeptliste: Gewinn links neben fremden Spalten (andere Addons), Rezeptname davor mit „…“ kürzen
+local function otherTexts(frame, out)
+	for _, r in ipairs({ frame:GetRegions() }) do
+		if r.GetObjectType and r:GetObjectType() == "FontString" then out[#out + 1] = r end
+	end
+	for _, ch in ipairs({ frame:GetChildren() }) do
+		if ch:IsShown() then
+			for _, r in ipairs({ ch:GetRegions() }) do
+				if r.GetObjectType and r:GetObjectType() == "FontString" then out[#out + 1] = r end
+			end
+		end
+	end
+	return out
+end
+local function layoutRow(frame)
+	local fs = frame.kaboomProfit
+	if not fs then return end
+	local label = frame.Label or frame.Text or (frame.GetFontString and frame:GetFontString())
+	local fl, fr = frame:GetLeft(), frame:GetRight()
+	if not (fl and fr) then return false end
+	-- fremde Texte im rechten Teil der Zeile suchen (z. B. Preise anderer Addons)
+	local edge = fr - (frame.kaboomPad or 26)
+	for _, r in ipairs(otherTexts(frame, {})) do
+		if r ~= fs and r ~= label and r:IsShown() and (r:GetText() or "") ~= "" then
+			-- nur rechtsbündige Spalten am Zeilenende zählen, nicht Texte direkt hinter dem Namen
+			local l, rr = r:GetLeft(), r:GetRight()
+			if l and rr and rr > fr - 40 and l > fl + (fr - fl) * 0.4 and l - 6 < edge then edge = l - 6 end
+		end
+	end
+	fs:ClearAllPoints()
+	fs:SetPoint("RIGHT", frame, "LEFT", edge - fl, 0)
+	-- Rezeptname vor dem Gewinn abschneiden
+	if label and label.GetLeft and label:GetLeft() then
+		local stop = edge - ((fs:GetText() or "") ~= "" and (fs:GetStringWidth() + 6) or 0)
+		local avail = math.floor(stop - label:GetLeft())
+		if avail > 30 and label:GetStringWidth() > avail then
+			label:SetWordWrap(false)
+			label:SetWidth(avail)
+		end
+	end
+	return true
+end
+local function layoutSoon(frame)
+	if layoutRow(frame) == false then
+		C_Timer.After(0, function() P.Call("Rezeptliste", layoutRow, frame) end)
+	else
+		-- andere Addons füllen ihre Spalte oft erst danach: einen Moment später noch einmal
+		C_Timer.After(0.05, function() P.Call("Rezeptliste", layoutRow, frame) end)
+	end
+end
+
 local function hookModern()
 	local form = modernForm()
 	if not form or form.kaboomHooked then return end
@@ -181,6 +232,7 @@ local function hookModern()
 				if not info or not info.recipeID or info.learned == false then frame.kaboomProfit:SetText("") return end
 				local id = info.recipeID
 				listValue(frame.kaboomProfit, P:CalcCached("m" .. id, function() return P:RecipeModern(id) end))
+				layoutSoon(frame)
 			end)
 		end, P, true)
 	end
@@ -256,6 +308,8 @@ local function updateOldList(key)
 				b.kaboomProfit:SetText("")
 			else
 				listValue(b.kaboomProfit, P:CalcCached(key .. idx .. ":" .. name, function() return o.recipe(idx) end))
+				b.kaboomPad = 4
+				layoutSoon(b)
 			end
 		end
 	end
@@ -301,7 +355,10 @@ local function refreshAll()
 				local node = frame:GetElementData()
 				local data = node and node.GetData and node:GetData()
 				local id = data and data.recipeInfo and data.recipeInfo.recipeID
-				if id then listValue(frame.kaboomProfit, P:CalcCached("m" .. id, function() return P:RecipeModern(id) end)) end
+				if id then
+					listValue(frame.kaboomProfit, P:CalcCached("m" .. id, function() return P:RecipeModern(id) end))
+					layoutSoon(frame)
+				end
 			end
 		end)
 	end
