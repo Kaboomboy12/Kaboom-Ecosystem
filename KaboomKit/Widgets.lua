@@ -1296,3 +1296,39 @@ function W.GameFrame(opts)
 	f:Hide()
 	return f
 end
+
+---------------------------------------------------------------------------
+-- Kopierfeld (seit 0.16.0): mehrzeiliger Text zum Markieren und Kopieren (Strg+C), mit Rollbalken.
+-- Tippen ändert nichts (der Text springt zurück). box:SetText(t), box:SelectAll()
+---------------------------------------------------------------------------
+function W.CopyBox(parent)
+	local box = W.Box(parent)
+	local sf = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
+	sf:SetPoint("TOPLEFT", 6, -6)
+	sf:SetPoint("BOTTOMRIGHT", -26, 6)
+	local e = CreateFrame("EditBox", nil, sf)
+	e:SetMultiLine(true)
+	e:SetAutoFocus(false)
+	e:SetFontObject(W.F("GameFontHighlightSmall"))
+	e:SetWidth(400)
+	e:SetTextInsets(2, 2, 2, 2)
+	sf:SetScrollChild(e)
+	sf:SetScript("OnSizeChanged", function(self, w) e:SetWidth(math.max(50, w)) end)
+	local text = ""
+	e:SetScript("OnTextChanged", function(self, user) if user then self:SetText(text) self:HighlightText() end end)
+	e:SetScript("OnEscapePressed", e.ClearFocus)
+	e:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+	box:EnableMouse(true)
+	box:SetScript("OnMouseDown", function() e:SetFocus() end)
+	function box:SetText(t)
+		text = t or ""
+		e:SetText(text)
+		e:SetCursorPosition(0)
+	end
+	function box:SelectAll()
+		e:SetFocus()
+		e:HighlightText()
+	end
+	box.edit, box.scroll = e, sf
+	return box
+end

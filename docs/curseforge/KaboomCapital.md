@@ -2,6 +2,14 @@
 
 Auktionshaus-Analyse: Preis- und Bestandsverlauf, Wunschpreis, Portfolio, eigene Käufe/Verkäufe, Tooltip.
 
+## Funktionen
+- Auktionshaus-Analyse: Preis- und Bestandsverlauf (Stunden 32 Tage, danach Tage bis 400 Tage)
+- Portfolio mit Gesamtvermögen, Wunschpreis, „Wann ist es billig?“
+- Kauf- und Verkaufsgelegenheiten (ungewöhnlich niedrige bzw. hohe Preise)
+- Eigene Käufe und Verkäufe (aus AH-Rechnungen), Zusatzzeilen im Tooltip
+- Suche auch außerhalb der eigenen Liste, Suchfeld mit X zum Leeren
+- Goldmünze an der Minikarte öffnet das Portfolio
+
 ## Benötigt
 - nichts
 

@@ -1,0 +1,12 @@
+# Kaboom Capital – Änderungen
+
+## 1.5.0 – erste Veröffentlichung
+
+- Auktionshaus-Analyse: Preis- und Bestandsverlauf (Stunden 32 Tage, danach Tage bis 400 Tage)
+- Portfolio mit Gesamtvermögen, Wunschpreis, „Wann ist es billig?“
+- Kauf- und Verkaufsgelegenheiten (ungewöhnlich niedrige bzw. hohe Preise)
+- Eigene Käufe und Verkäufe (aus AH-Rechnungen), Zusatzzeilen im Tooltip
+- Suche auch außerhalb der eigenen Liste, Suchfeld mit X zum Leeren
+- Goldmünze an der Minikarte öffnet das Portfolio
+
+Frühere Zwischenstände waren nicht öffentlich (nur Tests im Spiel).

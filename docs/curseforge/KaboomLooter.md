@@ -2,6 +2,12 @@
 
 Farm-Zähler: Zeit, Gold, Wert der Beute, Gold pro Stunde, teuerster Fund. `/looter`
 
+## Funktionen
+- Farm-Zähler: Zeit, Gold aus Beute, Wert der Beute, Gold pro Stunde, teuerster Fund
+- Start, Pause (läuft beim nächsten Kampf von selbst weiter) und Stop
+- Beuteliste, Fensterteile getrennt in der Größe änderbar, Transparenz einstellbar
+- Wert über Kaboom Capital oder Capital Lite, sonst Händlerpreis
+
 ## Benötigt
 - **Kaboom Kit** (`KaboomKit`) – ohne den Baukasten lädt das Addon nicht.
 

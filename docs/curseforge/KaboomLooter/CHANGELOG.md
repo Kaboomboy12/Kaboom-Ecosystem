@@ -1,0 +1,10 @@
+# Kaboom Looter – Änderungen
+
+## 0.4.2 – erste Veröffentlichung
+
+- Farm-Zähler: Zeit, Gold aus Beute, Wert der Beute, Gold pro Stunde, teuerster Fund
+- Start, Pause (läuft beim nächsten Kampf von selbst weiter) und Stop
+- Beuteliste, Fensterteile getrennt in der Größe änderbar, Transparenz einstellbar
+- Wert über Kaboom Capital oder Capital Lite, sonst Händlerpreis
+
+Frühere Zwischenstände waren nicht öffentlich (nur Tests im Spiel).

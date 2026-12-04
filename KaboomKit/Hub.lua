@@ -1,5 +1,5 @@
 -- Kaboom Kit: Übersichtsfenster (/kaboom)
--- Reiter: Addons (alle installierten Kaboom-Addons), Aussehen (gilt für alle), Fehler (aus allen Addons)
+-- Reiter: Addons (alle installierten Kaboom-Addons), Aussehen (gilt für alle), Fehler (aus allen Addons), Hilfe (Bericht zum Melden)
 local Kit = KaboomKit
 local W = Kit.W
 local C = W.C
@@ -256,6 +256,94 @@ Kit:Listen("ADDONS", function() if hub.current == "Addons" then hub:Refresh(true
 Kit:Listen("PRICES", function() if hub.current == "Addons" then hub:Refresh(true) end end)
 
 ---------------------------------------------------------------------------
+-- Reiter "Hilfe" (seit 0.16.0): kopierbarer Bericht mit Versionen und Fehlern zum Melden.
+-- Sendet nichts: der Spieler kopiert den Text selbst und schickt ihn, wohin er will.
+---------------------------------------------------------------------------
+Kit.ISSUES_URL = "https://github.com/Kaboomboy12/Kaboom-Ecosystem/issues" -- Platzhalter, siehe docs/CurseForge.md
+local helpPage = {}
+local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or _G.GetAddOnMetadata
+local NumAddOns = (C_AddOns and C_AddOns.GetNumAddOns) or _G.GetNumAddOns
+local AddOnInfo = (C_AddOns and C_AddOns.GetAddOnInfo) or _G.GetAddOnInfo
+local IsLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or _G.IsAddOnLoaded
+
+function Kit.Report()
+	local out = {}
+	local function add(fmt, ...) out[#out + 1] = select("#", ...) > 0 and string.format(fmt, ...) or fmt end
+	add("Kaboom-Bericht vom %s", date("%d.%m.%Y %H:%M"))
+	local v, build, bdate, toc = GetBuildInfo()
+	add("Spiel: %s (Build %s, %s), Interface %s, Sprache %s", tostring(v), tostring(build), tostring(bdate), tostring(toc), GetLocale and GetLocale() or "?")
+	add("Stil: %s, Schrift %d %%", W.Style() == "modern" and "Modern" or "Klassisch", math.floor(((Kit.opt and Kit.opt.fontScale) or 1) * 100 + 0.5))
+	add("")
+	add("Kaboom-Addons:")
+	local seen = {}
+	if NumAddOns and AddOnInfo then
+		for i = 1, NumAddOns() do
+			local name = AddOnInfo(i)
+			if name and (name:find("^Kaboom") or name == "ScalableLoot") then
+				seen[name] = true
+				local loaded = IsLoaded and IsLoaded(name)
+				add("- %s %s%s", name, (GetMeta and GetMeta(name, "Version")) or "?", loaded and "" or " (nicht geladen)")
+			end
+		end
+	end
+	for _, name in ipairs(Kit.addonOrder or {}) do
+		if not seen[name] then add("- %s %s", name, Kit.addons[name].version or "?") end
+	end
+	add("")
+	local list = Kit.Errors()
+	if #list == 0 then
+		add("Fehler: keine aufgezeichnet.")
+	else
+		add("Fehler (neueste zuerst, %d insgesamt):", #list)
+		for i = 1, math.min(5, #list) do
+			local e = list[i]
+			add("%d) %dx %s · %s (v%s, %s bis %s)", i, e.n, ownerName(e.owner), e.where, e.v or "?", e.first, e.last)
+			add("   %s", e.msg)
+			local shown = 0
+			for line in tostring(e.stack or ""):gmatch("[^\n]+") do
+				if line:find("AddOns", 1, true) and not line:find("KaboomKit\\Core.lua", 1, true) then
+					add("   %s", (line:gsub("Interface\\AddOns\\", "")))
+					shown = shown + 1
+					if shown >= 4 then break end
+				end
+			end
+		end
+	end
+	add("")
+	add("Was ist passiert? (bitte kurz beschreiben)")
+	return table.concat(out, "\n")
+end
+
+hub:AddPage("Hilfe", function(p)
+	W.Title(p, "Hilfe & Fehler melden", 4, -4)
+	local intro = W.Label(p, "Etwas klappt nicht? Klick auf „Bericht erstellen“, dann Strg+C zum Kopieren. Den Text mit einer kurzen Beschreibung als Meldung auf GitHub oder als Kommentar auf der CurseForge-Seite des Addons einfügen. Der Bericht enthält nur Versionen, Einstellungen und Fehler, keine Namen oder Chats. Es wird nichts von selbst verschickt.", "GameFontHighlightSmall")
+	intro:SetPoint("TOPLEFT", 4, -24)
+	intro:SetPoint("RIGHT", -4, 0)
+	local make = W.Button(p, "Bericht erstellen", 140, 22)
+	make:SetPoint("TOPLEFT", 4, -72)
+	make:SetScript("OnClick", function()
+		helpPage.box:SetText(Kit.Report())
+		helpPage.box:SelectAll()
+	end)
+	local linkLabel = W.Label(p, "Meldungen:", "GameFontNormalSmall")
+	linkLabel:SetPoint("LEFT", make, "RIGHT", 14, 0)
+	local link = W.Input(p, 300)
+	link:SetPoint("LEFT", linkLabel, "RIGHT", 6, 0)
+	link:SetPoint("RIGHT", p, "RIGHT", -4, 0)
+	link:SetText(Kit.ISSUES_URL)
+	link:SetCursorPosition(0)
+	link:SetScript("OnTextChanged", function(self, user) if user then self:SetText(Kit.ISSUES_URL) self:HighlightText() end end)
+	link:HookScript("OnEditFocusGained", function(self) self:HighlightText() end)
+	W.Tip(link, "Link kopieren", "Anklicken und Strg+C, dann im Browser einfügen.")
+	local box = W.CopyBox(p)
+	box:SetPoint("TOPLEFT", 0, -102)
+	box:SetPoint("BOTTOMRIGHT", 0, 0)
+	helpPage.box = box
+end, function(full)
+	if full and helpPage.box then helpPage.box:SetText(Kit.Report()) end
+end)
+
+---------------------------------------------------------------------------
 -- Chatbefehle
 ---------------------------------------------------------------------------
 local function printErrors()
@@ -287,8 +375,11 @@ SlashCmdList.KABOOM = function(msg)
 	elseif msg == "fehler leer" then
 		Kit.ClearErrors()
 		Kit.Print("Fehlerliste geleert.")
+	elseif msg == "bericht" or msg == "report" then
+		if not Kit.db then return end
+		hub:Show("Hilfe")
 	elseif msg == "hilfe" or msg == "help" then
-		Kit.Print("/kaboom - Übersicht · /kaboom fehler - Fehler anzeigen · /kaboom fehler leer")
+		Kit.Print("/kaboom - Übersicht · /kaboom fehler - Fehler anzeigen · /kaboom fehler leer · /kaboom bericht - Fehlerbericht zum Kopieren")
 	else
 		if not Kit.db then return end
 		hub:Toggle()
