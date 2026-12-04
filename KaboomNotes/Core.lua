@@ -203,6 +203,10 @@ N:On("ADDON_LOADED", function(name)
 	db.minimap = db.minimap or {}
 	N.db, N.opt = db, db.opt
 	N:MakeButton()
+	N:MinimapOption(function() return N.opt.button and true or false end, function(on)
+		N.opt.button = on
+		N:MakeButton()
+	end)
 	N:Fire("LOADED")
 end)
 

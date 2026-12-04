@@ -125,8 +125,8 @@ hub:AddPage("Aussehen", function(p)
 	local fontNote = W.Label(p, "Wirkt sofort in allen Kaboom-Fenstern.", "GameFontHighlightSmall")
 	fontNote:SetPoint("TOPLEFT", 4, -156)
 
-	W.Title(p, "Minikarte", 4, -186)
-	local mm = W.Check(p, "Kaboom-Bombe an der Minikarte (Klick öffnet diese Übersicht)")
+	W.Title(p, "Knöpfe an der Minikarte", 4, -186)
+	local mm = W.Check(p, "Kaboom-Bombe (Linksklick: diese Übersicht, Rechtsklick: Addon wählen)")
 	mm:SetPoint("TOPLEFT", 6, -208)
 	mm:SetScript("OnClick", function(self)
 		Kit.opt.minimapButton = self:GetChecked() and true or false
@@ -134,16 +134,42 @@ hub:AddPage("Aussehen", function(p)
 		look.mmReset:SetShown(Kit.opt.minimapButton)
 	end)
 	look.mm = mm
+	-- je Addon ein Schalter für seinen eigenen Knopf (Addons melden sich mit A:MinimapOption)
+	look.addonChecks = {}
+	for i = 1, 8 do
+		local c = W.Check(p, "")
+		c:SetPoint("TOPLEFT", 6, -208 - i * 22)
+		c:SetScript("OnClick", function(self)
+			local a = self.addon
+			if a and a.minimap then Kit.Call(a.name, a.minimap.set, self:GetChecked() and true or false) end
+		end)
+		c:Hide()
+		look.addonChecks[i] = c
+	end
 	local mmReset = W.Button(p, "Zurücksetzen", 100, 20)
 	mmReset:SetPoint("LEFT", mm.label, "RIGHT", 10, 0)
 	mmReset:SetScript("OnClick", function()
 		Kit.opt.minimap.angle = nil
 		if Kit.minimapButton then Kit.minimapButton:Place() end
 	end)
-	W.Tip(mmReset, "Zurücksetzen", "Setzt die Bombe an ihren Platz unten links an der Minikarte zurück.")
+	W.Tip(mmReset, "Zurücksetzen", "Setzt die Bombe an ihren Platz unten rechts an der Minikarte zurück.")
 	look.mmReset = mmReset
 end, nil, function()
 	look.mm:SetChecked(Kit.opt.minimapButton ~= false)
+	local i = 0
+	for _, name in ipairs(Kit.addonOrder) do
+		local a = Kit.addons[name]
+		if a.minimap and i < #look.addonChecks then
+			i = i + 1
+			local c = look.addonChecks[i]
+			c.addon = a
+			c:SetLabel(a.title .. ": eigener Knopf")
+			local ok, on = pcall(a.minimap.get)
+			c:SetChecked(ok and on and true or false)
+			c:Show()
+		end
+	end
+	for k = i + 1, #look.addonChecks do look.addonChecks[k]:Hide() end
 	look.mmReset:SetShown(Kit.opt.minimapButton ~= false)
 	look.styleSeg:Select(Kit.opt.style == "modern" and 2 or 1)
 	look.reload:SetShown(Kit.opt.style ~= W.UIStyle)
@@ -271,8 +297,19 @@ end
 
 ---------------------------------------------------------------------------
 -- Knopf an der Minikarte (seit 0.9.0): Bombe, Klick öffnet die Übersicht.
--- Sitzt unten links (Notizen-Schriftrolle links oben, Kaboom-Capital-Münze links), ziehbar, abschaltbar.
+-- Sitzt unten rechts, ziehbar, abschaltbar. Linksklick: Übersicht, Rechtsklick: Menü mit allen Kaboom-Addons
+-- (auch wenn deren eigener Knopf aus ist).
 ---------------------------------------------------------------------------
+function Kit.AddonMenu(anchor)
+	local entries = { { text = "Übersicht (/kaboom)", onClick = function() hub:Toggle() end } }
+	for _, name in ipairs(Kit.addonOrder) do
+		local a = Kit.addons[name]
+		if a.open then
+			entries[#entries + 1] = { text = a.title, onClick = function() Kit.Call(a.name, a.open) end }
+		end
+	end
+	W.Menu(anchor, entries)
+end
 function Kit.UpdateMinimapButton()
 	if not Kit.opt then return end
 	local on = Kit.opt.minimapButton ~= false
@@ -286,14 +323,21 @@ function Kit.UpdateMinimapButton()
 		name = "KaboomKitMinimapButton",
 		icon = "Interface\\Icons\\INV_Misc_Bomb_04",
 		title = "Kaboom",
-		tip = "Klick: Übersicht aller Kaboom-Addons öffnen oder schließen (/kaboom).",
-		angle = 250,
+		tip = "Linksklick: Übersicht öffnen oder schließen (/kaboom).\nRechtsklick: ein Kaboom-Addon öffnen.",
+		angle = 315,
 		store = function() return Kit.opt.minimap end,
-		onClick = function() hub:Toggle() end,
+		onClick = function(self, button)
+			if button == "RightButton" then Kit.AddonMenu(self) else hub:Toggle() end
+		end,
 	})
 end
 Kit:Listen("LOADED", function()
 	Kit.opt.minimap = Kit.opt.minimap or {}
+	-- Platz bis 0.10.0 war unten links (250°): auf den neuen Standard unten rechts umstellen
+	if not Kit.opt.minimapMoved then
+		Kit.opt.minimapMoved = true
+		Kit.opt.minimap.angle = nil
+	end
 	Kit.UpdateMinimapButton()
 end)
 

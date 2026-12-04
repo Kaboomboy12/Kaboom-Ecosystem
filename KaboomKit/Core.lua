@@ -295,6 +295,12 @@ function Kit.NewAddon(name, info)
 		if not list then return end
 		for i = 1, #list do callAs(name, "Nachricht " .. msg, list[i], ...) end
 	end
+	-- Eigener Knopf an der Minikarte an/aus (seit 0.11.0): get() -> true/false, set(on)
+	-- Die Kaboom-Übersicht zeigt dafür einen Schalter je Addon.
+	function A:MinimapOption(get, set)
+		self.minimap = { get = get, set = set }
+		Kit:Fire("ADDONS")
+	end
 	Kit.addons[name] = A
 	table.insert(Kit.addonOrder, name)
 	Kit:Fire("ADDONS")

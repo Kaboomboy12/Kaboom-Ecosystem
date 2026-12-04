@@ -126,7 +126,7 @@ local function build()
 	local close = W.CloseButton(main, function() L:Toggle(false) end)
 	if modern() then close:SetPoint("TOPRIGHT", -6, -6) else close:SetPoint("TOPRIGHT", 2, 2) end
 	W.Tip(close, "Schließen", "/looter öffnet wieder.")
-	local gear = W.PaperTextButton(main, "", "Aussehen: Transparenz")
+	local gear = W.PaperTextButton(main, "", "Einstellungen: Transparenz, Knopf an der Minikarte")
 	local gi = gear:CreateTexture(nil, "ARTWORK")
 	gi:SetTexture("Interface\\Buttons\\UI-OptionsButton")
 	gi:SetSize(14, 14)
@@ -223,6 +223,11 @@ function L:LookMenu(anchor)
 			onClick = function() self.opt.alpha = a self:ApplyAlpha() end,
 		}
 	end
+	entries[#entries + 1] = {
+		text = "Knopf an der Minikarte",
+		checked = self.opt.button and true or false,
+		onClick = function() self:SetButton(not self.opt.button) end,
+	}
 	entries[#entries + 1] = {
 		text = "Leicht durchsichtig (Standard)",
 		checked = math.abs((self.opt.alpha or 0.85) - 0.85) < 0.01,

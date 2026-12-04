@@ -134,3 +134,8 @@ function FB:UpdateMinimapButton()
 end
 
 FB:Listen("LOADED", function() FB:UpdateMinimapButton() end)
+KA:MinimapOption(function() return FB.opt and FB.opt.minimapButton ~= false end, function(on)
+	if not FB.opt then return end
+	FB.opt.minimapButton = on
+	FB:UpdateMinimapButton()
+end)

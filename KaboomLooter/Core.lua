@@ -18,6 +18,7 @@ local OPT_DEFAULTS = {
 	vendor = true,      -- ohne Marktpreis den Händlerpreis nehmen
 	shown = true,       -- Fenster offen (wird gemerkt)
 	alpha = 0.85,       -- Transparenz des Fensters (1 = deckend)
+	button = true,      -- Knopf an der Minikarte
 }
 
 ---------------------------------------------------------------------------
@@ -195,13 +196,38 @@ L:On("ADDON_LOADED", function(name)
 	db.s.items, db.s.hidden = db.s.items or {}, db.s.hidden or {}
 	-- Offline-Zeit nicht mitzählen: beim Abmelden angehalten, hier weiter
 	if db.s.state == "run" then db.s.startedAt = time() end
+	db.minimap = db.minimap or {}
 	L.db, L.opt, L.s = db, db.opt, db.s
+	L:MakeButton()
 	L:Fire("LOADED")
 end)
 L:On("PLAYER_LOGOUT", function()
 	local s = L.s
 	if s and s.state == "run" then fold(s) end
 end)
+
+-- Knopf an der Minikarte (seit 0.3.0): Beutel, Klick öffnet/schließt das Fenster
+function L:MakeButton()
+	if self.button then
+		self.button:SetShown(self.opt.button)
+		return
+	end
+	if not self.opt.button then return end
+	self.button = Kit.W.MinimapButton({
+		name = "KaboomLooterMinimapButton",
+		icon = "Interface\\Icons\\INV_Misc_Bag_10",
+		title = "Kaboom Looter",
+		tip = "Klick: Looter-Fenster öffnen oder schließen.",
+		angle = 115,
+		store = function() return L.db.minimap end,
+		onClick = function() L:Toggle() end,
+	})
+end
+function L:SetButton(on)
+	self.opt.button = on and true or false
+	self:MakeButton()
+end
+L:MinimapOption(function() return L.opt and L.opt.button and true or false end, function(on) L:SetButton(on) end)
 
 SLASH_KABOOMLOOTER1 = "/looter"
 SLASH_KABOOMLOOTER2 = "/kloot"
