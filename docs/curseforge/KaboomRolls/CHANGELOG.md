@@ -1,5 +1,9 @@
 # Kaboom Greed/Need Observer – Änderungen
 
+## 0.3.2
+
+- Name überall mit „Kaboom“ davor (Fenstertitel, Minikarte, Chat, Übersicht)
+
 ## 0.3.1
 
 - Erkennt jetzt die deutschen Beute-Meldungen des Forever-Servers (Gier/Bedarf ausgewählt, Wurf, Gewonnen von …), auch mit „[Beute]:“ davor

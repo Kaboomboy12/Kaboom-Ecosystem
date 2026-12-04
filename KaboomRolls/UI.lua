@@ -92,7 +92,7 @@ local function build()
 	W.ApplyStyle()
 	local s = R.db.window
 	local f = W.GameFrame({
-		name = "KaboomRollsFrame", title = "Greed/Need Observer",
+		name = "KaboomRollsFrame", title = "Kaboom Greed/Need Observer",
 		icon = "Interface\\Buttons\\UI-GroupLoot-Dice-Up",
 		w = s.w or WIN_W, h = s.h or WIN_H,
 		onClose = function() R:Toggle(false) end,

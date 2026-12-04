@@ -1,5 +1,9 @@
 # Kaboom Professions – Änderungen
 
+## 0.2.3
+
+- Name überall mit „Kaboom“ davor (Fenstertitel, Minikarte, Chat, Übersicht)
+
 ## 0.2.2 – erste Veröffentlichung
 
 - Im Berufefenster unter dem Rezept: Herstellungskosten, AH-Preis, Gewinn und Gewinn nach 5 % AH-Gebühr

@@ -17,7 +17,7 @@ local FULL_AUTO = 3600            -- von selbst höchstens einmal pro Stunde
 local CHUNK = 1500                -- Auktionen je Bild beim Auslesen
 
 local CL = Kit.NewAddon(ADDON, {
-	title = "Capital Lite",
+	title = "Kaboom Capital Lite",
 	desc = "Nur AH-Preise für Professions und Looter: Komplettscan und Preise beim Stöbern. Ohne Verlauf und Analyse.",
 	icon = "Interface\\Icons\\INV_Misc_Coin_04",
 	open = function() KaboomCapitalLite:Status() end,

@@ -1,5 +1,9 @@
 # Kaboom Capital Lite – Änderungen
 
+## 0.1.1
+
+- Name überall mit „Kaboom“ davor (Fenstertitel, Minikarte, Chat, Übersicht)
+
 ## 0.1.0 – erste Veröffentlichung
 
 - Nur Auktionshaus-Preise für Kaboom Professions und Kaboom Looter

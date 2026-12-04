@@ -12,7 +12,7 @@ if type(Kit) ~= "table" or not Kit.NewAddon or (Kit.API or 0) < 1 then
 end
 
 local L = Kit.NewAddon(ADDON, {
-	title = "Looter",
+	title = "Kaboom Looter",
 	desc = "Zählt beim Farmen Gold und Beute: Zeit, Gold, Wert der Gegenstände, Gold pro Stunde. Pause startet beim nächsten Kampf von selbst wieder.",
 	icon = "Interface\\Icons\\INV_Misc_Bag_10",
 	open = function() KaboomLooter:Toggle() end,

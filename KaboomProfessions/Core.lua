@@ -12,7 +12,7 @@ if type(Kit) ~= "table" or not Kit.NewAddon or (Kit.API or 0) < 2 then
 end
 
 local P = Kit.NewAddon(ADDON, {
-	title = "Professions",
+	title = "Kaboom Professions",
 	desc = "Im Berufefenster: Preise der Zutaten, Herstellungskosten, AH-Preis des fertigen Gegenstands und der Unterschied.",
 	icon = "Interface\\Icons\\Trade_BlackSmithing",
 	open = function() KaboomProfessions:Help() end,
