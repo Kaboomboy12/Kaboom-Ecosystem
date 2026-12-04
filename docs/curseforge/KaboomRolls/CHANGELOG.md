@@ -3,6 +3,7 @@
 ## 0.3.2
 
 - Würfelzeilen werden jetzt auch erkannt, wenn der Server sie nicht als normale Beute-Meldung schickt (z. B. „[Beute]: …“), auch ohne Gegenstands-Link
+- Geschützte Systemzeilen werden übersprungen (kein Fehler mehr in CHAT_MSG_SYSTEM), „Wurf für Gold“ zählt als Gier
 - `/wuerfel log` zeigt Würfelzeilen, die nicht erkannt wurden
 - Name überall mit „Kaboom“ davor (Fenstertitel, Minikarte, Chat, Übersicht)
 
