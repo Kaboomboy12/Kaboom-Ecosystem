@@ -1,7 +1,8 @@
-# Kaboom Capital (Ordner `ScalableLoot/`) – Arbeitsgrundlage für Claude
+# Kaboom Capital (Ordner `KaboomCapital/`) – Arbeitsgrundlage für Claude
 
 > Seit 1.60.1-12 heißt das Addon im Spiel **Kaboom Capital** und gehört zur Kaboom-Familie.
-> Ordnername `ScalableLoot`, globale Tabelle `ScalableLoot`, SavedVariables `ScalableLootDB` und Chatbefehle `/sloot` bleiben, damit gespeicherte Daten erhalten bleiben.
+> Seit 1.60.1-13 heißt auch der Ordner `KaboomCapital`. Intern bleiben globale Tabelle `ScalableLoot`, SavedVariables-Name `ScalableLootDB` und `/sloot`.
+> Die Speicherdatei heißt nach dem Ordner: Umzug = WTF\Account\<Konto>\SavedVariables\ScalableLoot.lua → KaboomCapital.lua (WoW vorher beenden). Beim Start warnt Core.lua, wenn keine Daten da sind (`FB.freshDB`) oder der alte Ordner ScalableLoot noch geladen ist.
 > `Kaboom.lua` (zuletzt geladen, `## OptionalDeps: KaboomKit`) bindet an KaboomKit an: Eintrag in `/kaboom`, Preisquelle „Kaboom Capital“ für `Kit.Price`, Fehler zusätzlich in der gemeinsamen Liste, Stil/Schriftgröße gemeinsam (erste Übernahme merkt sich `KaboomKitDB.capitalSynced`). Ohne KaboomKit läuft es allein.
 > Bis 1.60.1-11 lag der Code im Repo `scalableloot` (Zweig `portfolio`); dieses Repo ist jetzt nur noch Archiv.
 > Regeln zu Ordnerzugriff/Repo-Zweigen unten stammen aus dem alten Repo; Entwicklung läuft jetzt in `kaboom-ecosystem`.
@@ -10,7 +11,7 @@ WoW-Addon zur Auktionshaus-Analyse: Preis- und Bestandsverlauf, Wunschpreis, eig
 Basiert auf „Felsenblick“ von rotkppchn; Meldefunktion (Meldung.lua), Kill-Switch und Gildensperre (Gilde.lua) wurden entfernt.
 
 ## Aufbau des Repos
-- `ScalableLoot/` – **nur** die Addon-Dateien. Genau dieser Ordner kommt in `Interface\AddOns\` und in das Release-ZIP.
+- `KaboomCapital/` – **nur** die Addon-Dateien. Genau dieser Ordner kommt in `Interface\AddOns\` und in das Release-ZIP.
 - Alles außerhalb davon (CLAUDE.md, README, docs/, tools/, .github/) bleibt privat im Repo und wird nie weitergegeben.
 
 ## Spiel-Client

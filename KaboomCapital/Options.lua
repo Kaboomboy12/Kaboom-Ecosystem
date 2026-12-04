@@ -508,7 +508,7 @@ if not (num and info and loaded) then return out end
 local okN, n = pcall(num)
 for i = 1, tonumber(okN and n) or 0 do
 local name = info(i)
-if name and name ~= "ScalableLoot" and loaded(i) then out[#out + 1] = name end
+if name and name ~= "KaboomCapital" and loaded(i) then out[#out + 1] = name end
 end
 table.sort(out)
 return out
@@ -634,8 +634,8 @@ local e = errs[i]
 add(string.format("%d) %d× %s: %s (v%s, %s bis %s)", i, e.n or 1, tostring(e.where), tostring(e.msg), tostring(e.v), tostring(e.first), tostring(e.last)))
 local shown = 0
 for line in tostring(e.stack or ""):gmatch("[^\n]+") do
-if line:find("ScalableLoot", 1, true) then
-line = line:gsub("Interface[\\/]AddOns[\\/]ScalableLoot[\\/]", ""):gsub("^%s+", "")
+if line:find("KaboomCapital", 1, true) then
+line = line:gsub("Interface[\\/]AddOns[\\/]KaboomCapital[\\/]", ""):gsub("^%s+", "")
 add("   " .. line:sub(1, 140))
 shown = shown + 1
 if shown >= 3 then break end

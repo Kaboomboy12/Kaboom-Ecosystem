@@ -106,7 +106,7 @@ local e = list[i]
 FB.Print("|cffff6060%dx|r %s: %s |cff9d9d9d(%s bis %s, v%s)|r", e.n, e.where, e.msg, e.first, e.last, e.v or "?")
 local shown = 0
 for line in tostring(e.stack or ""):gmatch("[^\n]+") do
-if line:find("ScalableLoot", 1, true) then
+if line:find("KaboomCapital", 1, true) then
 DEFAULT_CHAT_FRAME:AddMessage("    |cff9d9d9d" .. line:gsub("Interface\\AddOns\\", "") .. "|r")
 shown = shown + 1
 if shown >= 3 then break end
@@ -496,6 +496,8 @@ db.errors = db.errors or {}
 for i = #earlyErrors, 1, -1 do table.insert(db.errors, 1, earlyErrors[i]) end
 FB.db = db
 FB.opt = db.opt
+-- Seit 1.60.1-13 heißt der Ordner KaboomCapital: ohne umbenannte Speicherdatei startet es leer
+FB.freshDB = next(db.realms) == nil
 end)
 FB:On("PLAYER_LOGIN", function()
 local db = FB.db
@@ -527,6 +529,13 @@ end
 for _, e in ipairs(R.analyse) do FB.RequestItem(e.itemID) end
 FB:Fire("LOADED")
 FB.Print("Version %s geladen. Fenster: /sloot", tostring(FB.VERSION))
+local isLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or _G.IsAddOnLoaded
+if isLoaded and isLoaded("ScalableLoot") then
+FB.Print("|cffff6060Der alte Ordner \"ScalableLoot\" ist noch im AddOns-Ordner.|r Bitte WoW beenden und den Ordner ScalableLoot löschen, sonst stören sich beide.")
+end
+if FB.freshDB then
+FB.Print("|cffffd100Keine alten Daten gefunden.|r Falls du ScalableLoot vorher benutzt hast: WoW beenden, im Ordner WTF\\Account\\<Konto>\\SavedVariables die Datei ScalableLoot.lua in KaboomCapital.lua umbenennen, WoW starten.")
+end
 end)
 SLASH_SCALABLELOOT1 = "/sloot"
 SLASH_SCALABLELOOT2 = "/scalableloot"

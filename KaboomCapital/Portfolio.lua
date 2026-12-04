@@ -150,8 +150,8 @@ f.value:SetPoint("RIGHT", -4, 0)
 f.value:SetWordWrap(false)
 return f
 end
-local RING_TEX = "Interface\\AddOns\\ScalableLoot\\Media\\ring"
-local HALF_TEX = "Interface\\AddOns\\ScalableLoot\\Media\\half"
+local RING_TEX = "Interface\\AddOns\\KaboomCapital\\Media\\ring"
+local HALF_TEX = "Interface\\AddOns\\KaboomCapital\\Media\\half"
 local DONUT = 200
 local D_OUT = DONUT / 2 * 0.992
 local D_IN = DONUT / 2 * 0.695

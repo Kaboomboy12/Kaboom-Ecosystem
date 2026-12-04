@@ -11,8 +11,8 @@ local unpack, ipairs, pairs, type = unpack, ipairs, pairs, type
 local W = {}
 FB.W = W
 W.QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
-W.LINE_TEX = "Interface\\AddOns\\ScalableLoot\\Media\\line"
-W.DOT_TEX = "Interface\\AddOns\\ScalableLoot\\Media\\dot"
+W.LINE_TEX = "Interface\\AddOns\\KaboomCapital\\Media\\line"
+W.DOT_TEX = "Interface\\AddOns\\KaboomCapital\\Media\\dot"
 
 ---------------------------------------------------------------------------
 -- Farben und Stil

@@ -10,7 +10,7 @@ local Kit = _G.KaboomKit
 if type(Kit) ~= "table" or not Kit.NewAddon then return end
 
 local W = FB.W
-local KA = Kit.NewAddon("ScalableLoot", {
+local KA = Kit.NewAddon("KaboomCapital", {
 	title = "Kaboom Capital",
 	desc = "Auktionshaus-Analyse: Preise und Verlauf, Portfolio, Kaufgelegenheiten, Preiswarnung, Tooltip.",
 	icon = "Interface\\Icons\\INV_Misc_Coin_02",
@@ -30,7 +30,7 @@ end, 80)
 local report = FB.ReportError
 FB.ReportError = function(info, where)
 	report(info, where)
-	pcall(Kit.ReportError, type(info) == "table" and info or { msg = tostring(info), stack = "" }, where, "ScalableLoot", true)
+	pcall(Kit.ReportError, type(info) == "table" and info or { msg = tostring(info), stack = "" }, where, "KaboomCapital", true)
 end
 
 ---------------------------------------------------------------------------

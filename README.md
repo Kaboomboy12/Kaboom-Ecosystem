@@ -7,7 +7,7 @@ Jeder Ordner mit einer `.toc` ist ein eigenes Addon und kommt so, wie er ist, na
 |---|---|
 | `KaboomKit/` | Gemeinsamer Baukasten: Aussehen, Fenster, Knöpfe, Listen, Diagramme, Fehlerliste, Preis-Schnittstelle. Übersicht im Spiel: `/kaboom` |
 | `KaboomNotes/` | Notizzettel: Schriftrolle an der Minikarte, Aufgaben zum Abhaken, freier Text, mehrere Zettel; öffnet sich beim Einloggen und im Ruhegebiet. `/notiz` |
-| `ScalableLoot/` | **Kaboom Capital** (früher ScalableLoot): Auktionshaus-Analyse. Ordner und gespeicherte Daten heißen weiter ScalableLoot. `/sloot` |
+| `KaboomCapital/` | **Kaboom Capital** (früher ScalableLoot): Auktionshaus-Analyse. Speicherdatei beim Umstieg von ScalableLoot.lua in KaboomCapital.lua umbenennen. `/sloot` |
 
 Das alte Repo `scalableloot` ist nur noch Archiv.
 
