@@ -3,7 +3,7 @@
 ## Notes: Auktionshaus-Analyse: Preis und Bestand, Wunschpreis, eigene Geschäfte im Tooltip. Teil der Kaboom-Familie (früher ScalableLoot).
 ## Author: Kaboomboy12
 ## Category: Kaboom
-## Version: 1.4.2
+## Version: 1.5.0
 ## OptionalDeps: KaboomKit
 ## SavedVariables: ScalableLootDB
 

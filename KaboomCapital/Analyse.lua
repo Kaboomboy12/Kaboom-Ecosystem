@@ -945,6 +945,7 @@ if list then list.offset = 0 end
 A.dirtyList = true
 end)
 W.Placeholder(search, "Suchen ...")
+if W.SearchClear then W.SearchClear(search) end
 local lr = {}
 for i, r in ipairs(LIST_RANGES) do lr[i] = r.label end
 local listSeg = W.Seg(box, lr, function(i)

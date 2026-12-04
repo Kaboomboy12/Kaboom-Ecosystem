@@ -299,6 +299,36 @@ function W.Placeholder(edit, text)
 	return p
 end
 
+-- Leeren-Knopf für Suchfelder (wie SearchBoxTemplate): kleines X rechts im Feld, nur sichtbar mit Text.
+-- Esc leert erst das Feld, ein zweites Esc verlässt es.
+function W.SearchClear(edit)
+	local b = CreateFrame("Button", nil, edit)
+	b:SetSize(14, 14)
+	b:SetPoint("RIGHT", -4, 0)
+	local t = b:CreateTexture(nil, "ARTWORK")
+	t:SetAllPoints()
+	t:SetTexture("Interface\\FriendsFrame\\ClearBroadcastIcon")
+	t:SetAlpha(0.6)
+	b:SetScript("OnEnter", function() t:SetAlpha(1) end)
+	b:SetScript("OnLeave", function() t:SetAlpha(0.6) end)
+	b:SetScript("OnMouseDown", function() t:SetPoint("TOPLEFT", 1, -1) t:SetPoint("BOTTOMRIGHT", 1, -1) end)
+	b:SetScript("OnMouseUp", function() t:ClearAllPoints() t:SetAllPoints() end)
+	b:SetScript("OnClick", function()
+		edit:SetText("")
+		edit:ClearFocus()
+	end)
+	local l, _, tp, bt = edit:GetTextInsets()
+	edit:SetTextInsets(l or 6, 22, tp or 0, bt or 0)
+	local function refresh() b:SetShown((edit:GetText() or "") ~= "") end
+	edit:HookScript("OnTextChanged", refresh)
+	edit:SetScript("OnEscapePressed", function(self)
+		if (self:GetText() or "") ~= "" then self:SetText("") else self:ClearFocus() end
+	end)
+	refresh()
+	edit.clearButton = b
+	return b
+end
+
 local function checkLabel(self, t)
 	self.label:SetText(t or "")
 	self:SetHitRectInsets(0, -(self.label:GetStringWidth() + 8), -2, -2)
