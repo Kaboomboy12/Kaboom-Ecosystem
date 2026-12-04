@@ -7,6 +7,7 @@ move-folders:
   Kaboom-Ecosystem/KaboomLooter: KaboomLooter
 
 ignore:
+  - KaboomBackpack
   - KaboomRolls
   - KaboomKit
   - KaboomCapital

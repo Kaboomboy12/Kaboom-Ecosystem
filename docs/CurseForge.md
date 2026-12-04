@@ -9,6 +9,7 @@
 | KaboomLooter | KaboomKit | KaboomCapital oder KaboomCapitalLite |
 | KaboomProfessions | KaboomKit | KaboomCapital oder KaboomCapitalLite |
 | KaboomRolls | KaboomKit | – |
+| KaboomBackpack | KaboomKit | KaboomCapital oder KaboomCapitalLite (Preise) |
 | KaboomCapitalLite | KaboomKit | – (nicht zusammen mit KaboomCapital nötig; dann bleibt Lite aus) |
 
 - In der .toc: Pflicht unter `## Dependencies:`, empfohlen unter `## OptionalDeps:`; in `## Notes` steht „Benötigt: Kaboom Kit.“
