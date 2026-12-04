@@ -306,7 +306,7 @@ end
 ---------------------------------------------------------------------------
 -- Edle Leder-Etiketten: Media/tab_leather.tga (feine Narbung, Glanz, geprägte Kante, Ziernaht;
 -- erzeugt mit tools/make-tab.py), hell gehalten und per SetVertexColor satt eingefärbt.
--- Länge ist FEST und kurz (Daves Wunsch): lange Namen brechen zweizeilig um, voller Name im Tooltip.
+-- Kanten glatt und sauber (keine Wellen/Ausfransungen). Länge ist FEST und kurz (Daves Wunsch): lange Namen brechen zweizeilig um, voller Name im Tooltip.
 C.tabTints = {
 	{ 0.62, 0.08, 0.18 }, -- Weinrot (Bordeaux)
 	{ 0.15, 0.30, 0.78 }, -- Königsblau
@@ -317,7 +317,7 @@ C.tabTints = {
 }
 C.tabText = { 1, 0.95, 0.84, 1 }
 C.tabTextOff = { 0.92, 0.86, 0.74, 1 }
-local TAB_W, TAB_H, TAB_GAP = 112, 42, 4
+local TAB_W, TAB_H, TAB_GAP = 96, 48, 4
 W.TAB_FILLS = { "Interface\\AddOns\\KaboomKit\\Media\\tab_leather" }
 local function tabLook(b, on)
 	local c = b.tint
@@ -346,22 +346,22 @@ function W.PaperTabs(parent, anchor, opts)
 		shadow:SetPoint("TOPLEFT", 2, -3)
 		shadow:SetPoint("BOTTOMRIGHT", 4, -4)
 		shadow:SetTexture(tex)
-		shadow:SetTexCoord(0, 1, 0.125, 0.875)
+		shadow:SetTexCoord(0, 1, 0, 1)
 		shadow:SetVertexColor(0, 0, 0, 0.5)
 		local paper = b:CreateTexture(nil, "BACKGROUND", nil, 0)
 		paper:SetAllPoints()
 		paper:SetTexture(tex)
-		paper:SetTexCoord(0, 1, 0.125, 0.875)
+		paper:SetTexCoord(0, 1, 0, 1)
 		b.paper = paper
 		local hl = b:CreateTexture(nil, "HIGHLIGHT")
 		hl:SetAllPoints()
 		hl:SetTexture(tex)
-		hl:SetTexCoord(0, 1, 0.125, 0.875)
+		hl:SetTexCoord(0, 1, 0, 1)
 		hl:SetBlendMode("ADD")
 		hl:SetVertexColor(0.22, 0.18, 0.12, 1)
 		b.text = W.Label(b, "", TEXT_FONT)
-		b.text:SetPoint("LEFT", 16, 0)
-		b.text:SetPoint("RIGHT", -24, 0)
+		b.text:SetPoint("LEFT", 13, 0)
+		b.text:SetPoint("RIGHT", -20, 0)
 		b.text:SetHeight(TAB_H - 6)
 		b.text:SetJustifyH("LEFT")
 		b.text:SetJustifyV("MIDDLE")

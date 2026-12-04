@@ -1,12 +1,12 @@
 # Erzeugt KaboomKit/Media/tab_leather.tga: edles Leder-Etikett als Wimpel (abgerundete Spitze).
 # Glattes Leder mit feiner Narbung, leichter Glanz oben, geprägte Kante, Ziernaht innen.
 # Hell gehalten, wird per SetVertexColor satt eingefärbt (Naht = hellerer Ton derselben Farbe).
-# Leinwand 256x128, Etikett in Zeilen 16..112. Aufruf: python3 tools/make-tab.py
+# 256x128 (Seitenverhältnis 2:1 wie im Spiel, 96x48), ganze Fläche. Aufruf: python3 tools/make-tab.py
 import numpy as np
 from PIL import Image, ImageFilter
 import os, math
 
-W, H, S = 256, 96, 4
+W, H, S = 256, 128, 4
 CANVAS_H = 128
 w, h = W * S, H * S
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "KaboomKit", "Media")
@@ -25,9 +25,9 @@ def sdf_shape(inset):
     i = inset * S
     top, bot = 5 * S + i, h - 5 * S - i
     half = (bot - top) / 2
-    be = 178 * S
+    be = 168 * S
     tip = (W - 5) * S - i
-    r = 16 * S
+    r = 20 * S
     body = (np.abs(yy - cy) <= half) & (xx <= be)
     L = tip - be
     t = (xx - be) / L
@@ -52,7 +52,7 @@ light = blur(outer, 2 * S)
 gy = np.gradient(light, axis=0)
 lum += np.clip(gy * 60, -0.15, 0.15) * -1
 # Glanz: weiche Lichtkante im oberen Drittel
-gloss = np.exp(-((yy - (cy - 18 * S)) / (9 * S)) ** 2) * 0.14 * outer
+gloss = np.exp(-((yy - (cy - 26 * S)) / (12 * S)) ** 2) * 0.14 * outer
 lum += gloss
 # Ziernaht: gestrichelte Linie innen entlang der Kontur (oben, unten, Spitze)
 n1, n2 = sdf_shape(7.5), sdf_shape(9.0)
@@ -75,17 +75,17 @@ canvas.paste(im, (0, (CANVAS_H - H) // 2))
 canvas.save(os.path.join(OUT, "tab_leather.tga"))
 
 tints = [(0.50, 0.06, 0.14), (0.12, 0.24, 0.62), (0.06, 0.42, 0.24), (0.78, 0.54, 0.10), (0.32, 0.14, 0.56), (0.70, 0.30, 0.08)]
-bg = Image.new("RGBA", (150, 7 * 48 + 10), (60, 40, 25, 255))
+bg = Image.new("RGBA", (130, 7 * 54 + 10), (60, 40, 25, 255))
 for i in range(7):
     t = tints[i] if i < 6 else (0.36, 0.24, 0.14)
     k = 1 if i == 0 else 0.85
-    ww = 124 if i == 0 else 112
+    ww = 106 if i == 0 else 96
     arr = np.asarray(im, np.float32) / 255
     sh = arr.copy(); sh[..., :3] = 0; sh[..., 3] *= 0.5
-    shi = Image.fromarray((sh * 255).astype(np.uint8), "RGBA").resize((ww, 42), Image.LANCZOS).filter(ImageFilter.GaussianBlur(2))
+    shi = Image.fromarray((sh * 255).astype(np.uint8), "RGBA").resize((ww, 48), Image.LANCZOS).filter(ImageFilter.GaussianBlur(2))
     arr[..., :3] *= np.array(t, np.float32) * k * 1.25
-    col = Image.fromarray((np.clip(arr, 0, 1) * 255).astype(np.uint8), "RGBA").resize((ww, 42), Image.LANCZOS)
-    bg.alpha_composite(shi, (12, 11 + i * 48))
-    bg.alpha_composite(col, (10, 8 + i * 48))
+    col = Image.fromarray((np.clip(arr, 0, 1) * 255).astype(np.uint8), "RGBA").resize((ww, 48), Image.LANCZOS)
+    bg.alpha_composite(shi, (12, 11 + i * 54))
+    bg.alpha_composite(col, (10, 8 + i * 54))
 bg.resize((bg.width * 2, bg.height * 2), Image.LANCZOS).save("/tmp/tabs_preview.png")
 print("ok")
