@@ -1,6 +1,7 @@
 -- Kaboom Notizen: Fenster mit To-do-Listen und Notizen auf Pergament (Stil der Quest-Details)
 -- Reiter: To-dos (mehrere Listen), Notizen (mehrere Notizen), Einstellungen
 local Kit = KaboomKit
+if not (type(Kit) == "table" and Kit.addons and Kit.addons.KaboomNotes) then return end -- ohne KaboomKit nichts tun (Meldung kommt aus Core.lua)
 local W = Kit.W
 local C = W.C
 local N = KaboomNotes

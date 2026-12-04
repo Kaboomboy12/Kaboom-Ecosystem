@@ -2,6 +2,7 @@
 ## Title: Kaboom |cfff0c040Capital|r
 ## Notes: Auktionshaus-Analyse: Preis und Bestand, Wunschpreis, eigene Geschäfte im Tooltip. Teil der Kaboom-Familie (früher ScalableLoot).
 ## Author: Kaboomboy12
+## Category: Kaboom
 ## Version: 1.3.1
 ## OptionalDeps: KaboomKit
 ## SavedVariables: ScalableLootDB

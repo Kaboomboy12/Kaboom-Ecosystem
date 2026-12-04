@@ -1,8 +1,9 @@
 ## Interface: 16001
 ## Title: Kaboom |cfff0c040Notizen|r
-## Notes: Notizzettel an der Minikarte: Aufgaben zum Abhaken und freier Text. Öffnet sich beim Einloggen und im Gasthaus/in der Stadt als Erinnerung.
+## Notes: Notizzettel an der Minikarte: Aufgaben zum Abhaken und freier Text. Öffnet sich beim Einloggen und im Gasthaus/in der Stadt als Erinnerung. |cffff8040Benötigt: Kaboom Kit.|r
 ## Author: Kaboomboy12
-## Version: 0.7.0
+## Category: Kaboom
+## Version: 0.7.1
 ## Dependencies: KaboomKit
 ## SavedVariables: KaboomNotesDB
 
