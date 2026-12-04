@@ -1,5 +1,9 @@
 # Kaboom Greed/Need Observer – Änderungen
 
+## 0.7.0
+
+- Fenster standardmäßig 10 % kleiner; Größe im Zahnrad-Menü (70 bis 110 %)
+
 ## 0.6.0
 
 - Zahnrad: Transparenz (100 bis 40 %)

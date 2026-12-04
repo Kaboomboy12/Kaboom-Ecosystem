@@ -22,6 +22,7 @@ local OPT_DEFAULTS = {
 	button = true,  -- Knopf an der Minikarte
 	alpha = 1,      -- Deckkraft des Fensters (0,4–1), seit 0.6.0
 	fade = 120,     -- Sekunden nach der letzten fertigen Runde, dann blendet das Fenster aus (0 = nie), seit 0.6.0
+	scale = 0.9,    -- Größe des ganzen Fensters (0,7–1,1), seit 0.7.0
 }
 
 R.CHOICES = {

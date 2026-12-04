@@ -105,7 +105,11 @@ local fade = { auto = false } -- auto, doneAt (GetTime), out (Anteil 0–1 währ
 local function applyAlpha()
 	local a = R.opt and R.opt.alpha or 1
 	if fade.out then a = a * (1 - fade.out) end
-	for _, p in ipairs(panels) do p.frame:SetAlpha(a) end
+	local sc = R.opt and R.opt.scale or 1
+	for _, p in ipairs(panels) do
+		p.frame:SetAlpha(a)
+		if math.abs((p.frame:GetScale() or 1) - sc) > 0.001 then p.frame:SetScale(sc) end
+	end
 end
 local function stopFade()
 	fade.doneAt, fade.out = nil, nil
@@ -291,6 +295,14 @@ function R:Menu(anchor)
 			text = a == 1 and "   Deckend (100 %)" or string.format("   Durchsichtig %d %%", (1 - a) * 100 + 0.5),
 			checked = math.abs((self.opt.alpha or 1) - a) < 0.01,
 			onClick = function() self.opt.alpha = a applyAlpha() end,
+		}
+	end
+	entries[#entries + 1] = { text = "Größe", disabled = true }
+	for _, sc in ipairs({ 1.1, 1, 0.9, 0.8, 0.7 }) do
+		entries[#entries + 1] = {
+			text = string.format("   %d %%", sc * 100 + 0.5) .. (sc == 0.9 and " (Standard)" or ""),
+			checked = math.abs((self.opt.scale or 1) - sc) < 0.01,
+			onClick = function() self.opt.scale = sc applyAlpha() self:Refresh() end,
 		}
 	end
 	entries[#entries + 1] = { text = "Ausblenden, wenn alle Würfe fertig sind", disabled = true }
