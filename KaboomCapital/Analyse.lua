@@ -769,6 +769,8 @@ r.headCount:SetText(P and P.lastTotal and (FB.Num(P.lastTotal / 10000) .. "g") o
 return
 end
 if head then
+r.headText:SetPoint("RIGHT", r, "RIGHT", -62, 0)
+if e.deals or e.sells then r.headText:SetPoint("RIGHT", r.scope, "LEFT", -4, 0) end
 r.bg:SetColorTexture(unpack(C.head))
 r.arrow:SetText(e.open and "-" or "+")
 local name = e.name
