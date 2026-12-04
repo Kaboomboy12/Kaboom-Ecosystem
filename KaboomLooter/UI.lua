@@ -118,13 +118,25 @@ local function build()
 
 	local main = W.Paper(f)
 	main:SetAllPoints()
-	local title = W.PaperTitle(main, "Kaboom Looter")
-	title:SetPoint("TOPLEFT", 12, -10)
-	local close = W.PaperTextButton(main, "x", "Schließen (/looter öffnet wieder)")
-	close:SetPoint("TOPRIGHT", -6, -8)
-	close:SetScript("OnClick", function() L:Toggle(false) end)
+	-- Titel dezent: klein und gedämpft
+	local title = W.PaperText(main, "Kaboom Looter", true)
+	title:SetFontObject(W.F("GameFontNormalSmall"))
+	W.Ink(title, C.inkSoft)
+	title:SetPoint("TOPLEFT", 12, -12)
+	local close = W.CloseButton(main, function() L:Toggle(false) end)
+	if modern() then close:SetPoint("TOPRIGHT", -6, -6) else close:SetPoint("TOPRIGHT", 2, 2) end
+	W.Tip(close, "Schließen", "/looter öffnet wieder.")
+	local gear = W.PaperTextButton(main, "", "Aussehen: Transparenz")
+	local gi = gear:CreateTexture(nil, "ARTWORK")
+	gi:SetTexture("Interface\\Buttons\\UI-OptionsButton")
+	gi:SetSize(14, 14)
+	gi:SetPoint("CENTER")
+	gear:SetScript("OnMouseDown", function() gi:SetPoint("CENTER", 1, -1) end)
+	gear:SetScript("OnMouseUp", function() gi:SetPoint("CENTER") end)
+	gear:SetPoint("RIGHT", close, "LEFT", modern() and -4 or 2, 0)
+	gear:SetScript("OnClick", function(self) L:LookMenu(self) end)
 	local listBtn = W.PaperTextButton(main, ">", "Liste der Beute ein/aus")
-	listBtn:SetPoint("RIGHT", close, "LEFT", -2, 0)
+	listBtn:SetPoint("RIGHT", gear, "LEFT", -2, 0)
 	listBtn:SetScript("OnClick", function()
 		L.opt.list = not L.opt.list
 		L:Refresh()
@@ -197,6 +209,28 @@ local function build()
 	end))
 end
 
+-- Transparenz (opt.alpha, 0.4–1): gilt fürs ganze Fenster
+local ALPHAS = { 1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4 }
+function L:ApplyAlpha()
+	if ui.frame then ui.frame:SetAlpha(self.opt.alpha or 0.85) end
+end
+function L:LookMenu(anchor)
+	local entries = {}
+	for _, a in ipairs(ALPHAS) do
+		entries[#entries + 1] = {
+			text = a == 1 and "Deckend (100 %)" or string.format("Durchsichtig %d %%", (1 - a) * 100 + 0.5),
+			checked = math.abs((self.opt.alpha or 0.85) - a) < 0.01,
+			onClick = function() self.opt.alpha = a self:ApplyAlpha() end,
+		}
+	end
+	entries[#entries + 1] = {
+		text = "Leicht durchsichtig (Standard)",
+		checked = math.abs((self.opt.alpha or 0.85) - 0.85) < 0.01,
+		onClick = function() self.opt.alpha = 0.85 self:ApplyAlpha() end,
+	}
+	W.Menu(anchor, entries)
+end
+
 -- quick = nur Zeit und Stundenwerte (jede Sekunde), sonst alles
 function L:Refresh(quick)
 	if not (ui.frame and ui.frame:IsShown()) then return end
@@ -229,6 +263,7 @@ function L:Toggle(show)
 	build()
 	if show == nil then show = not ui.frame:IsShown() end
 	ui.frame:SetShown(show)
+	self:ApplyAlpha()
 	self.opt.shown = show and true or false
 	if show then self:Refresh() end
 end

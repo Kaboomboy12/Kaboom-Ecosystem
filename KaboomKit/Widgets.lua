@@ -259,6 +259,21 @@ function W.Button(parent, text, w, h, name)
 	return b
 end
 
+-- Gut erkennbarer Schließen-Knopf (seit 0.10.0): Klassisch das rote X des Spiels, Modern ein klares X auf dunkler Fläche
+function W.CloseButton(parent, onClick)
+	local b
+	if W.Classic() then
+		local ok, f = pcall(CreateFrame, "Button", nil, parent, "UIPanelCloseButton")
+		if ok and f then b = f end
+	end
+	if not b then
+		b = W.Button(parent, "X", 20, 20)
+		if b.SetLook then b:SetLook({ 0.38, 0.1, 0.1, 1 }, { 0.85, 0.3, 0.3, 1 }) end
+	end
+	b:SetScript("OnClick", function(self) if onClick then Kit.Call("Schließen", onClick, self) end end)
+	return b
+end
+
 ---------------------------------------------------------------------------
 -- Eingaben
 ---------------------------------------------------------------------------

@@ -17,6 +17,7 @@ local OPT_DEFAULTS = {
 	list = true,        -- Liste der Gegenstände rechts zeigen
 	vendor = true,      -- ohne Marktpreis den Händlerpreis nehmen
 	shown = true,       -- Fenster offen (wird gemerkt)
+	alpha = 0.85,       -- Transparenz des Fensters (1 = deckend)
 }
 
 ---------------------------------------------------------------------------
