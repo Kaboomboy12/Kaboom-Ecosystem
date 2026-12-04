@@ -31,3 +31,8 @@ Familie von WoW-Addons im selben Look. Grundlage ist der Baukasten aus ScalableL
 - **Testen:** Claude kann nicht im Spiel testen. Syntax mit `luac5.1 -p` prüfen. Geänderte .lua → `/reload`; neue Dateien oder neues Addon → WoW-Neustart. Fehler mit `/kaboom fehler`.
 - **Versionen:** Erst im Spiel testen, dann als Version markieren.
 - **Baukasten-Änderungen** dürfen bestehende Addons nicht brechen: Schnittstelle nur erweitern; wenn doch nötig, `Kit.API` erhöhen.
+
+## Addons
+| Ordner | Was | Befehle | SavedVariables |
+|---|---|---|---|
+| KaboomNotes | Notizzettel (Pergament), Aufgaben mit Häkchen, freier Text, mehrere Zettel; Erinnerung beim Einloggen / im Ruhegebiet; Schriftrolle an der Minikarte (`Kit.W.MinimapButton`) | `/notiz`, `/notiz Text` | `KaboomNotesDB` (opt, sheets, cur, window, minimap) |

@@ -1039,3 +1039,70 @@ function W.AcceptLinks(edit, fn)
 	edit:SetScript("OnReceiveDrag", takeDrag)
 	edit:HookScript("OnMouseDown", function() if GetCursorInfo() then takeDrag() end end)
 end
+
+---------------------------------------------------------------------------
+-- Knopf am Rand der Minikarte (seit 0.2.0)
+-- opts = { name, icon, title, tip, onClick(self, button), store = function() return tabelle end, angle = Grad }
+-- Lage wird als Winkel um die Minikarte gespeichert (store().angle); Ziehen mit der linken Maustaste.
+---------------------------------------------------------------------------
+local function mmPlace(b)
+	local s = b.opts.store and b.opts.store()
+	local a = math.rad((s and s.angle) or b.opts.angle or 180)
+	local r = (Minimap:GetWidth() / 2) + 5
+	b:ClearAllPoints()
+	b:SetPoint("CENTER", Minimap, "CENTER", math.cos(a) * r, math.sin(a) * r)
+end
+local function mmDrag(self)
+	local mx, my = Minimap:GetCenter()
+	local cx, cy = GetCursorPosition()
+	local sc = Minimap:GetEffectiveScale()
+	local s = self.opts.store and self.opts.store()
+	if s then s.angle = math.deg(math.atan2(cy / sc - my, cx / sc - mx)) end
+	mmPlace(self)
+end
+function W.MinimapButton(opts)
+	local b = CreateFrame("Button", opts.name, Minimap)
+	b.opts = opts
+	b:SetSize(31, 31)
+	b:SetFrameStrata("MEDIUM")
+	b:SetFrameLevel(8)
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	b:RegisterForDrag("LeftButton")
+	b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+	local bg = b:CreateTexture(nil, "BACKGROUND")
+	bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+	bg:SetSize(20, 20)
+	bg:SetPoint("TOPLEFT", 7, -5)
+	local icon = b:CreateTexture(nil, "ARTWORK")
+	icon:SetTexture(opts.icon or W.QUESTION)
+	icon:SetSize(20, 20)
+	icon:SetPoint("TOPLEFT", 7, -5)
+	icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+	b.icon = icon
+	local border = b:CreateTexture(nil, "OVERLAY")
+	border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+	border:SetSize(53, 53)
+	border:SetPoint("TOPLEFT")
+	b:SetScript("OnDragStart", function(self)
+		self:LockHighlight()
+		self:SetScript("OnUpdate", mmDrag)
+	end)
+	b:SetScript("OnDragStop", function(self)
+		self:SetScript("OnUpdate", nil)
+		self:UnlockHighlight()
+	end)
+	b:SetScript("OnClick", function(self, button)
+		if opts.onClick then Kit.Call(opts.title or "Minikarte", opts.onClick, self, button) end
+	end)
+	b:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+		GameTooltip:AddLine(opts.title or "")
+		if opts.tip then GameTooltip:AddLine(opts.tip, 1, 1, 1, true) end
+		GameTooltip:AddLine("Ziehen: Knopf um die Minikarte verschieben", 0.6, 0.6, 0.6, true)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	b.Place = mmPlace
+	mmPlace(b)
+	return b
+end

@@ -6,7 +6,7 @@ Jeder Ordner mit einer `.toc` ist ein eigenes Addon und kommt so, wie er ist, na
 | Ordner | Was |
 |---|---|
 | `KaboomKit/` | Gemeinsamer Baukasten: Aussehen, Fenster, Knöpfe, Listen, Diagramme, Fehlerliste, Preis-Schnittstelle. Übersicht im Spiel: `/kaboom` |
-| *(folgt)* | Erstes neues Addon, sobald entschieden |
+| `KaboomNotes/` | Notizzettel: Schriftrolle an der Minikarte, Aufgaben zum Abhaken, freier Text, mehrere Zettel; öffnet sich beim Einloggen und im Ruhegebiet. `/notiz` |
 
 ScalableLoot liegt vorerst weiter im eigenen Repo `scalableloot` und zieht später auf den Baukasten um.
 
