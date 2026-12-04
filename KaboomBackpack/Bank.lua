@@ -70,6 +70,61 @@ local function bankList()
 end
 B.BankBags = bankList
 
+---------------------------------------------------------------------------
+-- Zählen: Taschen bei jeder Änderung, Bank bei offener Bank (gemerkt in db.bank, auch für später)
+---------------------------------------------------------------------------
+local function countList(list)
+	local out, total = {}, 0
+	for _, bag in ipairs(list) do
+		local n = slots(bag)
+		total = total + n
+		for slot = 1, n do
+			local id, c = slotInfo(bag, slot)
+			if id then out[id] = (out[id] or 0) + (c or 1) end
+		end
+	end
+	return out, total
+end
+local function liveCount(id)
+	local n = 0
+	for _, bag in ipairs(bagList()) do
+		for slot = 1, slots(bag) do
+			local sid, c = slotInfo(bag, slot)
+			if sid == id then n = n + (c or 1) end
+		end
+	end
+	return n
+end
+
+function B:CountBags()
+	local list = bagList()
+	local E = Enum and Enum.BagIndex
+	if E and type(E.ReagentBag) == "number" and E.ReagentBag > carried() then list[#list + 1] = E.ReagentBag end
+	local items, total = countList(list)
+	self.bagCount = total > 0 and items or nil
+end
+
+function B:CountBank()
+	if not (bankOpen and self.db) then return end
+	local char, acct = {}, {}
+	for _, b in ipairs(bankList()) do
+		local isAcct = false
+		local E = Enum and Enum.BagIndex
+		if E then
+			for k, v in pairs(E) do
+				if v == b and type(k) == "string" and k:find("^Account") then isAcct = true end
+			end
+		end
+		if isAcct then acct[#acct + 1] = b else char[#char + 1] = b end
+	end
+	local items, total = countList(char)
+	if total > 0 then self.db.bank[self:CharKey()] = { items = items, at = time() } end
+	if #acct > 0 then
+		local a, atotal = countList(acct)
+		if atotal > 0 then self.db.bank["#Kriegsmeute"] = { items = a, at = time() } end
+	end
+end
+
 -- normale Tasche (keine Köcher, Seelentaschen usw.)
 local function plainBag(bag)
 	if bag == 0 then return true end
@@ -172,6 +227,8 @@ local function finish(why)
 	run = nil
 	if CursorHasItem and CursorHasItem() then ClearCursor() end
 	if not r then return end
+	B:CountBags()
+	B:CountBank()
 	local left = 0
 	for _, s in ipairs(B:Statuses()) do left = left + (s.missing > 0 and 1 or 0) end
 	if why == "full" then
@@ -192,7 +249,7 @@ end
 local function nextMove()
 	local banks = bankList()
 	for id, want in pairs(run.target) do
-		local have = B:Bags(id)
+		local have = liveCount(id) -- nicht die gemerkte Zahl: die hinkt beim Holen hinterher
 		if have < want then
 			local src = findSource(id, banks)
 			if src then
@@ -243,6 +300,8 @@ function B:Fetch()
 	end
 	if run then return end
 	if InCombatLockdown and InCombatLockdown() then return end
+	self:CountBags()
+	self:CountBank()
 	local target, total = self:FetchPlan()
 	if total == 0 then
 		self.Print("In der Bank liegt nichts, was auf der Liste fehlt.")
@@ -257,6 +316,8 @@ function B:Fetching() return run ~= nil end
 
 B:On("BANKFRAME_OPENED", function()
 	bankOpen = true
+	B.Call("Bank zählen", B.CountBank, B)
+	C_Timer.After(0.3, function() B.Call("Bank zählen", B.CountBank, B) B:Fire("CHANGED") end)
 	B:Fire("CHANGED")
 	if not (B.db and B.opt.autoBank) then return end
 	-- kurz warten, bis das Spiel die Bank kennt
@@ -265,6 +326,10 @@ B:On("BANKFRAME_OPENED", function()
 		local _, total = B:FetchPlan()
 		if total > 0 then B:Toggle(true, "pack") end
 	end)
+end)
+B:On("PLAYERBANKSLOTS_CHANGED", function()
+	B.Call("Bank zählen", B.CountBank, B)
+	B:Fire("CHANGED")
 end)
 B:On("BANKFRAME_CLOSED", function()
 	bankOpen = false

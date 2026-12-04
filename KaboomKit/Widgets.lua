@@ -1474,3 +1474,104 @@ function W.CopyBox(parent)
 	box.edit, box.scroll = edit, scroll
 	return box
 end
+
+---------------------------------------------------------------------------
+-- Vorschläge beim Tippen (seit 0.19.0): Liste unter einem Eingabefeld.
+-- source(text) -> { { text, icon, value }, ... } (höchstens 10 werden gezeigt), onPick(entry).
+-- Pfeil hoch/runter wählt, Enter nimmt die markierte (sonst die erste), Esc schließt.
+-- Erst nach OnEnterPressed/OnEscapePressed des Feldes aufrufen (die werden umhüllt). Gibt das Listenfeld zurück.
+---------------------------------------------------------------------------
+local SUGGEST_ROWS, SUGGEST_H = 10, 20
+function W.Suggest(edit, source, onPick, minChars)
+	minChars = minChars or 2
+	local drop = CreateFrame("Frame", nil, UIParent)
+	drop:SetFrameStrata("FULLSCREEN_DIALOG")
+	drop:SetClampedToScreen(true)
+	Fill(drop, rgba(0.05, 0.055, 0.065, 0.98))
+	Edge(drop, C.boxEdge)
+	drop:EnableMouse(true)
+	drop:Hide()
+	local rows, entries, sel = {}, {}, nil
+	local function paint()
+		for i, r in ipairs(rows) do
+			r.lit:SetShown(i == sel)
+		end
+	end
+	local function pick(i)
+		local e = entries[i]
+		drop:Hide()
+		if e then Kit.Call("Vorschlag", onPick, e) end
+	end
+	for i = 1, SUGGEST_ROWS do
+		local r = CreateFrame("Button", nil, drop)
+		r:SetHeight(SUGGEST_H)
+		r:SetPoint("TOPLEFT", 1, -2 - (i - 1) * SUGGEST_H)
+		r:SetPoint("TOPRIGHT", -1, -2 - (i - 1) * SUGGEST_H)
+		r.lit = r:CreateTexture(nil, "BACKGROUND")
+		r.lit:SetAllPoints()
+		r.lit:SetColorTexture(1, 0.82, 0, 0.14)
+		r.lit:Hide()
+		local glow = r:CreateTexture(nil, "HIGHLIGHT")
+		glow:SetAllPoints()
+		glow:SetColorTexture(1, 1, 1, 0.08)
+		r.icon = r:CreateTexture(nil, "ARTWORK")
+		r.icon:SetSize(SUGGEST_H - 4, SUGGEST_H - 4)
+		r.icon:SetPoint("LEFT", 4, 0)
+		r.text = Label(r, "", "GameFontHighlightSmall")
+		r.text:SetPoint("LEFT", r.icon, "RIGHT", 5, 0)
+		r.text:SetPoint("RIGHT", -4, 0)
+		r.text:SetWordWrap(false)
+		r:SetScript("OnClick", function() pick(i) end)
+		r:SetScript("OnEnter", function() sel = i paint() end)
+		rows[i] = r
+	end
+	local function update()
+		local text = strtrim(edit:GetText() or "")
+		if #text < minChars or not edit:HasFocus() then drop:Hide() return end
+		local ok, list = pcall(source, text)
+		entries = (ok and type(list) == "table") and list or {}
+		local n = min(#entries, SUGGEST_ROWS)
+		if n == 0 then drop:Hide() return end
+		for i, r in ipairs(rows) do
+			local e = entries[i]
+			if i <= n and e then
+				r.text:SetText(e.text or "")
+				r.icon:SetTexture(e.icon or W.QUESTION)
+				r.icon:SetShown(e.icon ~= false)
+				r:Show()
+			else
+				r:Hide()
+			end
+		end
+		sel = nil
+		paint()
+		drop:ClearAllPoints()
+		drop:SetPoint("TOPLEFT", edit, "BOTTOMLEFT", 0, -2)
+		drop:SetWidth(max(edit:GetWidth() or 0, 280))
+		drop:SetHeight(n * SUGGEST_H + 4)
+		drop:Show()
+	end
+	edit:HookScript("OnTextChanged", function(_, byUser) if byUser then update() end end)
+	edit:HookScript("OnEditFocusLost", function()
+		-- kurz warten, damit ein Klick in die Liste noch ankommt
+		C_Timer.After(0.2, function() if not edit:HasFocus() then drop:Hide() end end)
+	end)
+	edit:HookScript("OnHide", function() drop:Hide() end)
+	edit:HookScript("OnArrowPressed", function(_, key)
+		if not drop:IsShown() then return end
+		local n = min(#entries, SUGGEST_ROWS)
+		if key == "DOWN" then sel = (sel or 0) % n + 1 elseif key == "UP" then sel = ((sel or 1) - 2) % n + 1 end
+		paint()
+	end)
+	local enter, escape = edit:GetScript("OnEnterPressed"), edit:GetScript("OnEscapePressed")
+	edit:SetScript("OnEnterPressed", function(self, ...)
+		if drop:IsShown() and #entries > 0 then return pick(sel or 1) end
+		if enter then return enter(self, ...) end
+	end)
+	edit:SetScript("OnEscapePressed", function(self, ...)
+		if drop:IsShown() then drop:Hide() return end
+		if escape then return escape(self, ...) end
+	end)
+	drop.Refresh = update
+	return drop
+end

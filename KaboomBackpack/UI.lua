@@ -37,29 +37,6 @@ end
 -- Namen eingeben (neue Liste, umbenennen) und Löschen bestätigen
 ---------------------------------------------------------------------------
 StaticPopupDialogs = StaticPopupDialogs or {}
-StaticPopupDialogs.KABOOMBACKPACK_NAME = {
-	text = "%s",
-	button1 = OKAY or "OK",
-	button2 = CANCEL or "Abbrechen",
-	hasEditBox = true,
-	maxLetters = 40,
-	OnShow = function(self, data)
-		local eb = self.editBox or self.EditBox
-		if eb then eb:SetText(data and data.text or "") eb:HighlightText() eb:SetFocus() end
-	end,
-	OnAccept = function(self, data)
-		local eb = self.editBox or self.EditBox
-		if data and data.done and eb then B.Call("Name", data.done, eb:GetText()) end
-	end,
-	EditBoxOnEnterPressed = function(self)
-		local p = self:GetParent()
-		local data = p.data
-		if data and data.done then B.Call("Name", data.done, self:GetText()) end
-		p:Hide()
-	end,
-	EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
-	timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
-}
 StaticPopupDialogs.KABOOMBACKPACK_DELETE = {
 	text = "Liste „%s“ wirklich löschen?",
 	button1 = YES or "Ja",
@@ -67,13 +44,21 @@ StaticPopupDialogs.KABOOMBACKPACK_DELETE = {
 	OnAccept = function(_, data) if data then B:DeleteList(data) end end,
 	timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 }
-local function askName(title, text, done)
-	if StaticPopup_Show then StaticPopup_Show("KABOOMBACKPACK_NAME", title, nil, { text = text, done = done }) end
-end
-
 ---------------------------------------------------------------------------
 -- Menüs
 ---------------------------------------------------------------------------
+-- Namensfeld oben links zeigen: mode "new" oder "rename"
+function B:AskListName(mode)
+	local e = ui.nameEdit
+	if not e then return end
+	e.mode = mode
+	e:SetText(mode == "rename" and self:List().name or "")
+	e:Show()
+	e:SetFocus()
+	e:HighlightText()
+	e.mode = mode -- SetFocus kann OnEditFocusLost anderer Felder auslösen
+end
+
 function B:ListMenu(anchor)
 	local entries = {}
 	for i, l in ipairs(self:Lists()) do
@@ -83,13 +68,8 @@ function B:ListMenu(anchor)
 			onClick = function() self:SelectList(i) end,
 		}
 	end
-	entries[#entries + 1] = { text = YELLOW .. "+ Neue Liste|r", onClick = function()
-		askName("Name der neuen Liste (z. B. Geschmolzener Kern):", "", function(t) B:NewList(t) end)
-	end }
-	entries[#entries + 1] = { text = "Diese Liste umbenennen", onClick = function()
-		local cur = B.db.cur
-		askName("Neuer Name der Liste:", B:List().name, function(t) B:RenameList(cur, t) end)
-	end }
+	entries[#entries + 1] = { text = YELLOW .. "+ Neue Liste|r", onClick = function() B:AskListName("new") end }
+	entries[#entries + 1] = { text = "Diese Liste umbenennen", onClick = function() B:AskListName("rename") end }
 	entries[#entries + 1] = { text = "Diese Liste kopieren", onClick = function() B:CopyList() end }
 	entries[#entries + 1] = { text = RED .. "Diese Liste löschen|r", onClick = function()
 		if StaticPopup_Show then
@@ -142,6 +122,17 @@ function B:OptionsMenu(anchor)
 	})
 end
 
+function B:EntryMenu(anchor, id)
+	local e = self:Entry(id)
+	if not e then return end
+	local entries = { { text = Kit.ColoredName(id), disabled = true } }
+	for _, cat in ipairs(self.CATS) do
+		entries[#entries + 1] = { text = "Kategorie: " .. cat, checked = self:CategoryOf(e) == cat, onClick = function() self:SetCategory(id, cat) end }
+	end
+	entries[#entries + 1] = { text = RED .. "Von der Liste nehmen|r", onClick = function() self:Remove(id) end }
+	W.Menu(anchor, entries, true)
+end
+
 function B:Help()
 	self.Print("1. Liste anlegen (oben links), Sachen über „Vorschläge“ oder das Eingabefeld (Name, Shift-Klick auf einen Gegenstand) hinzufügen.")
 	self.Print("2. Mit + und − die Menge einstellen: Essen, Munition usw. in ganzen Stapeln, Tränke einzeln (Umschalt = 5 Schritte). Oder die Zahl direkt eintippen.")
@@ -158,13 +149,24 @@ local COLS = { miss = 46, bank = 46, bags = 58 }
 local function packTooltip(row)
 	local s = row.item
 	if not s then return end
+	if s.head then
+		GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+		GameTooltip:AddLine(s.head)
+		GameTooltip:AddLine("Klick: auf- oder zuklappen.", 1, 1, 1)
+		GameTooltip:Show()
+		return
+	end
 	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
 	GameTooltip:SetHyperlink("item:" .. s.id)
 	GameTooltip:AddLine(" ")
 	GameTooltip:AddDoubleLine("Mitnehmen", Kit.Num(s.want), 1, 0.82, 0, 1, 1, 1)
 	GameTooltip:AddDoubleLine("In den Taschen", Kit.Num(s.bags), 0.8, 0.8, 0.8, 1, 1, 1)
 	if s.post > 0 then GameTooltip:AddDoubleLine("Gekauft, in der Post", Kit.Num(s.post), 0.5, 0.75, 1, 1, 1, 1) end
-	GameTooltip:AddDoubleLine("In der Bank", Kit.Num(s.bank), 0.8, 0.8, 0.8, 1, 1, 1)
+	if B:BankKnown() then
+		GameTooltip:AddDoubleLine("In der Bank", Kit.Num(s.bank), 0.8, 0.8, 0.8, 1, 1, 1)
+	else
+		GameTooltip:AddLine("Bank noch unbekannt: einmal die Bank öffnen.", 0.6, 0.6, 0.6)
+	end
 	if s.missing > 0 then
 		GameTooltip:AddDoubleLine("Fehlt", Kit.Num(s.missing), 1, 0.3, 0.25, 1, 0.3, 0.25)
 		if s.fromBank > 0 then GameTooltip:AddLine("Davon " .. s.fromBank .. " aus der Bank holbar.", 1, 0.82, 0) end
@@ -184,7 +186,7 @@ local function packTooltip(row)
 		if known then GameTooltip:AddDoubleLine("Selbst herstellen je Stück", money(cost / math.max(1, r.m)), 0.5, 0.9, 0.5, 1, 1, 1) end
 	end
 	GameTooltip:AddLine(" ")
-	GameTooltip:AddLine("+ / −: Menge ändern (Umschalt = 5 Schritte). Rechtsklick: entfernen.", 0.6, 0.6, 0.6, true)
+	GameTooltip:AddLine("+ / −: Menge ändern (Umschalt = 5 Schritte). Rechtsklick: Kategorie ändern oder entfernen.", 0.6, 0.6, 0.6, true)
 	GameTooltip:Show()
 end
 
@@ -234,17 +236,47 @@ local function makePackRow(list)
 	r.name:SetPoint("RIGHT", r.minus, "LEFT", -6, 0)
 	r:SetScript("OnEnter", packTooltip)
 	r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	r:SetScript("OnClick", function(self, button)
-		if button == "RightButton" and self.item then B:Remove(self.item.id) end
+		local s = self.item
+		if not s then return end
+		if s.head then B:ToggleCollapsed(s.head) return end
+		if button == "RightButton" then B:EntryMenu(self, s.id) end
 	end)
+	-- Überschrift einer Kategorie
+	r.headBg = r:CreateTexture(nil, "BACKGROUND")
+	r.headBg:SetAllPoints()
+	r.headBg:SetColorTexture(1, 0.82, 0, 0.08)
+	r.head = label(r, "", "GameFontNormal")
+	r.head:SetPoint("LEFT", 6, 0)
+	r.headInfo = label(r, "", "GameFontHighlightSmall", "RIGHT")
+	r.headInfo:SetPoint("RIGHT", -8, 0)
+	r.parts = { r.icon, r.del, r.miss, r.bank, r.bags, r.plus, r.want, r.minus, r.name }
 	return r
 end
+local function fillHead(r, h)
+	for _, p in ipairs(r.parts) do p:Hide() end
+	r.headBg:Show()
+	r.head:Show()
+	r.headInfo:Show()
+	r.head:SetText((h.collapsed and "+ " or "- ") .. h.head)
+	r.headInfo:SetText(h.missing > 0 and (RED .. h.missing .. " fehlt|r" .. GREY .. " · " .. h.n .. "|r") or (GREEN .. "alles da|r" .. GREY .. " · " .. h.n .. "|r"))
+end
 local function fillPackRow(r, s)
+	if s.head then return fillHead(r, s) end
+	for _, p in ipairs(r.parts) do p:Show() end
+	r.headBg:Hide()
+	r.head:Hide()
+	r.headInfo:Hide()
 	r.icon:SetTexture(Kit.ItemIcon(s.id) or W.QUESTION)
 	r.name:SetText(Kit.ColoredName(s.id))
 	if not r.want:HasFocus() then r.want:SetText(tostring(s.want)) end
 	r.bags:SetText((s.bags > 0 and Kit.Num(s.bags) or (GREY .. "0|r")) .. (s.post > 0 and (" " .. BLUE .. "+" .. s.post .. "|r") or ""))
-	r.bank:SetText(s.bank > 0 and ((s.fromBank > 0 and YELLOW or "") .. Kit.Num(s.bank) .. "|r") or (GREY .. "–|r"))
+	if not B:BankKnown() then
+		r.bank:SetText(GREY .. "?|r")
+	else
+		r.bank:SetText(s.bank > 0 and ((s.fromBank > 0 and YELLOW or "") .. Kit.Num(s.bank) .. "|r") or (GREY .. "0|r"))
+	end
 	if s.want == 0 then
 		r.miss:SetText(GREY .. "–|r")
 	elseif s.missing == 0 then
@@ -397,7 +429,14 @@ local function buildPack(page)
 	end
 	add:SetScript("OnEnterPressed", addText)
 	W.AcceptLinks(add, function(id) B:Add(id) add:SetText("") add:ClearFocus() end)
-	W.Tip(add, "Gegenstand hinzufügen", "Namen tippen und Enter, oder bei offenem Feld Shift-Klick auf einen Gegenstand (Taschen, Chat, AH). Auch Hineinziehen geht.")
+	if W.Suggest then
+		W.Suggest(add, function(text) return B:Suggestions(text) end, function(e)
+			B:Add(e.value)
+			add:SetText("")
+			add:SetFocus() -- gleich das Nächste tippen
+		end, 3)
+	end
+	W.Tip(add, "Gegenstand hinzufügen", "Ab 3 Buchstaben erscheinen Vorschläge (z. B. „erheblicher“), mit Pfeiltasten und Enter oder Klick übernehmen. Oder bei offenem Feld Shift-Klick auf einen Gegenstand (Taschen, Chat, AH). Auch Hineinziehen geht.")
 	local sug = W.Button(page, "Vorschläge", 100, 22)
 	sug:SetPoint("LEFT", add, "RIGHT", 6, 0)
 	sug:SetScript("OnClick", function(self) B:SuggestMenu(self) end)
@@ -501,11 +540,32 @@ local function build()
 	f:HookScript("OnShow", function() B:ShopActive(ui.page == "shop") end)
 
 	-- Kopfzeile neben dem Porträt: Liste wählen, Seiten, Einstellungen
-	local listBtn = W.Button(f, "Liste", 170, 22)
+	local listBtn = W.Button(f, "Liste", 150, 22)
 	listBtn:SetPoint("TOPLEFT", f.kitReal and 62 or 10, -32)
 	listBtn:SetScript("OnClick", function(self) B:ListMenu(self) end)
-	W.Tip(listBtn, "Packlisten", "Mehrere Listen, z. B. eine je Raid. Hier wechseln, neu anlegen, umbenennen, kopieren oder löschen.")
+	W.Tip(listBtn, "Packlisten", "Mehrere Listen, z. B. eine je Raid. Klick: Liste wechseln, umbenennen, kopieren oder löschen.")
 	ui.listBtn = listBtn
+	local newBtn = W.Button(f, "+ Neue Liste", 96, 22)
+	newBtn:SetPoint("LEFT", listBtn, "RIGHT", 4, 0)
+	newBtn:SetScript("OnClick", function() B:AskListName("new") end)
+	W.Tip(newBtn, "Neue Liste", "Name eintippen, Enter – fertig. Zum Beispiel eine Liste je Raid.")
+	-- Namensfeld an derselben Stelle (neue Liste, umbenennen)
+	local nameEdit = W.Input(f, 250, false, 40)
+	nameEdit:SetPoint("TOPLEFT", listBtn, "TOPLEFT", 0, 0)
+	nameEdit:SetFrameLevel(listBtn:GetFrameLevel() + 5)
+	nameEdit:Hide()
+	ui.namePlaceholder = W.Placeholder(nameEdit, "Name der Liste, dann Enter")
+	nameEdit:SetScript("OnEnterPressed", function(self)
+		local text, mode = self:GetText(), self.mode
+		self.mode = nil
+		self:Hide()
+		if mode == "new" then B:NewList(text) elseif mode == "rename" then B:RenameList(B.db.cur, text) end
+	end)
+	nameEdit:SetScript("OnEscapePressed", function(self) self.mode = nil self:Hide() end)
+	nameEdit:HookScript("OnEditFocusLost", function(self) self.mode = nil self:Hide() end)
+	nameEdit:HookScript("OnHide", function() listBtn:Show() newBtn:Show() end)
+	nameEdit:HookScript("OnShow", function() listBtn:Hide() newBtn:Hide() end)
+	ui.nameEdit = nameEdit
 	local gear = iconButton(f, "Interface\\Buttons\\UI-OptionsButton", "Einstellungen", 16)
 	gear:SetPoint("TOPRIGHT", -12, -35)
 	gear:SetScript("OnClick", function(self) B:OptionsMenu(self) end)
@@ -544,7 +604,7 @@ end
 ---------------------------------------------------------------------------
 local function refreshPack()
 	local list = B:Statuses()
-	ui.packList:SetData(list)
+	ui.packList:SetData(B:Grouped())
 	ui.packEmpty:SetShown(#list == 0)
 	local miss, fromBank, post = 0, 0, 0
 	for _, s in ipairs(list) do
@@ -558,7 +618,7 @@ local function refreshPack()
 	elseif miss == 0 then
 		text = GREEN .. "Alles eingepackt!|r" .. (post > 0 and (BLUE .. "  (" .. post .. " Stück noch in der Post)|r") or "")
 	else
-		text = RED .. "Es fehlen " .. miss .. (miss == 1 and " Sache" or " Sachen") .. "|r"
+		text = RED .. (miss == 1 and "Es fehlt 1 Sache" or ("Es fehlen " .. miss .. " Sachen")) .. "|r"
 		if fromBank > 0 then text = text .. YELLOW .. ", " .. fromBank .. " davon in der Bank|r" end
 	end
 	ui.packStatus:SetText(text)

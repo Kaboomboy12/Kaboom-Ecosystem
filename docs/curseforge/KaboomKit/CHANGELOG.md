@@ -1,5 +1,9 @@
 # Kaboom Kit – Änderungen
 
+## 0.19.0
+
+- Neuer Baustein: Vorschläge beim Tippen unter einem Eingabefeld (für den Abenteuerrucksack)
+
 ## 0.18.0
 
 - Taskmanager: eigene Zeile „Kaboom Taskmanager“. Was das offene Fenster selbst kostet, wird von Kaboom Kit abgezogen und extra gezeigt

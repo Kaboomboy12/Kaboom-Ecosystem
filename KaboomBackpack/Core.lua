@@ -35,13 +35,26 @@ local function gic(id, ...)
 	local ok, v = pcall(GIC, id, ...)
 	return ok and tonumber(v) or 0
 end
-function B:Bags(id) return gic(id) end
--- Bank inkl. Materiallager und Kriegsmeutenbank (das Spiel kennt die Bank nach dem ersten Besuch)
+-- Taschen: eigene Zählung (Bank.lua, bei jeder Taschenänderung), sonst die Spielzählung
+function B:Bags(id)
+	local c = self.bagCount
+	if c then return c[id] or 0 end
+	return gic(id)
+end
+-- Bank: beim letzten Bankbesuch gemerkt (db.bank, je Charakter + Kriegsmeute), sonst die Spielzählung
 function B:BankCount(id)
+	local key = self.CharKey and self:CharKey()
+	local mine = key and self.db and self.db.bank[key]
+	if mine then
+		local acct = self.db.bank["#Kriegsmeute"]
+		return (mine.items[id] or 0) + (acct and acct.items[id] or 0)
+	end
 	local bags = gic(id)
 	local all = math.max(gic(id, true), gic(id, true, false, true), gic(id, true, false, true, true))
 	return math.max(0, all - bags)
 end
+function B:BankKnown() return self.db and self.db.bank[self:CharKey()] ~= nil end
+function B:CharKey() return UnitGUID and UnitGUID("player") or ((UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")) end
 function B:Post(id)
 	local p = self.db and self.db.post[id]
 	return p and p.n or 0
@@ -124,7 +137,8 @@ function B:StackSize(id)
 	return tonumber(s) or 1
 end
 function B:Step(id)
-	local cat = self.CAT_OF and self.CAT_OF[id]
+	local e = self:Entry(id)
+	local cat = (e and e.cat and self.CAT_BY_NAME[e.cat]) or (self.CAT_OF and self.CAT_OF[id])
 	local step = cat and cat.step or 1
 	if step == "stack" then
 		local s = self:StackSize(id)
@@ -141,7 +155,9 @@ function B:Add(id, want)
 		if want then e.want = want end
 	else
 		local items = self:List().items
-		items[#items + 1] = { id = id, want = want or self:Step(id) }
+		e = { id = id, cat = self:GuessCategory(id) }
+		items[#items + 1] = e
+		e.want = want or self:Step(id)
 	end
 	self:Fire("CHANGED")
 end
@@ -169,9 +185,78 @@ function B:SetWant(id, n)
 	self:Fire("CHANGED")
 end
 
+---------------------------------------------------------------------------
+-- Kategorien (Tränke, Fläschchen, Buff-Essen …): aus den Vorschlägen, sonst aus der Art des Gegenstands.
+-- Jeder Eintrag merkt sich seine Kategorie (e.cat) und kann umsortiert werden.
+---------------------------------------------------------------------------
+local OTHER = "Sonstiges"
+function B:GuessCategory(id)
+	local cat = self.CAT_OF[id]
+	if cat then return cat.name end
+	local instant = (C_Item and C_Item.GetItemInfoInstant) or _G.GetItemInfoInstant
+	local classID, subID
+	if instant then
+		local ok, _, _, _, _, _, c, s = pcall(instant, id)
+		if ok then classID, subID = c, s end
+	end
+	if classID == 6 then return "Munition" end
+	if classID == 5 then return "Reagenzien" end
+	if classID == 0 then
+		if subID == 1 then return "Tränke" end
+		if subID == 2 then return "Elixiere" end
+		if subID == 3 then return "Fläschchen" end
+		if subID == 5 then return "Essen & Trinken" end
+		if subID == 6 then return "Waffenöle & Steine" end
+		if subID == 7 then return "Verbände & Sprengstoff" end
+	end
+	return OTHER
+end
+function B:CategoryOf(e)
+	if not e.cat or not self.CAT_BY_NAME[e.cat] then e.cat = self:GuessCategory(e.id) end
+	return e.cat
+end
+function B:SetCategory(id, cat)
+	local e = self:Entry(id)
+	if e and self.CAT_BY_NAME[cat] then e.cat = cat end
+	self:Fire("CHANGED")
+end
+function B:ToggleCollapsed(cat)
+	self.db.collapsed[cat] = not self.db.collapsed[cat] or nil
+	self:Fire("CHANGED")
+end
+
+-- Packliste mit Überschriften: { head = Kategorie, n, missing, collapsed } und darunter die Einträge
+function B:Grouped()
+	local by = {}
+	for _, s in ipairs(self:Statuses()) do
+		local cat = s.cat
+		by[cat] = by[cat] or {}
+		table.insert(by[cat], s)
+	end
+	local out = {}
+	for _, cat in ipairs(self.CATS) do
+		local list = by[cat]
+		if list then
+			local missing = 0
+			for _, s in ipairs(list) do if s.missing > 0 then missing = missing + 1 end end
+			local collapsed = self.db.collapsed[cat] and true or false
+			out[#out + 1] = { head = cat, n = #list, missing = missing, collapsed = collapsed }
+			if not collapsed then
+				table.sort(list, function(a, b)
+					local na, nb = Kit.ItemName(a.id) or "", Kit.ItemName(b.id) or ""
+					if na ~= nb then return na < nb end
+					return a.id < b.id
+				end)
+				for _, s in ipairs(list) do out[#out + 1] = s end
+			end
+		end
+	end
+	return out
+end
+
 -- Stand eines Eintrags: { id, want, bags, bank, post, missing (nach Taschen und Post), fromBank }
 function B:Status(e)
-	local s = { id = e.id, want = e.want, bags = self:Bags(e.id), bank = self:BankCount(e.id), post = self:Post(e.id) }
+	local s = { id = e.id, want = e.want, cat = self:CategoryOf(e), bags = self:Bags(e.id), bank = self:BankCount(e.id), post = self:Post(e.id) }
 	s.missing = math.max(0, e.want - s.bags - s.post)
 	s.fromBank = math.min(s.missing, s.bank)
 	s.short = s.missing - s.fromBank -- fehlt auch nach der Bank noch
@@ -346,6 +431,77 @@ function B:Estimate(list)
 end
 
 ---------------------------------------------------------------------------
+-- Vorschläge beim Tippen: Namen aus Vorschlägen, allen Listen, Rezepten, Taschen/Bank
+-- und (falls geladen) allen Gegenständen mit Preisen aus Kaboom Capital / Capital Lite.
+---------------------------------------------------------------------------
+local nameIndex, indexAt = nil, -1e9
+local function buildIndex()
+	local seen, list = {}, {}
+	local function add(id, prio)
+		if type(id) ~= "number" or seen[id] then return end
+		local name = Kit.ItemName(id)
+		if not name then Kit.RequestItem(id) return end
+		seen[id] = true
+		list[#list + 1] = { id = id, name = name, low = Kit.NormName(name), prio = prio }
+	end
+	for _, cat in ipairs(B.CATALOG) do for _, id in ipairs(cat.items) do add(id, 1) end end
+	for _, l in ipairs(B.db.lists) do for _, e in ipairs(l.items) do add(e.id, 1) end end
+	for out, r in pairs(B.db.recipes) do
+		add(out, 2)
+		for _, rg in ipairs(r.r) do add(rg.id, 3) end
+	end
+	for id in pairs(B.bagCount or {}) do add(id, 2) end
+	for _, b in pairs(B.db.bank) do for id in pairs(b.items or {}) do add(id, 2) end end
+	local FB = _G.ScalableLoot
+	local R = FB and FB.R
+	if R then
+		for _, t in ipairs({ R.full, R.fullNeutral, R.hist }) do
+			if type(t) == "table" then for id in pairs(t) do add(id, 4) end end
+		end
+	end
+	local lite = _G.KaboomCapitalLite
+	if lite and lite.db and lite.Realm then
+		local ok, r = pcall(lite.Realm, lite)
+		if ok and r and r.p then for id in pairs(r.p) do add(id, 4) end end
+	end
+	return list
+end
+
+function B:Suggestions(text)
+	local t = GetTime()
+	if not nameIndex or t - indexAt > 30 then
+		nameIndex, indexAt = buildIndex(), t
+	end
+	local words = {}
+	for w in Kit.NormName(text):gmatch("%S+") do words[#words + 1] = w end
+	if #words == 0 then return {} end
+	local hits = {}
+	for _, e in ipairs(nameIndex) do
+		local ok = true
+		for _, w in ipairs(words) do
+			if not e.low:find(w, 1, true) then ok = false break end
+		end
+		if ok then hits[#hits + 1] = e end
+	end
+	local first = words[1]
+	table.sort(hits, function(a, b)
+		local sa, sb = a.low:sub(1, #first) == first, b.low:sub(1, #first) == first
+		if sa ~= sb then return sa end
+		if a.prio ~= b.prio then return a.prio < b.prio end
+		return a.low < b.low
+	end)
+	local out = {}
+	for i = 1, math.min(10, #hits) do
+		local h = hits[i]
+		local cat = self:GuessCategory(h.id)
+		local onList = self:Entry(h.id) and "  |cff40e040(auf der Liste)|r" or ""
+		out[i] = { text = Kit.ColoredName(h.id) .. "  |cff9d9d9d" .. cat .. "|r" .. onList, icon = Kit.ItemIcon(h.id), value = h.id }
+	end
+	return out
+end
+function B:ForgetIndex() nameIndex = nil end
+
+---------------------------------------------------------------------------
 -- Start
 ---------------------------------------------------------------------------
 B:On("ADDON_LOADED", function(name)
@@ -363,6 +519,8 @@ B:On("ADDON_LOADED", function(name)
 	if not db.lists[db.cur] then db.cur = 1 end
 	db.recipes = db.recipes or {}
 	db.post = db.post or {}
+	db.bank = db.bank or {}           -- [Charakter-GUID | "#Kriegsmeute"] = { items = { [itemID] = n }, at }
+	db.collapsed = db.collapsed or {} -- zugeklappte Kategorien
 	db.window = db.window or {}
 	db.minimap = db.minimap or {}
 	B.db, B.opt = db, db.opt
@@ -377,12 +535,17 @@ B:On("BAG_UPDATE_DELAYED", function()
 	bagSoon = true
 	C_Timer.After(0.3, function()
 		bagSoon = false
+		B.Call("Taschen zählen", B.CountBags, B)
+		if B:BankOpen() then B.Call("Bank zählen", B.CountBank, B) end
 		B.Call("Taschen", settlePost)
 		B:Fire("CHANGED")
 	end)
 end)
 B:On("PLAYER_ENTERING_WORLD", function()
-	if B.db then for id in pairs(B.db.post) do Kit.RequestItem(id) end end
+	if not B.db then return end
+	B.Call("Taschen zählen", B.CountBags, B)
+	for id in pairs(B.db.post) do Kit.RequestItem(id) end
+	B:Fire("CHANGED")
 end)
 
 -- Knopf an der Minikarte: Rucksack, Klick öffnet/schließt das Fenster
