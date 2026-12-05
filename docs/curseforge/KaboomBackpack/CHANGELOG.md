@@ -1,5 +1,9 @@
 # Kaboom Abenteurerrucksack – Änderungen
 
+## 0.6.3
+
+- Vorschläge beim Tippen nutzen auch die Preise von Capital Lite 1.0
+
 ## 0.6.2
 
 - Vorschläge beim Tippen: Gegenstände aus dem Capital-Verlauf fehlten, wenn es keine neutralen Komplettscan-Daten gab

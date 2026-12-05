@@ -499,17 +499,13 @@ end
 -- große Quellen: nur Gegenstände, deren Name das Spiel schon kennt; nichts nachladen
 local function bigQueue()
 	local q = {}
-	local FB = _G.ScalableLoot
+	-- Kaboom Capital oder (seit Lite 1.0.0) Capital Lite: gleiches Datenformat
+	local FB = _G.ScalableLoot or _G.KaboomCapitalLiteFB
 	local R = FB and FB.R
 	if R then
 		for _, key in ipairs({ "full", "fullNeutral", "hist" }) do local t = R[key]
 			if type(t) == "table" then for id in pairs(t) do q[#q + 1] = id end end
 		end
-	end
-	local lite = _G.KaboomCapitalLite
-	if lite and lite.db and lite.Realm then
-		local ok, r = pcall(lite.Realm, lite)
-		if ok and r and r.p then for id in pairs(r.p) do q[#q + 1] = id end end
 	end
 	return q
 end

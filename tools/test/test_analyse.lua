@@ -55,6 +55,7 @@ FB.Trades = { Summary = function(_, id) return { buyQ = id == 1 and 10 or 0, buy
 assert(loadfile("../../KaboomCapital/Widgets.lua"))("KaboomCapital", ns)
 assert(loadfile("../../KaboomCapital/Window.lua"))("KaboomCapital", ns)
 assert(loadfile(arg[1] or "../../KaboomCapital/Analyse.lua"))("KaboomCapital", ns)
+assert(loadfile("../../KaboomCapital/Peek.lua"))("KaboomCapital", ns)
 local A = FB.AnalyseUI
 FB:ShowWindow("Analyse")
 local frame = ScalableLootFrame
