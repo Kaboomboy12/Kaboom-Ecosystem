@@ -80,3 +80,12 @@ M.run(t1, "OnClick")
 print("anderer Reiter → Seite zu:", not tab:GetChecked())
 for _, e in ipairs(M.errors or {}) do print("FEHLER", e) end
 for _, e in ipairs(Kit and Kit.Errors and Kit.Errors() or KaboomKit.Errors()) do print("KITFEHLER", e.msg or e.err or e[1] or tostring(e)) end
+-- 0.3.1: laufender Cooldown im Zauberbuch (vor der Installation gewirkt, 11 Std. übrig)
+Enum = Enum or {}
+C_SpellBook = { GetNumSpellBookSkillLines = function() return 1 end,
+	GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = 2 } end,
+	GetSpellBookItemInfo = function(i) return { spellID = ({ 77777, 8690 })[i] } end }
+cds[77777] = { now - 12 * 3600, 23 * 3600 }
+c.list.s99999 = nil
+CD.ScanSpellbook()
+print("Zauberbuch 11 Std.:", c.list.s77777 and math.floor((c.list.s77777.readyAt - time()) / 3600), "Ruhestein:", c.list.s8690)
