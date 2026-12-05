@@ -1,11 +1,12 @@
 ## Interface: 16001
-## Title: Kaboom |cfff0c040Abenteuerrucksack|r
-## Notes: Packliste für Raids und Abenteuer: Listen mit Tränken, Fläschchen, Essen usw., an der Bank alles mit einem Klick ins Inventar holen, am AH das Fehlende (oder die Zutaten) kaufen, ein Klick pro Kauf. |cffff8040Benötigt: Kaboom Kit.|r
+## Title: Kaboom |cfff0c040Adventurer's Backpack|r
+## Title-deDE: Kaboom |cfff0c040Abenteurerrucksack|r
+## Notes: Packing lists for raids and adventures: potions, flasks, food etc., fetch everything from the bank with one click, buy what is missing (or the reagents) at the AH, one click per purchase. |cffff8040Requires: Kaboom Kit.|r
+## Notes-deDE: Packliste für Raids und Abenteuer: Listen mit Tränken, Fläschchen, Essen usw., an der Bank alles mit einem Klick ins Inventar holen, am AH das Fehlende (oder die Zutaten) kaufen, ein Klick pro Kauf. |cffff8040Benötigt: Kaboom Kit.|r
 ## Author: Kaboomboy12
 ## Category: Kaboom
-## Version: 0.5.1
+## Version: 0.5.2
 ## Dependencies: KaboomKit
-## OptionalDeps: KaboomCapital, KaboomCapitalLite, KaboomProfessions
 ## SavedVariables: KaboomBackpackDB
 
 Core.lua

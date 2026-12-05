@@ -1,11 +1,12 @@
 ## Interface: 16001
 ## Title: Kaboom |cfff0c040Professions|r
-## Notes: Zeigt im Berufefenster unter dem Rezept die Preise der Zutaten, die Herstellungskosten, den AH-Preis des fertigen Gegenstands und den Unterschied. Dazu lange Berufs-Cooldowns (Tiefsteinsalz, Mondstoff, Transmutationen, Engagiertes Studium) aller Charaktere. Nur lesen. |cffff8040Benötigt: Kaboom Kit.|r
+## Title-deDE: Kaboom |cfff0c040Professions|r
+## Notes: Shows ingredient prices, crafting cost, auction price of the result and the difference below the recipe in the profession window. Plus long profession cooldowns of all characters. Read-only. |cffff8040Requires: Kaboom Kit.|r
+## Notes-deDE: Zeigt im Berufefenster unter dem Rezept die Preise der Zutaten, die Herstellungskosten, den AH-Preis des fertigen Gegenstands und den Unterschied. Dazu lange Berufs-Cooldowns (Tiefsteinsalz, Mondstoff, Transmutationen, Engagiertes Studium) aller Charaktere. Nur lesen. |cffff8040Benötigt: Kaboom Kit.|r
 ## Author: Kaboomboy12
 ## Category: Kaboom
-## Version: 0.3.1
+## Version: 0.3.2
 ## Dependencies: KaboomKit
-## OptionalDeps: KaboomCapital, KaboomCapitalLite
 ## SavedVariables: KaboomProfessionsDB
 
 Core.lua

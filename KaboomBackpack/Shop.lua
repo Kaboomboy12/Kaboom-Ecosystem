@@ -1,4 +1,4 @@
--- Kaboom Abenteuerrucksack: am Auktionshaus das Fehlende kaufen (fertig oder als Zutaten).
+-- Kaboom Abenteurerrucksack: am Auktionshaus das Fehlende kaufen (fertig oder als Zutaten).
 -- Das Addon sucht selbst nach den Angeboten und wählt das günstigste. Kaufen geht nur per Klick:
 -- Das Spiel erlaubt einen Kauf nur als Antwort auf einen Maus- oder Tastendruck, darum ein Klick pro Kauf.
 -- Massenware (Tränke, Essen …): ein Klick kauft die ganze fehlende Menge zum günstigsten Preis;

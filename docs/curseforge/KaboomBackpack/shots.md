@@ -1,4 +1,4 @@
-# Kaboom Abenteuerrucksack – Screenshots
+# Kaboom Abenteurerrucksack – Screenshots
 
 Dateien hierher: `screenshots/` (Name wie unten, .png).
 

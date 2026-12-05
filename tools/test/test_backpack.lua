@@ -1,4 +1,4 @@
--- Abenteuerrucksack: Liste, Bank holen, Einkaufen (Massenware + Einzelauktion), Zutaten
+-- Abenteurerrucksack: Liste, Bank holen, Einkaufen (Massenware + Einzelauktion), Zutaten
 local M = dofile("uimock.lua")
 C_AddOns = { GetAddOnMetadata = function() return "1" end }
 ChatFrameUtil = { InsertLink = function() end }
