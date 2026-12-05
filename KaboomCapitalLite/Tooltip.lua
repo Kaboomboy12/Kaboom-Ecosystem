@@ -319,8 +319,9 @@ local function sparkFor(tooltip)
 end
 
 function Tip.AddSpark(tooltip, values)
-	local tipName = tooltip.GetName and tooltip:GetName()
-	if not tipName then return end
+	-- manche Tooltips (eingebettete, geschützte) vertragen GetName nicht („bad self“): dann ohne Diagramm
+	local okName, tipName = pcall(tooltip.GetName, tooltip)
+	if not okName or type(tipName) ~= "string" then return end
 	-- zwei leere Zeilen als Platz, das Diagramm liegt über der ersten
 	tooltip:AddLine(" ")
 	tooltip:AddLine(" ")
@@ -393,6 +394,28 @@ local function anyLineOn(opt)
 	return false
 end
 
+-- Das Spiel baut einen Tooltip, über dem die Maus steht, mehrmals pro Sekunde neu (z. B. Taschenplätze).
+-- Die Zeilen eines Gegenstands bleiben darum 1 Sekunde gemerkt, statt jedes Mal den Verlauf durchzurechnen (seit 1.12.2).
+local cache = { at = -10 }
+local function cachedRows(id, stack)
+	local now = GetTime()
+	if cache.id == id and cache.stack == stack and now - cache.at < 1 then return cache.rows end
+	local rows = Tip:Build(id, stack)
+	cache.id, cache.stack, cache.at, cache.rows = id, stack, now, rows
+	return rows
+end
+FB:Listen("DATA", function() cache.at = -10 end)
+
+-- nur echte Tooltip-Rahmen (eingebettete/fremde Tabellen ohne AddLine auslassen)
+local function isTooltip(tooltip)
+	if type(tooltip) ~= "table" or type(tooltip.AddLine) ~= "function" or type(tooltip.AddDoubleLine) ~= "function" then return false end
+	if tooltip.IsForbidden then
+		local ok, forbidden = pcall(tooltip.IsForbidden, tooltip)
+		if not ok or forbidden then return false end
+	end
+	return true
+end
+
 local function decorate(tooltip, id)
 	local st = Tip.stat
 	st.calls = st.calls + 1
@@ -404,7 +427,7 @@ local function decorate(tooltip, id)
 	if opt.when == "shift" and not IsShiftKeyDown() then return skipped("Einstellung: nur mit Umschalttaste") end
 	if not anyLineOn(opt) then return skipped("alle Zeilen ausgeschaltet") end
 	if opt.onlyTracked and not (FB:FindAnalyse(id) or FB.Trades:Has(id)) then return skipped("nur Gegenstände der Liste") end
-	local rows = Tip:Build(id, opt.stack and stackWanted(opt))
+	local rows = cachedRows(id, opt.stack and stackWanted(opt) or false)
 	if #rows == 0 then return skipped("keine Daten zum Gegenstand") end
 	tooltip:AddLine(" ")
 	for _, row in ipairs(rows) do
@@ -433,7 +456,7 @@ local modern = TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall 
 if modern then
 	Tip.stat.hook = "TooltipDataProcessor"
 	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
-		if tooltip.IsForbidden and tooltip:IsForbidden() then return end
+		if not isTooltip(tooltip) then return end
 		FB.Call("Tooltip", decorate, tooltip, idOf(tooltip, data))
 	end)
 else
@@ -446,9 +469,20 @@ else
 	end
 end
 
--- Umschalttaste gedrückt/losgelassen: offenen Tooltip neu aufbauen (Stapelpreis, „nur mit Umschalttaste“)
-FB:On("MODIFIER_STATE_CHANGED", function()
+-- Umschalttaste gedrückt/losgelassen: offenen Tooltip neu aufbauen (Stapelpreis, „nur mit Umschalttaste“).
+-- Seit 1.12.2 nur bei Gegenstands-Tooltips und nie im Kampf: ein Neuaufbau aus dem Addon heraus läuft „verunreinigt“
+-- (Taint); bei Zauber-/Einheiten-Tooltips stolpert das Spiel dann über geschützte Werte („secret boolean“).
+FB:On("MODIFIER_STATE_CHANGED", function(key)
 	local opt = FB.opt and FB.opt.tooltip
 	if not opt or opt.when == "never" then return end
-	if GameTooltip and GameTooltip:IsShown() and GameTooltip.RefreshData then pcall(GameTooltip.RefreshData, GameTooltip) end
+	if not (opt.when == "shift" or opt.stack) then return end
+	if type(key) == "string" and not (key:find("SHIFT") or key:find("ALT")) then return end
+	if InCombatLockdown and InCombatLockdown() then return end
+	local tip = GameTooltip
+	if not (tip and tip:IsShown() and tip.RefreshData and tip.GetItem) then return end
+	if tip.IsForbidden and tip:IsForbidden() then return end
+	local ok, _, link = pcall(tip.GetItem, tip)
+	if not ok or type(link) ~= "string" then return end
+	cache.at = -10
+	pcall(tip.RefreshData, tip)
 end)

@@ -1,5 +1,9 @@
 # Kaboom Capital Lite – Änderungen
 
+## 1.1.3
+
+- Gleiche Tooltip-Verbesserungen wie Kaboom Capital 1.12.2
+
 ## 1.1.2
 
 - Liest jetzt wirklich den gemeinsamen Speicher und damit den ganzen Verlauf von Capital (Trend im Tooltip, Graph)

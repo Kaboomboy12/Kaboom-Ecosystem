@@ -1,5 +1,11 @@
 # Kaboom Capital – Änderungen
 
+## 1.12.2
+
+- Tooltip: Umschalt-/Alt-Taste baut nur noch Gegenstands-Tooltips neu und nie im Kampf (verhinderte Fehler bei Zauber-Tooltips)
+- Tooltip rechnet beim Draufhalten nicht mehr mehrmals pro Sekunde alles neu
+- Diagramm im Tooltip stürzt bei besonderen Tooltips nicht mehr ab
+
 ## 1.12.1
 
 - Umzug in den gemeinsamen Speicher fand nicht statt (Kit wurde nicht erkannt); jetzt klappt das Teilen mit Capital Lite
