@@ -1,5 +1,9 @@
 # Kaboom Capital – Änderungen
 
+## 1.10.1
+
+- AH-Vorschau: Knopf Linie/Balken sitzt jetzt oben neben dem X und verdeckt „In Capital“ nicht mehr
+
 ## 1.10.0
 
 - AH-Vorschau: Knopf „Balken“/„Linie“ schaltet die Darstellung um (wird gemerkt)
