@@ -1,4 +1,4 @@
--- Kaboom Abenteuerrucksack: Vorschläge (übliche Raid-Verbrauchsgüter in Classic).
+-- Kaboom Abenteurerrucksack: Vorschläge (übliche Raid-Verbrauchsgüter in Classic).
 -- Nur Gegenstandsnummern: Namen und Bilder kommen aus dem Spiel (deutscher Client = deutsche Namen).
 -- step = Schritt für Plus/Minus: Zahl oder "stack" (ganzer Stapel, z. B. Essen 20, Munition 200).
 local Kit = KaboomKit

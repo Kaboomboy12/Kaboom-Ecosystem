@@ -1,5 +1,10 @@
 # Kaboom Looter – Änderungen
 
+## 0.5.1
+
+- In der AddOn-Liste nur noch unter Kaboom Kit eingerückt (Capital/Lite sind keine Lade-Abhängigkeit mehr, Preise kommen wie bisher)
+- Englischer und deutscher Name in der AddOn-Liste (deutsches Spiel zeigt den deutschen)
+
 ## 0.5.0
 
 - Fenster lässt sich kleiner ziehen (bis 170×110): Knöpfe schrumpfen mit, Zeilen, die nicht mehr passen, werden ausgeblendet

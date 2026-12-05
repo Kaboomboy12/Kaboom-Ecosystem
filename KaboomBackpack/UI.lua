@@ -1,4 +1,4 @@
--- Kaboom Abenteuerrucksack: Fenster im echten WoW-Rahmen (W.GameFrame), zwei Seiten:
+-- Kaboom Abenteurerrucksack: Fenster im echten WoW-Rahmen (W.GameFrame), zwei Seiten:
 -- „Packliste“ (Liste mit Plus/Minus, Taschen/Bank/Fehlt, Knopf „Aus der Bank holen“) und
 -- „Einkaufen“ (am AH: was fehlt bzw. die Zutaten, Preise, Kauf-Knopf mit einem Klick pro Kauf).
 local Kit = KaboomKit
@@ -544,7 +544,7 @@ local function build()
 	local s = B.db.window
 	local f = W.GameFrame({
 		name = "KaboomBackpackFrame",
-		title = "Kaboom Abenteuerrucksack",
+		title = "Kaboom Abenteurerrucksack",
 		icon = "Interface\\Icons\\INV_Misc_Bag_08",
 		w = s.w or WIN_W, h = s.h or WIN_H,
 		onClose = function() B:Toggle(false) end,

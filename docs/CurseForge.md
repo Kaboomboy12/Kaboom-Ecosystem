@@ -12,7 +12,7 @@
 | KaboomBackpack | KaboomKit | KaboomCapital oder KaboomCapitalLite (Preise) |
 | KaboomCapitalLite | KaboomKit | – (nicht zusammen mit KaboomCapital nötig; dann bleibt Lite aus) |
 
-- In der .toc: Pflicht unter `## Dependencies:`, empfohlen unter `## OptionalDeps:`; in `## Notes` steht „Benötigt: Kaboom Kit.“
+- In der .toc: Pflicht unter `## Dependencies:`, empfohlen **nicht** in der .toc (sonst rückt die AddOn-Liste das Addon darunter ein), nur in pkgmeta (`optional-dependencies`) und der Beschreibung; Titel/Notes englisch, `-deDE` deutsch; in `## Notes` steht „Benötigt: Kaboom Kit.“
 - Fehlt KaboomKit ganz, lädt WoW das Addon nicht und zeigt es in der Addon-Liste als „Abhängigkeit fehlt“ (WoW führt dann keinen Code aus, eine Chatmeldung ist nicht möglich).
 - Ist KaboomKit zu alt (`Kit.API` zu klein), schreibt das Addon eine Chatmeldung und bleibt aus, statt Fehler zu werfen.
 - Beschreibungstexte je Addon mit „Benötigt“/„Empfohlen“: `docs/curseforge/<Addon>.md`.

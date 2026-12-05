@@ -1,5 +1,10 @@
 # Kaboom Professions – Änderungen
 
+## 0.3.2
+
+- In der AddOn-Liste nur noch unter Kaboom Kit eingerückt (Capital/Lite sind keine Lade-Abhängigkeit mehr, Preise kommen wie bisher)
+- Englischer und deutscher Name in der AddOn-Liste (deutsches Spiel zeigt den deutschen)
+
 ## 0.3.1
 
 - Schon laufende Cooldowns werden beim Einloggen erkannt (auch Engagiertes Studium und Legionit, ohne sie vorher benutzen zu müssen)
