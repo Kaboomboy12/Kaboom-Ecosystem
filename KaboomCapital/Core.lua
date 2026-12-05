@@ -21,11 +21,11 @@ FB.VERSION = (readMeta and readMeta(addonName, "Version")) or "?"
 ---------------------------------------------------------------------------
 local LINE_TABLE = {
 	{ "kurs", "Kurs jetzt" }, { "avg7", "Ø 7 Tage" }, { "avg30", "Ø 30 Tage" },
-	{ "range7", "Tief / Hoch 7 Tage" }, { "stock", "Bestand" }, { "cheap", "Billigste Zeit" },
+	{ "range7", "Tief / Hoch 7 Tage" }, { "stock", "Bestand im AH" }, { "cheap", "Billigste Zeit" },
 	{ "age", "Stand der Daten" }, { "wish", "Deine Preiswarnung" }, { "tags", "Tags" },
 	{ "ekavg", "Ø Einkauf" }, { "vkavg", "Ø Verkauf" }, { "ekqty", "Insgesamt eingekauft" },
 	{ "vkqty", "Insgesamt verkauft" }, { "profit", "Gewinn je Stück" },
-	{ "vendor", "Händlerpreis", true }, { "overvendor", "Mehr als beim Händler", true },
+	{ "vendor", "Händlerpreis", true }, { "overvendor", "Händler · AH mit Empfehlung", true },
 	{ "trend", "Trend 14 Tage (Mini-Graph)", true }, { "inv", "Dein Bestand je Charakter", true },
 	{ "worth", "Wert deines Bestands", true }, { "breakeven", "Deine Kosten / Gewinnschwelle", true },
 	{ "usedin", "Verwendet in (deine Rezepte)", true },
