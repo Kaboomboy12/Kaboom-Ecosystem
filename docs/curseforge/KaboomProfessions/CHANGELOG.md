@@ -1,5 +1,11 @@
 # Kaboom Professions – Änderungen
 
+## 0.3.9
+
+- Cooldown-Liste öffnet als Seite im Berufebuch (wie die anderen Reiter), Taschenuhr liegt in derselben Ebene wie das Buch
+- Hinweis „bereit“ ist jetzt nur der Tooltip des Werkzeugs (z. B. Salzstreuer) mit Charakter, leuchtet, bis man draufklickt
+- Salzstreuer zeigt Raffiniertes Tiefsteinsalz; Eisen zu Gold und Mithril zu Echtsilber dazu
+
 ## 0.3.8
 
 - Taschenuhr so groß wie die anderen Reiter, mit Symbolrahmen statt altem Zauberbuch-Etikett
