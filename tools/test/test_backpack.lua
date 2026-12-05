@@ -218,6 +218,12 @@ B:Import("Kaboom Rucksack: X\n13446 x5\n", "merge")
 print("Mindestens", B:Entry(13446).want)
 print("leer", B:Import("hallo", "new"))
 B:Share("export") B:Share("import")
+-- Papierkorb
+local n0 = #B:Lists()
+B:NewList("Weg") B:Add(13446, 3) B:DeleteList(B.db.cur)
+print("Papierkorb", #B.db.trash, #B:Lists() == n0)
+B:Restore(B.db.trash[1])
+print("zurück", B:List().name, #B:List().items, #B.db.trash)
 print("Chat:") for _, c in ipairs(M.chat or {}) do print(" ", c) end
 print("errors", #(KaboomKitDB.errors or {}))
 for _, e in ipairs(KaboomKitDB.errors or {}) do print(e.where, e.msg) end
