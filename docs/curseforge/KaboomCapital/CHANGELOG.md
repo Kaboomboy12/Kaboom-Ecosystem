@@ -1,5 +1,11 @@
 # Kaboom Capital – Änderungen
 
+## 1.7.1
+
+- Tooltip: AH-Namen in Farbe (Horde rot, Allianz blau, Neutral gelb)
+- Tooltip: „Bestand“ heißt jetzt „Bestand AH“
+- Tooltip: Händler- und AH-Preis (nach Gebühr) nebeneinander, darunter die Empfehlung („Lieber ins AH: … mehr“)
+
 ## 1.7.0
 
 - Portfolio-Diagramm: Gelb = Gesamtwert (Gold plus Waren), Blau = davon Gold; der Abstand ist der Wert der Waren. Die alte blaue Linie „nur Preise“ entfällt (sie lief immer auf den heutigen Wert zu)

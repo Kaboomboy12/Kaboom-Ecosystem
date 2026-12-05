@@ -19,12 +19,12 @@ for key, text in pairs({
 	avg7 = "Ø 7 Tage",
 	avg30 = "Ø 30 Tage",
 	range7 = "Tief / Hoch 7 Tage",
-	stock = "Bestand",
+	stock = "Bestand AH",
 	cheap = "Billigste Zeit",
 	age = "Stand",
 	wish = "Preiswarnung",
 	vendor = "Händler",
-	overvendor = "AH statt Händler",
+	overvendor = "Händler · AH",
 	trend = "Trend 14 Tage",
 	inv = "Dein Bestand",
 	worth = "Wert",
@@ -56,9 +56,12 @@ local function signedGold(copper)
 	return (copper >= 0 and GREEN .. "+" or RED .. "-") .. FB.MoneyPlain(math.abs(copper)) .. "|r"
 end
 local function vendorSell(id) return select(11, FB.GetItemInfo(id)) end
+-- AH-Namen in Spielfarben (seit 1.7.1): Horde rot, Allianz blau, Neutral wie der Ruf „Neutral“ (gelb)
+local HOUSE_COLORS = { Horde = "|cffff3b3b", Alliance = "|cff4f9cff", neutral = "|cffe6b300" }
 local function houseName(house)
-	if house == "neutral" then return "Neutral" end
-	return select(2, UnitFactionGroup("player")) or "Fraktion"
+	if house == "neutral" then return HOUSE_COLORS.neutral .. "Neutral|r" end
+	local key, name = UnitFactionGroup("player")
+	return (HOUSE_COLORS[key or ""] or GREY) .. (name or "Fraktion") .. "|r"
 end
 
 ---------------------------------------------------------------------------
@@ -71,7 +74,7 @@ producers.kurs = function(c)
 	if not c.price then return nil end
 	local text = c.per(c.price)
 	if c.otherPrice then
-		text = text .. " " .. GREY .. houseName(c.house) .. "|r   " .. c.per(c.otherPrice) .. " " .. GREY .. houseName(c.other) .. "|r"
+		text = text .. " " .. houseName(c.house) .. "   " .. c.per(c.otherPrice) .. " " .. houseName(c.other)
 	end
 	return text
 end
@@ -101,16 +104,30 @@ producers.wish = function(c)
 	local wish = c.entry and c.entry.wish
 	if wish and wish > 0 then return c.per(wish) end
 end
+-- Händler und AH nebeneinander, die Schlussfolgerung darunter (seit 1.7.1)
+local function lineOn(key)
+	for _, l in ipairs(FB.opt.tooltip.lines or {}) do if l.key == key then return l.on end end
+end
 producers.vendor = function(c)
 	local sell = vendorSell(c.id)
-	if sell and sell > 0 then return c.per(sell) end
+	if not (sell and sell > 0) then return nil end
+	if c.price and lineOn("overvendor") then return nil end -- steht schon in „Händler · AH“
+	return c.per(sell)
 end
 producers.overvendor = function(c)
 	local sell = vendorSell(c.id)
 	if not (c.price and sell and sell > 0) then return nil end
-	local diff = c.price * AH_CUT - sell
-	local hint = diff >= 0 and "lieber ins AH" or "lieber zum Händler"
-	return signedGold(diff * c.mult) .. "  " .. GREY .. hint .. "|r"
+	local net = c.price * AH_CUT
+	local diff = net - sell
+	c.add({ key = "overvendor", label = FB.TOOLTIP_LABELS.overvendor,
+		value = c.per(sell) .. GREY .. "   ·   |r" .. c.per(net) .. " " .. GREY .. "(nach Gebühr)|r" })
+	local text
+	if diff >= 0 then
+		text = GREEN .. "Lieber ins AH: " .. FB.MoneyPlain(diff * c.mult) .. " mehr|r"
+	else
+		text = RED .. "Lieber zum Händler: " .. FB.MoneyPlain(-diff * c.mult) .. " mehr|r"
+	end
+	c.add({ key = "overvendor", sub = true, label = "", value = text })
 end
 producers.trend = function(c)
 	local days = History:Daily(c.id, 14, c.house)
