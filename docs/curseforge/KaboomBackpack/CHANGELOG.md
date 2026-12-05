@@ -1,5 +1,9 @@
 # Kaboom Abenteurerrucksack – Änderungen
 
+## 0.7.4
+
+- „Immer behalten“ ist jetzt eine Grundeinstellung für alle Rucksäcke: Zahnrad → „Immer behalten (alle Rucksäcke)“, dort Gegenstände mit Menge eintragen (z. B. 5 Ankhs, 20 Gewichtssteine). Die Spalte „Behalten“ in der Liste zeigt und ändert denselben Wert
+
 ## 0.7.3
 
 - Öffnet sich an der Bank jetzt immer von selbst (abschaltbar im Zahnrad), auch wenn nichts zu holen ist; erkennt auch die neue Bank des Spiels

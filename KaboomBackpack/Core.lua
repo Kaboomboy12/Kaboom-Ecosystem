@@ -185,12 +185,11 @@ function B:Change(id, dir, times)
 	e.want = math.max(0, v)
 	self:Fire("CHANGED")
 end
+-- „Immer behalten“ gilt seit 0.7.4 für alle Rucksäcke gleich (db.keep[itemID] = Menge)
+function B:Keep(id) return (self.db and self.db.keep[id]) or 0 end
 function B:SetKeep(id, n)
-	local e = self:Entry(id)
-	if e then
-		n = math.max(0, math.floor(tonumber(n) or 0))
-		e.keep = n > 0 and n or nil
-	end
+	n = math.max(0, math.floor(tonumber(n) or 0))
+	self.db.keep[id] = n > 0 and n or nil
 	self:Fire("CHANGED")
 end
 function B:SetWant(id, n)
@@ -300,7 +299,7 @@ function B:Status(e)
 	s.missing = math.max(0, e.want - s.bags - s.post)
 	s.fromBank = math.min(s.missing, s.bank)
 	s.short = s.missing - s.fromBank -- fehlt auch nach der Bank noch
-	s.keep = e.keep or 0 -- „Immer behalten“ (seit 0.7.0): bleibt beim Einlagern in den Taschen
+	s.keep = self:Keep(e.id) -- „Immer behalten“ (seit 0.7.0): bleibt beim Einlagern in den Taschen
 	return s
 end
 function B:Statuses()
@@ -615,6 +614,12 @@ B:On("ADDON_LOADED", function(name)
 	db.learned = db.learned or {}     -- [itemID] = time(): eigene Vorschläge („Oft mitgenommen“)
 	db.window = db.window or {}
 	db.minimap = db.minimap or {}
+	db.keep = db.keep or {}           -- [itemID] = Menge, die beim Einlagern immer in den Taschen bleibt (alle Rucksäcke, seit 0.7.4)
+	for _, l in ipairs(db.lists) do   -- alte Werte je Liste (0.7.0–0.7.3) übernehmen
+		for _, e in ipairs(l.items or {}) do
+			if e.keep then db.keep[e.id] = math.max(db.keep[e.id] or 0, e.keep) e.keep = nil end
+		end
+	end
 	db.trash = db.trash or {}         -- gelöschte Rucksäcke { list, at }, höchstens 10 (seit 0.7.1)
 	-- Sicherung beim Einloggen (seit 0.7.1): Stand aller Rucksäcke, wie sie gespeichert waren
 	local hasItems = false
