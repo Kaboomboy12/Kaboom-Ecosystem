@@ -1,5 +1,11 @@
 # Kaboom Abenteurerrucksack – Änderungen
 
+## 0.7.1
+
+- Behoben: Zeilen ohne Namen und Zahlen (es war eine halbe, ältere Datei ausgeliefert)
+- „Jetzt sichern“ im Zahnrad-Menü (lädt die Oberfläche neu, dann ist alles gespeichert)
+- Gelöschte Rucksäcke zurückholen (die letzten 10) und „Stand vom letzten Einloggen zurückholen“ im Rucksack-Menü
+
 ## 0.7.0
 
 - An der Bank: Knopf „In die Bank legen“ lagert die Sachen der Liste wieder ein

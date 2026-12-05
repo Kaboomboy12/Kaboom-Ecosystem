@@ -66,6 +66,12 @@ function B:ListMenu(anchor)
 	entries[#entries + 1] = { text = "Diese Liste umbenennen", onClick = function() B:AskListName("rename") end }
 	entries[#entries + 1] = { text = "Rucksack-Motiv wählen  >", onClick = function() C_Timer.After(0, function() B:BagMenu(anchor) end) end }
 	entries[#entries + 1] = { text = "Diese Liste kopieren", onClick = function() B:CopyList() end }
+	if #(self.db.trash or {}) > 0 then
+		entries[#entries + 1] = { text = "Gelöschte zurückholen  >", onClick = function() C_Timer.After(0, function() B:TrashMenu(anchor) end) end }
+	end
+	if self.db.snapshot then
+		entries[#entries + 1] = { text = "Stand vom letzten Einloggen zurückholen", onClick = function() B:RestoreSnapshot() end }
+	end
 	entries[#entries + 1] = { text = "Exportieren (Text zum Weitergeben)", onClick = function() B:Share("export") end }
 	entries[#entries + 1] = { text = "Importieren (Vorgabe einfügen)", onClick = function() B:Share("import") end }
 	entries[#entries + 1] = { text = RED .. "Diese Liste löschen …|r", onClick = function()
@@ -133,6 +139,7 @@ function B:OptionsMenu(anchor)
 		{ text = "Am Auktionshaus von selbst öffnen", checked = o.autoAH, onClick = function() o.autoAH = not o.autoAH end },
 		{ text = "Knopf an der Minikarte", checked = o.button and true or false, onClick = function() self:SetButton(not o.button) end },
 		{ text = "Kurze Hilfe im Chat", onClick = function() self:Help() end },
+		{ text = YELLOW .. "Jetzt sichern|r (lädt die Oberfläche neu)", onClick = function() ReloadUI() end },
 	})
 end
 
@@ -149,6 +156,18 @@ function B:EntryMenu(anchor, id)
 	end }
 	entries[#entries + 1] = { text = RED .. "Von der Liste nehmen|r", onClick = function() self:Remove(id) end }
 	W.Menu(anchor, entries, true)
+end
+
+function B:TrashMenu(anchor)
+	local entries = { { text = "Gelöschte Rucksäcke:", disabled = true } }
+	for _, t in ipairs(self.db.trash) do
+		local l = t.list or {}
+		entries[#entries + 1] = {
+			text = (l.name or "?") .. GREY .. "  (" .. #(l.items or {}) .. " Sachen, " .. date("%d.%m. %H:%M", t.at or 0) .. ")|r",
+			onClick = function() B:Restore(t) end,
+		}
+	end
+	W.Menu(anchor, entries)
 end
 
 -- „Immer behalten“ (seit 0.7.0): so viele bleiben beim Einlagern in den Taschen
@@ -205,7 +224,7 @@ local function packTooltip(row)
 	GameTooltip:AddLine(" ")
 	GameTooltip:AddDoubleLine("Mitnehmen", Kit.Num(s.want), 1, 0.82, 0, 1, 1, 1)
 	GameTooltip:AddDoubleLine("In den Taschen", Kit.Num(s.bags), 0.8, 0.8, 0.8, 1, 1, 1)
-	if s.keep > 0 then GameTooltip:AddDoubleLine("Immer behalten", Kit.Num(s.keep), 0.8, 0.8, 0.8, 1, 0.82, 0) end
+	if (s.keep or 0) > 0 then GameTooltip:AddDoubleLine("Immer behalten", Kit.Num(s.keep), 0.8, 0.8, 0.8, 1, 0.82, 0) end
 	if s.post > 0 then GameTooltip:AddDoubleLine("Gekauft, in der Post", Kit.Num(s.post), 0.5, 0.75, 1, 1, 1, 1) end
 	if B:BankKnown() then
 		GameTooltip:AddDoubleLine("In der Bank", Kit.Num(s.bank), 0.8, 0.8, 0.8, 1, 1, 1)
@@ -314,7 +333,7 @@ local function fillPackRow(r, s)
 	r.head:Hide()
 	r.headInfo:Hide()
 	r.icon:SetTexture(Kit.ItemIcon(s.id) or W.QUESTION)
-	r.name:SetText(Kit.ColoredName(s.id) .. (s.keep > 0 and (GREY .. "  · behält " .. s.keep .. "|r") or ""))
+	r.name:SetText(Kit.ColoredName(s.id) .. ((s.keep or 0) > 0 and (GREY .. "  · behält " .. s.keep .. "|r") or ""))
 	if not r.want:HasFocus() then r.want:SetText(tostring(s.want)) end
 	r.bags:SetText((s.bags > 0 and Kit.Num(s.bags) or (GREY .. "0|r")) .. (s.post > 0 and (" " .. BLUE .. "+" .. s.post .. "|r") or ""))
 	if not B:BankKnown() then

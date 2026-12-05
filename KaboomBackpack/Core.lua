@@ -118,7 +118,11 @@ end
 function B:DeleteList(i)
 	local lists = self.db.lists
 	if not lists[i] then return end
-	table.remove(lists, i)
+	local gone = table.remove(lists, i)
+	-- Papierkorb (seit 0.7.1): gelöschte Rucksäcke lassen sich zurückholen
+	local trash = self.db.trash
+	table.insert(trash, 1, { list = gone, at = time() })
+	for k = #trash, 11, -1 do trash[k] = nil end
 	if #lists == 0 then lists[1] = { name = "Raid", items = {} } end
 	if self.db.cur > #lists then self.db.cur = #lists end
 	self:Fire("CHANGED")
@@ -611,6 +615,11 @@ B:On("ADDON_LOADED", function(name)
 	db.learned = db.learned or {}     -- [itemID] = time(): eigene Vorschläge („Oft mitgenommen“)
 	db.window = db.window or {}
 	db.minimap = db.minimap or {}
+	db.trash = db.trash or {}         -- gelöschte Rucksäcke { list, at }, höchstens 10 (seit 0.7.1)
+	-- Sicherung beim Einloggen (seit 0.7.1): Stand aller Rucksäcke, wie sie gespeichert waren
+	local hasItems = false
+	for _, l in ipairs(db.lists) do if #l.items > 0 then hasItems = true end end
+	if hasItems then db.snapshot = { lists = B.Copy(db.lists), at = time() } end
 	B.db, B.opt = db, db.opt
 	B:MakeButton()
 	B:Fire("LOADED")
@@ -777,4 +786,41 @@ function B:Import(text, mode)
 		self.Print("Rucksack „%s“ importiert: %d Sachen.", list.name, added)
 	end
 	return true
+end
+
+---------------------------------------------------------------------------
+-- Sichern und Zurückholen (seit 0.7.1)
+-- Das Spiel schreibt gespeicherte Daten erst beim Neuladen der Oberfläche oder beim Ausloggen auf die Platte.
+---------------------------------------------------------------------------
+function B.Copy(t)
+	if type(t) ~= "table" then return t end
+	local out = {}
+	for k, v in pairs(t) do out[k] = B.Copy(v) end
+	return out
+end
+function B:Restore(entry)
+	if not (entry and entry.list) then return end
+	local l = B.Copy(entry.list)
+	local lists = self.db.lists
+	-- einzige leere Standardliste ersetzen, sonst anhängen
+	if #lists == 1 and #lists[1].items == 0 and lists[1].name == "Raid" then lists[1] = l else lists[#lists + 1] = l end
+	for i, x in ipairs(lists) do if x == l then self.db.cur = i end end
+	for k, t in ipairs(self.db.trash) do if t == entry then table.remove(self.db.trash, k) break end end
+	self.Print("Rucksack „%s“ ist wieder da (%d Sachen).", l.name or "?", #(l.items or {}))
+	self:Fire("CHANGED")
+end
+function B:RestoreSnapshot()
+	local snap = self.db.snapshot
+	if not snap then return end
+	local have = {}
+	for _, l in ipairs(self.db.lists) do have[l.name] = true end
+	local n = 0
+	for _, l in ipairs(snap.lists) do
+		if not have[l.name] then
+			self.db.lists[#self.db.lists + 1] = B.Copy(l)
+			n = n + 1
+		end
+	end
+	self.Print(n > 0 and ("%d Rucksäcke vom letzten Einloggen zurückgeholt.") or "Alle Rucksäcke vom letzten Einloggen sind schon da.", n)
+	self:Fire("CHANGED")
 end
