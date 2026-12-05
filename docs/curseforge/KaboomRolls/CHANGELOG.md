@@ -1,5 +1,10 @@
 # Kaboom Greed/Need Observer – Änderungen
 
+## 0.7.4
+
+- Geschützte Werte bei neuer Beute werden übersprungen
+- Merkliste für doppelte Chatzeilen wächst nicht mehr endlos
+
 ## 0.7.3
 
 - In der AddOn-Liste unter Kaboom Kit eingerückt
