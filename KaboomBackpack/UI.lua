@@ -6,7 +6,7 @@ if not (type(Kit) == "table" and Kit.addons and Kit.addons.KaboomBackpack) then 
 local B = Kit.addons.KaboomBackpack
 local W = Kit.W
 
-local WIN_W, WIN_H, ROW_H = 540, 500, 24
+local WIN_W, WIN_H, ROW_H = 580, 500, 24
 local ui = { page = "pack" }
 
 local READY = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t"
@@ -139,7 +139,6 @@ function B:OptionsMenu(anchor)
 		{ text = "Am Auktionshaus von selbst öffnen", checked = o.autoAH, onClick = function() o.autoAH = not o.autoAH end },
 		{ text = "Knopf an der Minikarte", checked = o.button and true or false, onClick = function() self:SetButton(not o.button) end },
 		{ text = "Kurze Hilfe im Chat", onClick = function() self:Help() end },
-		{ text = YELLOW .. "Jetzt sichern|r (lädt die Oberfläche neu)", onClick = function() ReloadUI() end },
 	})
 end
 
@@ -199,14 +198,14 @@ function B:Help()
 	self.Print("2. Mit + und − die Menge einstellen: Essen, Munition usw. in ganzen Stapeln, Tränke einzeln (Umschalt = 5 Schritte). Oder die Zahl direkt eintippen.")
 	self.Print("3. An der Bank: „Aus der Bank holen“ – alles, was fehlt, kommt in die Taschen.")
 	self.Print("4. Am Auktionshaus, Seite „Einkaufen“: der Rucksack sucht selbst das günstigste Angebot. Jeder Klick auf „Kaufen“ kauft eine Sache. Gekauftes kommt wie immer per Post.")
-	self.Print("5. Nach dem Raid an der Bank: „In die Bank legen“ lagert die Sachen der Liste wieder ein. Rechtsklick auf eine Zeile → „Immer behalten“, z. B. 5 Ankhs bleiben in der Tasche.")
+	self.Print("5. Nach dem Raid an der Bank: „In die Bank legen“ lagert die Sachen der Liste wieder ein. Spalte „Behalten“ anklicken, z. B. 5 Ankhs bleiben in der Tasche.")
 	self.Print("„Zutaten kaufen“ nutzt Rezepte, die der Rucksack beim Öffnen deines Berufefensters gelernt hat.")
 end
 
 ---------------------------------------------------------------------------
 -- Zeilen der Packliste
 ---------------------------------------------------------------------------
-local COLS = { miss = 46, bank = 46, bags = 58 }
+local COLS = { keep = 50, miss = 46, bank = 46, bags = 58 }
 local LIST_SCROLL_W = 14 -- Breite der Bildlaufleiste in W.List (KaboomKit/Widgets.lua SCROLL_W)
 
 local function packTooltip(row)
@@ -267,8 +266,17 @@ local function makePackRow(list)
 	r.del = iconButton(r, "Interface\\Buttons\\UI-StopButton", "Von der Liste nehmen", 14)
 	r.del:SetPoint("RIGHT", -2, 0)
 	r.del:SetScript("OnClick", function() if r.item then B:Remove(r.item.id) end end)
+	-- Spalte „Behalten“ (seit 0.7.2): Zahl bzw. „–“, Klick öffnet die Auswahl
+	r.keep = CreateFrame("Button", nil, r)
+	r.keep:SetSize(COLS.keep, ROW_H - 4)
+	r.keep:SetPoint("RIGHT", r.del, "LEFT", -4, 0)
+	r.keep:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+	r.keep.text = label(r.keep, "", "GameFontHighlightSmall", "CENTER")
+	r.keep.text:SetAllPoints()
+	r.keep:SetScript("OnClick", function(self) if r.item then B:KeepMenu(self, r.item.id) end end)
+	W.Tip(r.keep, "Immer behalten", "So viele bleiben beim „In die Bank legen“ in deinen Taschen (z. B. 5 Ankhs). Klick: Menge wählen.")
 	r.miss = label(r, "", "GameFontHighlight", "CENTER")
-	r.miss:SetPoint("RIGHT", r.del, "LEFT", -4, 0)
+	r.miss:SetPoint("RIGHT", r.keep, "LEFT", 0, 0)
 	r.miss:SetWidth(COLS.miss)
 	r.bank = label(r, "", "GameFontHighlightSmall", "CENTER")
 	r.bank:SetPoint("RIGHT", r.miss, "LEFT", 0, 0)
@@ -315,7 +323,7 @@ local function makePackRow(list)
 	r.head:SetPoint("LEFT", 6, 0)
 	r.headInfo = label(r, "", "GameFontHighlightSmall", "RIGHT")
 	r.headInfo:SetPoint("RIGHT", -8, 0)
-	r.parts = { r.icon, r.del, r.miss, r.bank, r.bags, r.plus, r.want, r.minus, r.name }
+	r.parts = { r.icon, r.del, r.keep, r.miss, r.bank, r.bags, r.plus, r.want, r.minus, r.name }
 	return r
 end
 local function fillHead(r, h)
@@ -333,7 +341,8 @@ local function fillPackRow(r, s)
 	r.head:Hide()
 	r.headInfo:Hide()
 	r.icon:SetTexture(Kit.ItemIcon(s.id) or W.QUESTION)
-	r.name:SetText(Kit.ColoredName(s.id) .. ((s.keep or 0) > 0 and (GREY .. "  · behält " .. s.keep .. "|r") or ""))
+	r.name:SetText(Kit.ColoredName(s.id))
+	r.keep.text:SetText((s.keep or 0) > 0 and (YELLOW .. Kit.Num(s.keep) .. "|r") or (GREY .. "–|r"))
 	if not r.want:HasFocus() then r.want:SetText(tostring(s.want)) end
 	r.bags:SetText((s.bags > 0 and Kit.Num(s.bags) or (GREY .. "0|r")) .. (s.post > 0 and (" " .. BLUE .. "+" .. s.post .. "|r") or ""))
 	if not B:BankKnown() then
@@ -519,7 +528,8 @@ local function buildPack(page)
 	list:SetPoint("TOPLEFT", 4, -52)
 	list:SetPoint("BOTTOMRIGHT", -4, 36)
 	header(page, list, {
-		{ "Fehlt", COLS.miss, 2 + 14 + 4 }, -- rechts davon der Entfernen-Knopf
+		{ "Behalten", COLS.keep, 2 + 14 + 4 }, -- rechts davon der Entfernen-Knopf
+		{ "Fehlt", COLS.miss, 0 },
 		{ "Bank", COLS.bank, 0 },
 		{ "Dabei", COLS.bags, 0 },
 		{ "Mitnehmen", 20 + 2 + 40 + 2 + 20, 4 }, -- −, Zahl, +
@@ -621,7 +631,7 @@ local function build()
 		name = "KaboomBackpackFrame",
 		title = "Kaboom Abenteurerrucksack",
 		icon = "Interface\\Icons\\INV_Misc_Bag_08",
-		w = s.w or WIN_W, h = s.h or WIN_H,
+		w = math.max(s.w or WIN_W, 520), h = s.h or WIN_H,
 		onClose = function() B:Toggle(false) end,
 	})
 	f:SetPoint(s.point or "CENTER", UIParent, s.point or "CENTER", s.x or 0, s.y or 40)
@@ -684,7 +694,7 @@ local function build()
 	buildShop(shop)
 	ui.shop = shop
 
-	W.SizeGrip(f, 470, 340, 900, 900, function(_, w, h)
+	W.SizeGrip(f, 520, 340, 900, 900, function(_, w, h)
 		B.db.window.w, B.db.window.h = math.floor(w + 0.5), math.floor(h + 0.5)
 		savePos(f)
 		B:Refresh()
