@@ -20,7 +20,7 @@ _G.KaboomBackpack = B
 
 local OPT_DEFAULTS = {
 	button = true,    -- Knopf an der Minikarte
-	autoBank = true,  -- an der Bank von selbst öffnen, wenn dort etwas für die Liste liegt
+	autoBank = true,  -- an der Bank von selbst öffnen (seit 0.7.3 immer, nicht nur wenn etwas zu holen ist)
 	autoAH = true,    -- am AH von selbst öffnen (Seite Einkaufen), wenn etwas fehlt
 	mode = "ready",   -- Einkaufen: "ready" = fertige Sachen, "mats" = Zutaten zum Herstellen
 }
