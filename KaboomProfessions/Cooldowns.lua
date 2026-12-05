@@ -42,6 +42,12 @@ local D -- = P.db.cd
 -- Hilfen
 ---------------------------------------------------------------------------
 local function secret(v) return issecretvalue and issecretvalue(v) end
+-- Rahmen, die ein Addon anfassen darf (geschützte/verbotene Spielfenster werfen sonst Fehler, seit 0.3.4)
+local function usable(f)
+	if type(f) ~= "table" or type(f.IsForbidden) ~= "function" then return false end
+	local ok, forbidden = pcall(f.IsForbidden, f)
+	return ok and not forbidden
+end
 
 local function spellName(id)
 	if C_Spell and C_Spell.GetSpellName then
@@ -754,7 +760,7 @@ end
 
 -- Ist f ein Reiter rechts am Buch? (Knopf, sichtbar, 20–70 px, links am rechten Buchrand)
 local function isSideTab(f, bl, br, bt, bb)
-	if f == tab or f == pane or not f:IsVisible() then return false end
+	if not usable(f) or f == tab or f == pane or not f:IsVisible() then return false end
 	if not (f:IsObjectType("Button") or f:IsObjectType("CheckButton")) then return false end
 	local l, r, t, b = rect(f)
 	if not l then return false end
@@ -772,7 +778,7 @@ local function sideTabs(book)
 	local seen = {}
 	local function walk(fr, depth)
 		for _, ch in ipairs({ fr:GetChildren() }) do
-			if ch ~= tab and ch ~= pane and ch:IsShown() then
+			if usable(ch) and ch ~= tab and ch ~= pane and ch:IsShown() then
 				if not seen[ch] and isSideTab(ch, bl, br, bt, bb) then seen[ch] = true out[#out + 1] = ch end
 				if depth < 4 then walk(ch, depth + 1) end
 			end
@@ -784,7 +790,7 @@ local function sideTabs(book)
 		local n = 0
 		while f and n < 20000 do
 			n = n + 1
-			if not seen[f] and f.IsVisible and f:IsVisible() and isSideTab(f, bl, br, bt, bb) then seen[f] = true out[#out + 1] = f end
+			if not seen[f] and isSideTab(f, bl, br, bt, bb) then seen[f] = true out[#out + 1] = f end
 			f = EnumerateFrames(f)
 		end
 	end
@@ -926,8 +932,10 @@ local function hookBook(book)
 end
 -- Sieht ein Fenster wie das Berufebuch aus? (Name oder Titel „Berufe“, seit 0.3.3)
 local function titleOf(f)
-	local fs = f.TitleText or (f.TitleContainer and f.TitleContainer.TitleText) or f.title or f.Title
-	if fs and fs.GetText then
+	local fs = rawget(f, "TitleText")
+	local tc = rawget(f, "TitleContainer")
+	if not fs and type(tc) == "table" then fs = rawget(tc, "TitleText") end
+	if type(fs) == "table" and usable(fs) and type(fs.GetText) == "function" then
 		local ok, t = pcall(fs.GetText, fs)
 		if ok and type(t) == "string" and not secret(t) then return t end
 	end
@@ -938,7 +946,7 @@ for _, key in ipairs({ "PROFESSIONS_BUTTON", "TRADE_SKILLS", "TRADESKILLS" }) do
 end
 BOOK_TITLES["Berufe"], BOOK_TITLES["Professions"] = true, true
 local function looksLikeBook(f)
-	if not (f and f.GetName and f.HookScript) or f == pane or f == alone or f == popup then return false end
+	if not usable(f) or not (f.GetName and f.HookScript) or f == pane or f == alone or f == popup then return false end
 	local name = f:GetName() or ""
 	if name:find("^Kaboom") then return false end
 	if name:find("ProfessionsBook") or name:find("SpellBook") or name:find("ProfessionBook") then return true end
@@ -973,7 +981,7 @@ end
 -- oberster Rahmen unter UIParent
 local function topOf(f)
 	local guard = 0
-	while f and f.GetParent and f:GetParent() and f:GetParent() ~= UIParent and guard < 30 do
+	while usable(f) and f:GetParent() and f:GetParent() ~= UIParent and usable(f:GetParent()) and guard < 30 do
 		f = f:GetParent()
 		guard = guard + 1
 	end
@@ -983,11 +991,12 @@ end
 -- /kprof rahmen: was wurde gefunden (zur Fehlersuche). Mit der Maus über einem Reiter des Buchs
 -- (z. B. dem Huhn) merkt es sich zusätzlich das Buch, an das der Reiter gehört.
 function CD.Debug()
+	P.Print("Kaboom Professions %s – Suche nach dem Berufebuch:", Kit.GetMeta and Kit.GetMeta("KaboomProfessions", "Version") or "?")
 	local f = GetMouseFoci and GetMouseFoci()[1] or (GetMouseFocus and GetMouseFocus())
-	if f and f.GetName and f ~= WorldFrame then
+	if usable(f) and f ~= WorldFrame then
 		local chain, x = {}, f
 		for _ = 1, 8 do
-			if not x or x == UIParent then break end
+			if not usable(x) or x == UIParent then break end
 			chain[#chain + 1] = (x.GetName and x:GetName() or "?") .. "/" .. (x.GetObjectType and x:GetObjectType() or "?")
 			x = x.GetParent and x:GetParent()
 		end
@@ -1021,7 +1030,7 @@ function CD.Debug()
 	CD.FindBook()
 	local open = {}
 	for _, f in ipairs({ UIParent:GetChildren() }) do
-		if f:IsShown() and f.GetName and f:GetName() and (titleOf(f) or f:GetName():find("Book") or f:GetName():find("Profession")) then
+		if usable(f) and f:IsShown() and f:GetName() and (titleOf(f) or f:GetName():find("Book") or f:GetName():find("Profession")) then
 			open[#open + 1] = f:GetName() .. (titleOf(f) and (" „" .. titleOf(f) .. "“") or "")
 		end
 	end

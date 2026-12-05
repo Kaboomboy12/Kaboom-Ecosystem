@@ -1,5 +1,10 @@
 # Kaboom Professions – Änderungen
 
+## 0.3.4
+
+- Suche nach dem Berufebuch stolpert nicht mehr über geschützte Spielfenster
+- `/kprof rahmen` antwortet immer (auch bei einem Fehler)
+
 ## 0.3.3
 
 - Cooldown-Reiter erkennt das Berufebuch jetzt auch unter anderem Namen (am Fenstertitel „Berufe“)
