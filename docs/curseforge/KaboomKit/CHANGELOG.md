@@ -1,5 +1,10 @@
 # Kaboom Kit – Änderungen
 
+## 0.22.0
+
+- Fehlerliste: Klick auf einen Fehler zeigt ihn unten samt Stelle im Code markiert, Strg+C kopiert ihn
+- Knopf „Alle kopieren“ für alle Fehler auf einmal
+
 ## 0.21.0
 
 - Kopierfeld kann auch beschreibbar sein (zum Einfügen von Text)

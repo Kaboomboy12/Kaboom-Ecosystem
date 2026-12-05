@@ -222,7 +222,29 @@ local function errRow(list)
 		GameTooltip:Show()
 	end)
 	r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- Klick: ganzer Fehler samt Stelle im Code unten ins Kopierfeld, markiert (Strg+C)
+	r:SetScript("OnMouseUp", function(self)
+		if self.item and errPage.ShowCopy then errPage.ShowCopy(self.item) end
+	end)
 	return r
+end
+
+-- ein Fehler als Klartext zum Kopieren (seit 0.22.0)
+function Kit.ErrorText(e)
+	if type(e) ~= "table" then return "" end
+	local out = {}
+	out[#out + 1] = string.format("%dx %s · %s (%s bis %s, v%s)", e.n or 1, ownerName(e.owner), e.where or "?", e.first or "?", e.last or "?", e.v or "?")
+	out[#out + 1] = tostring(e.msg or "")
+	for line in tostring(e.stack or ""):gmatch("[^\n]+") do
+		out[#out + 1] = "    " .. line:gsub("Interface\\AddOns\\", "")
+	end
+	return table.concat(out, "\n")
+end
+
+local function allErrorsText()
+	local list, parts = Kit.Errors(), {}
+	for i = 1, #list do parts[#parts + 1] = Kit.ErrorText(list[i]) end
+	return table.concat(parts, "\n\n")
 end
 
 local function errFill(r, e, idx)
@@ -232,15 +254,31 @@ local function errFill(r, e, idx)
 end
 
 hub:AddPage("Fehler", function(p)
-	local intro = W.Label(p, "Fehler aus allen Kaboom-Addons, neueste zuerst. Maus darüber zeigt die Stelle im Code. Zum Melden: /kaboom fehler und den Chat-Text schicken.", "GameFontHighlightSmall")
+	local intro = W.Label(p, "Fehler aus allen Kaboom-Addons, neueste zuerst. Klick auf einen Fehler: er steht unten markiert, Strg+C kopiert ihn.", "GameFontHighlightSmall")
 	intro:SetPoint("TOPLEFT", 4, -4)
-	intro:SetPoint("RIGHT", -110, 0)
+	intro:SetPoint("RIGHT", -212, 0)
 	local clear = W.Button(p, "Liste leeren", 96, 22)
 	clear:SetPoint("TOPRIGHT", -4, -2)
 	clear:SetScript("OnClick", function() Kit.ClearErrors() end)
+	local all = W.Button(p, "Alle kopieren", 100, 22)
+	all:SetPoint("RIGHT", clear, "LEFT", -6, 0)
+	all:SetScript("OnClick", function() if errPage.ShowCopy then errPage.ShowCopy(nil) end end)
+	W.Tip(all, "Alle kopieren", "Alle Fehler mit der Stelle im Code unten ins Feld, markiert. Dann Strg+C.")
+	local copy = W.CopyBox(p)
+	copy:SetPoint("BOTTOMLEFT", 0, 0)
+	copy:SetPoint("BOTTOMRIGHT", 0, 0)
+	copy:SetHeight(120)
+	errPage.copy = copy
+	errPage.ShowCopy = function(e)
+		local text = e and Kit.ErrorText(e) or allErrorsText()
+		if text == "" then text = "Keine Fehler aufgezeichnet." end
+		errPage.picked = true
+		copy:SetText(text)
+		copy:SelectAll()
+	end
 	local box = W.Box(p)
 	box:SetPoint("TOPLEFT", 0, -32)
-	box:SetPoint("BOTTOMRIGHT", 0, 0)
+	box:SetPoint("BOTTOMRIGHT", copy, "TOPRIGHT", 0, 6)
 	local list = W.List(box, ERR_H, errRow, errFill)
 	list:SetPoint("TOPLEFT", 6, -6)
 	list:SetPoint("BOTTOMRIGHT", -6, 6)
@@ -253,6 +291,11 @@ end, function(full)
 	local list = Kit.Errors()
 	errPage.list:SetData(list)
 	errPage.empty:SetShown(#list == 0)
+	-- Hinweis nur, solange nichts ausgewählt ist (ein neuer Fehler soll die Auswahl nicht wegwischen)
+	if #list == 0 then errPage.picked = nil end
+	if errPage.copy and not errPage.picked then
+		errPage.copy:SetText(#list == 0 and "" or "Fehler anklicken oder „Alle kopieren“, dann Strg+C.")
+	end
 end)
 
 Kit:Listen("ERRORS", function() if hub.current == "Fehler" then hub:Refresh(true) end end)
