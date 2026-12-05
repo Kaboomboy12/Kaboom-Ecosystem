@@ -1,5 +1,9 @@
 # Kaboom Kit – Änderungen
 
+## 0.23.0
+
+- Neuer gemeinsamer Speicher für Kaboom Capital und Capital Lite (KaboomCapitalData)
+
 ## 0.22.0
 
 - Fehlerliste: Klick auf einen Fehler zeigt ihn unten samt Stelle im Code markiert, Strg+C kopiert ihn

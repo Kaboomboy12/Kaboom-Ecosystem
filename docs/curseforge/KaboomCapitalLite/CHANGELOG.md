@@ -1,5 +1,9 @@
 # Kaboom Capital Lite – Änderungen
 
+## 1.1.0
+
+- Nutzt dieselben AH-Daten wie Kaboom Capital (gemeinsamer Speicher in Kaboom Kit): wer Capital hat oder hatte, hat in Lite sofort den ganzen Verlauf, nichts liegt doppelt
+
 ## 1.0.0
 
 - Großer Umbau: Lite ist jetzt Kaboom Capital ohne Hauptfenster

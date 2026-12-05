@@ -16,7 +16,7 @@ Kaboom Capital ohne das große Fenster: Auktionshaus-Preise mit Verlauf, alle To
 ## Empfohlen
 - **Kaboom Professions**, **Kaboom Looter** oder **Kaboom Abenteurerrucksack** – sie nutzen die Preise.
 
-Wer das volle **Kaboom Capital** hat, braucht Lite nicht: Ist Capital aktiv, bleibt Lite aus. Lite hat eigene gespeicherte Daten und fasst die von Capital nie an.
+Wer das volle **Kaboom Capital** hat, braucht Lite nicht: Ist Capital aktiv, bleibt Lite aus. Beide teilen sich dieselben AH-Daten (gespeichert bei Kaboom Kit): wer von Capital zu Lite wechselt oder zurück, behält den ganzen Verlauf, und nichts liegt doppelt.
 
 Nur lesen: keine Nachrichten an andere, keine automatischen Käufe oder Verkäufe.
 

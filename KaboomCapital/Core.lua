@@ -615,6 +615,85 @@ local function refreshTooltipLines(tip)
 	end
 end
 
+---------------------------------------------------------------------------
+-- Gemeinsame Daten (seit 1.12.0): Ist KaboomKit da, liegen die Daten je Realm (Verlauf, Komplettscan,
+-- Liste, Geschäfte …) in KaboomCapitalData, dem Speicher von KaboomKit. Kaboom Capital und Capital Lite
+-- nutzen so dieselben Daten (nie gleichzeitig, Lite bleibt bei aktivem Capital aus) und nichts liegt doppelt.
+-- Sicherheit beim Umzug: die eigenen Daten bleiben eine Sitzung lang als realmsBackup stehen und werden erst
+-- gelöscht, wenn sie beim nächsten Start nachweislich aus dem Kit-Speicher zurückkamen.
+-- Ohne KaboomKit bleibt alles wie früher in der eigenen Datei.
+---------------------------------------------------------------------------
+local SHARED_ITEMS = { hist = true, histNeutral = true, full = true, fullNeutral = true }
+local function count(t)
+	local n = 0
+	if type(t) == "table" then for _ in pairs(t) do n = n + 1 end end
+	return n
+end
+-- a bekommt alles aus b, was a noch fehlt (bei Preisen je Gegenstand)
+local function fillRealm(a, b)
+	for k, v in pairs(b) do
+		local cur = a[k]
+		if cur == nil then
+			a[k] = v
+		elseif SHARED_ITEMS[k] and type(cur) == "table" and type(v) == "table" then
+			for id, rec in pairs(v) do if cur[id] == nil then cur[id] = rec end end
+		elseif type(cur) == "number" and type(v) == "number" and type(k) == "string" and k:find("At$") then
+			a[k] = math.max(cur, v)
+		elseif type(cur) == "table" and type(v) == "table" and next(cur) == nil then
+			a[k] = v
+		end
+	end
+	return a
+end
+local function mergeInto(sharedRealms, own)
+	for key, R in pairs(own or {}) do
+		local S = sharedRealms[key]
+		if type(R) == "table" and S ~= R then
+			if type(S) ~= "table" then
+				sharedRealms[key] = R
+			elseif count(R.hist) + count(R.full) > count(S.hist) + count(S.full) then
+				sharedRealms[key] = fillRealm(R, S) -- die größere Sammlung bleibt die Grundlage
+			else
+				fillRealm(S, R)
+			end
+		end
+	end
+end
+local function kitStoresData()
+	if type(_G.KaboomKit) ~= "table" then return false end
+	local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or _G.GetAddOnMetadata
+	local sv = meta and meta("KaboomKit", "SavedVariables")
+	return type(sv) == "string" and sv:find("KaboomCapitalData", 1, true) ~= nil
+end
+function FB.ShareRealms(db)
+	local own = rawget(db, "realms")
+	if not kitStoresData() then
+		if db.sharedRealms and count(own) == 0 then
+			if type(db.realmsBackup) == "table" then own = db.realmsBackup else FB.sharedMissing = true end
+		end
+		db.realms = own or {}
+		return
+	end
+	local shared = _G.KaboomCapitalData
+	if type(shared) ~= "table" then
+		shared = {}
+		_G.KaboomCapitalData = shared
+	end
+	shared.realms = type(shared.realms) == "table" and shared.realms or {}
+	local fromKit = next(shared.realms) ~= nil -- kam aus der Kit-Datei: die Ablage dort klappt
+	mergeInto(shared.realms, own)
+	if db.sharedRealms and fromKit then
+		db.realmsBackup = nil -- Umzug bestätigt: nichts mehr doppelt
+	else
+		if type(db.realmsBackup) == "table" then mergeInto(shared.realms, db.realmsBackup) end
+		if count(own) > 0 then db.realmsBackup = own end
+	end
+	db.sharedRealms = true
+	rawset(db, "realms", nil)
+	-- db.realms zeigt auf die gemeinsamen Daten, wird aber nicht in der eigenen Datei gespeichert
+	setmetatable(db, { __index = { realms = shared.realms } })
+end
+
 local function setUpDatabase()
 	ScalableLootDB = ScalableLootDB or {}
 	local db = ScalableLootDB
@@ -630,7 +709,8 @@ local function setUpDatabase()
 	opt.trades = opt.trades or { mode = "merge", exclude = {} }
 	opt.trades.exclude = opt.trades.exclude or {}
 	db.tags = db.tags or {}
-	db.realms = db.realms or {}
+	db.realms = rawget(db, "realms") or {}
+	FB.ShareRealms(db)
 	db.errors = db.errors or {}
 	-- Fehler aus der Ladezeit vorn einreihen (Reihenfolge bleibt)
 	for i = #beforeLoad, 1, -1 do table.insert(db.errors, 1, beforeLoad[i]) end
@@ -673,6 +753,9 @@ FB:On("PLAYER_LOGIN", function()
 	dropUnwantedHammer(R)
 	for _, e in ipairs(R.analyse) do FB.RequestItem(e.itemID) end
 	FB:Fire("LOADED")
+	if FB.sharedMissing then
+		FB.Print("|cffff6060Die AH-Daten liegen bei Kaboom Kit, das gerade nicht geladen ist.|r Bitte Kaboom Kit einschalten und neu laden, sonst fehlen Verlauf und Preise.")
+	end
 	FB.Print("Version %s geladen. Fenster: /sloot", tostring(FB.VERSION))
 	local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or _G.IsAddOnLoaded
 	if loaded and loaded("ScalableLoot") then

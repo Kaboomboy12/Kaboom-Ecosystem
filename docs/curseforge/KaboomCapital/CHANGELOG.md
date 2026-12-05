@@ -1,5 +1,10 @@
 # Kaboom Capital – Änderungen
 
+## 1.12.0
+
+- AH-Daten liegen jetzt im gemeinsamen Speicher von Kaboom Kit und werden mit Capital Lite geteilt: nichts doppelt, Wechsel zwischen Capital und Lite ohne Datenverlust
+- Sicherer Umzug: die alten Daten bleiben eine Sitzung lang als Sicherung stehen
+
 ## 1.11.0
 
 - AH-Graph in eigene Datei (Peek.lua), damit Capital Lite ihn mitnutzen kann; aktualisiert sich jetzt bei neuen Daten
