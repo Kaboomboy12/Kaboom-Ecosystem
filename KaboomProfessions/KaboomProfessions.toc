@@ -5,7 +5,8 @@
 ## Notes-deDE: Zeigt im Berufefenster unter dem Rezept die Preise der Zutaten, die Herstellungskosten, den AH-Preis des fertigen Gegenstands und den Unterschied. Dazu lange Berufs-Cooldowns (Tiefsteinsalz, Mondstoff, Transmutationen, Engagiertes Studium) aller Charaktere. Nur lesen. |cffff8040Benötigt: Kaboom Kit.|r
 ## Author: Kaboomboy12
 ## Category: Kaboom
-## Version: 0.3.5
+## Group: KaboomKit
+## Version: 0.3.6
 ## Dependencies: KaboomKit
 ## SavedVariables: KaboomProfessionsDB
 
