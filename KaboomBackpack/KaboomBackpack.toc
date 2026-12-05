@@ -6,7 +6,7 @@
 ## Author: Kaboomboy12
 ## Category: Kaboom
 ## Group: KaboomKit
-## Version: 0.7.1
+## Version: 0.7.2
 ## Dependencies: KaboomKit
 ## SavedVariables: KaboomBackpackDB
 

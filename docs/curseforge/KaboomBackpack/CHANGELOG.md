@@ -1,5 +1,10 @@
 # Kaboom Abenteurerrucksack – Änderungen
 
+## 0.7.2
+
+- Eigene Spalte „Behalten“ in der Liste: anklicken und Menge wählen
+- „Jetzt sichern“ wieder entfernt (lud die Oberfläche neu); Sicherungen laufen von selbst
+
 ## 0.7.1
 
 - Behoben: Zeilen ohne Namen und Zahlen (es war eine halbe, ältere Datei ausgeliefert)
