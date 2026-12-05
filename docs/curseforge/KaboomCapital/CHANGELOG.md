@@ -1,5 +1,10 @@
 # Kaboom Capital – Änderungen
 
+## 1.7.0
+
+- Portfolio-Diagramm: Gelb = Gesamtwert (Gold plus Waren), Blau = davon Gold; der Abstand ist der Wert der Waren. Die alte blaue Linie „nur Preise“ entfällt (sie lief immer auf den heutigen Wert zu)
+- Goldanteil wird ab jetzt je Tag und Stunde gespeichert
+
 ## 1.6.3
 
 - Kaufgelegenheiten, Verkaufsgelegenheiten und Preiswarnung sind beim Start zugeklappt
