@@ -1099,7 +1099,8 @@ P:On("ADDON_LOADED", function(name)
 	if name == "Blizzard_Professions" then P.Call("Cooldown-Reiter", CD.Attach) end
 end)
 P:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
-	if unit ~= "player" or not D or not spellID or secret(spellID) then return end
+	-- zuerst auf geschützte Werte prüfen, erst dann vergleichen (seit 0.3.12)
+	if secret(unit) or secret(spellID) or unit ~= "player" or not D or not spellID then return end
 	C_Timer.After(1, function()
 		local c = me()
 		if not c then return end

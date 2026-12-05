@@ -1,5 +1,9 @@
 # Kaboom Professions – Änderungen
 
+## 0.3.12
+
+- Zauber-Meldung prüft geschützte Werte, bevor sie verglichen werden
+
 ## 0.3.11
 
 - Cooldown-Reiter sitzt jetzt direkt im Berufefenster des Spiels und sieht genau aus wie die anderen Reiter (mit Taschenuhr)
