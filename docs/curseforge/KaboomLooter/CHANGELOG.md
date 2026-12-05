@@ -1,5 +1,10 @@
 # Kaboom Looter – Änderungen
 
+## 0.5.3
+
+- Geschützte Chatzeilen in Instanzen werden übersprungen statt einen Fehler zu werfen
+- Weniger Rechenarbeit: die Sekundenanzeige fragt nicht mehr jede Sekunde alle Preise neu
+
 ## 0.5.2
 
 - In der AddOn-Liste unter Kaboom Kit eingerückt

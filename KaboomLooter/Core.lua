@@ -142,6 +142,9 @@ end
 
 L:On("CHAT_MSG_LOOT", function(msg)
 	if L:State() ~= "run" or type(msg) ~= "string" then return end
+	-- geschützte Chatzeilen („secret“, z. B. in Instanzen) darf ein Addon nicht auswerten: überspringen (seit 0.5.3)
+	if issecretvalue and issecretvalue(msg) then return end
+	if canaccessvalue and not canaccessvalue(msg) then return end
 	local link, n
 	if PAT_MULTI then link, n = msg:match(PAT_MULTI) end
 	if not link and PAT_ONE then link = msg:match(PAT_ONE) end
