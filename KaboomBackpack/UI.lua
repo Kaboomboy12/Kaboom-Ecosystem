@@ -66,6 +66,8 @@ function B:ListMenu(anchor)
 	entries[#entries + 1] = { text = "Diese Liste umbenennen", onClick = function() B:AskListName("rename") end }
 	entries[#entries + 1] = { text = "Rucksack-Motiv wählen  >", onClick = function() C_Timer.After(0, function() B:BagMenu(anchor) end) end }
 	entries[#entries + 1] = { text = "Diese Liste kopieren", onClick = function() B:CopyList() end }
+	entries[#entries + 1] = { text = "Exportieren (Text zum Weitergeben)", onClick = function() B:Share("export") end }
+	entries[#entries + 1] = { text = "Importieren (Vorgabe einfügen)", onClick = function() B:Share("import") end }
 	entries[#entries + 1] = { text = RED .. "Diese Liste löschen …|r", onClick = function()
 		local i, name = B.db.cur, B:List().name
 		C_Timer.After(0, function()
@@ -925,3 +927,77 @@ B:On("PLAYER_LOGIN", function()
 	if not B.db then return end
 	for _, l in ipairs(B.db.lists) do for _, e in ipairs(l.items) do Kit.RequestItem(e.id) end end
 end)
+
+---------------------------------------------------------------------------
+-- Export / Import (seit 0.6.0): Fenster mit Textfeld. Export = Text markiert zum Kopieren,
+-- Import = Text einfügen, dann als neuer Rucksack oder als Mindestmengen in den aktuellen.
+---------------------------------------------------------------------------
+local SH = {}
+local function buildShare()
+	local f = W.GameFrame({
+		name = "KaboomBackpackShare",
+		title = "Rucksack weitergeben",
+		icon = "Interface\\Icons\\INV_Letter_15",
+		w = 440, h = 400,
+		onClose = function() SH.frame:Hide() end,
+	})
+	f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
+	f:SetFrameStrata("DIALOG")
+	f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+	if not f.kitReal then
+		f.inset:ClearAllPoints()
+		f.inset:SetPoint("TOPLEFT", 6, -62)
+		f.inset:SetPoint("BOTTOMRIGHT", -8, 8)
+	end
+	if _G.UISpecialFrames then table.insert(_G.UISpecialFrames, "KaboomBackpackShare") end
+	SH.frame = f
+	SH.hint = W.Label(f, "", "GameFontHighlightSmall")
+	SH.hint:SetPoint("TOPLEFT", f.kitReal and 62 or 10, -30)
+	SH.hint:SetPoint("RIGHT", -14, 0)
+	SH.hint:SetJustifyH("LEFT")
+	SH.hint:SetHeight(28)
+	SH.out = W.CopyBox(f.inset)
+	SH.out:SetPoint("TOPLEFT", 6, -6)
+	SH.out:SetPoint("BOTTOMRIGHT", -6, 40)
+	SH.inp = W.CopyBox(f.inset, true)
+	SH.inp:SetPoint("TOPLEFT", 6, -6)
+	SH.inp:SetPoint("BOTTOMRIGHT", -6, 40)
+	local sel = W.Button(f.inset, "Alles markieren", 130, 22)
+	sel:SetPoint("BOTTOMRIGHT", -6, 8)
+	sel:SetScript("OnClick", function() SH.out:SelectAll() end)
+	SH.sel = sel
+	local asNew = W.Button(f.inset, "Als neuer Rucksack", 150, 22)
+	asNew:SetPoint("BOTTOMRIGHT", -6, 8)
+	asNew:SetScript("OnClick", function()
+		if B:Import(SH.inp:GetText(), "new") then f:Hide() B:Toggle(true, "pack") end
+	end)
+	W.Tip(asNew, "Als neuer Rucksack", "Legt einen neuen Rucksack mit genau dieser Liste an.")
+	SH.asNew = asNew
+	local merge = W.Button(f.inset, "In diesen Rucksack", 150, 22)
+	merge:SetPoint("RIGHT", asNew, "LEFT", -6, 0)
+	merge:SetScript("OnClick", function()
+		if B:Import(SH.inp:GetText(), "merge") then f:Hide() B:Toggle(true, "pack") end
+	end)
+	W.Tip(merge, "In diesen Rucksack", "Übernimmt die Vorgabe in den gerade gewählten Rucksack: Fehlendes kommt dazu, zu kleine Mengen werden auf das Minimum angehoben. Nichts wird verringert oder entfernt.")
+	SH.merge = merge
+end
+
+function B:Share(mode)
+	if not SH.frame then buildShare() end
+	local export = mode ~= "import"
+	SH.out:SetShown(export)
+	SH.sel:SetShown(export)
+	SH.inp:SetShown(not export)
+	SH.asNew:SetShown(not export)
+	SH.merge:SetShown(not export)
+	if export then
+		SH.hint:SetText("Rucksack „" .. self:List().name .. "“ als Text. Mit Strg+C kopieren und z. B. in Discord oder im Gildenforum teilen.")
+		SH.out:SetText(self:Export())
+	else
+		SH.hint:SetText("Exportierten Text hier mit Strg+V einfügen. Es wird nur die Liste gelesen, sonst nichts.")
+		SH.inp:SetText("")
+	end
+	SH.frame:Show()
+	SH.frame:Raise()
+	if export then SH.out:SelectAll() else SH.inp.edit:SetFocus() end
+end

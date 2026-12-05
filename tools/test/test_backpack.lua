@@ -186,6 +186,19 @@ M.items[99999] = { name = "Eigenes Ding" }
 B:Add(99999) B:Remove(99999) B:Add(99999)
 print("gelernt", #B:Learned())
 B:Picker(false)
+-- Export / Import
+local txt = B:Export()
+print("Export:\n" .. txt)
+local nm, its = B:ParseImport(txt)
+print("Parse", nm, #its)
+local before = #B:Lists()
+B:Import(txt .. "\n|cff1eff00|Hitem:13446::::|h[Erheblicher Heiltrank]|h|r x7\nUnsinn ohne Zahl", "new")
+print("Import neu", #B:Lists() == before + 1, B:List().name, #B:List().items, B:Entry(13446) and B:Entry(13446).want)
+B:SetWant(13446, 2)
+B:Import("Kaboom Rucksack: X\n13446 x5\n", "merge")
+print("Mindestens", B:Entry(13446).want)
+print("leer", B:Import("hallo", "new"))
+B:Share("export") B:Share("import")
 print("Chat:") for _, c in ipairs(M.chat or {}) do print(" ", c) end
 print("errors", #(KaboomKitDB.errors or {}))
 for _, e in ipairs(KaboomKitDB.errors or {}) do print(e.where, e.msg) end

@@ -1438,8 +1438,9 @@ end
 ---------------------------------------------------------------------------
 -- Kopierfeld (seit 0.16.0): mehrzeiliger Text zum Markieren und Kopieren (Strg+C), mit Rollbalken.
 -- Tippen ändert nichts, der Text springt zurück. box:SetText(t), box:SelectAll()
+-- Seit 0.21.0: W.CopyBox(parent, true) = beschreibbar (zum Einfügen), box:GetText()
 ---------------------------------------------------------------------------
-function W.CopyBox(parent)
+function W.CopyBox(parent, editable)
 	local box = W.Box(parent)
 	local scroll = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
 	scroll:SetPoint("TOPLEFT", 6, -6)
@@ -1453,13 +1454,22 @@ function W.CopyBox(parent)
 	scroll:SetScrollChild(edit)
 	scroll:SetScript("OnSizeChanged", function(_, width) edit:SetWidth(max(50, width)) end)
 	local content = ""
-	edit:SetScript("OnTextChanged", function(self, byUser)
-		if not byUser then return end
-		self:SetText(content)
-		self:HighlightText()
-	end)
+	if not editable then
+		edit:SetScript("OnTextChanged", function(self, byUser)
+			if not byUser then return end
+			self:SetText(content)
+			self:HighlightText()
+		end)
+		edit:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+	else
+		edit:SetMaxLetters(0)
+		edit:SetHeight(200)
+		scroll:SetScript("OnSizeChanged", function(_, width, height)
+			edit:SetWidth(max(50, width))
+			edit:SetHeight(max(20, height or 20))
+		end)
+	end
 	edit:SetScript("OnEscapePressed", edit.ClearFocus)
-	edit:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
 	box:EnableMouse(true)
 	box:SetScript("OnMouseDown", function() edit:SetFocus() end)
 	box.SetText = function(_, text)
@@ -1467,6 +1477,7 @@ function W.CopyBox(parent)
 		edit:SetText(content)
 		edit:SetCursorPosition(0)
 	end
+	box.GetText = function() return edit:GetText() end
 	box.SelectAll = function()
 		edit:SetFocus()
 		edit:HighlightText()

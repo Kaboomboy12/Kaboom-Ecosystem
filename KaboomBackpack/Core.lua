@@ -663,6 +663,8 @@ SlashCmdList.KABOOMBACKPACK = function(msg)
 	local low = strlower(msg)
 	if low == "bank" then B:Fetch()
 	elseif low == "kaufen" or low == "ah" then B:Toggle(true, "shop")
+	elseif low == "export" then B:Share("export")
+	elseif low == "import" then B:Share("import")
 	elseif low ~= "" then
 		local id = Kit.ParseItem(msg)
 		if id then B:Add(id) B:Toggle(true, "pack") else B.Print("Gegenstand nicht gefunden: %s", msg) end
@@ -692,4 +694,82 @@ end
 function B:SetListBag(i, k)
 	local l = self.db.lists[i or self.db.cur]
 	if l and self.BAGS[k] then l.bag = k self:Fire("CHANGED") end
+end
+
+---------------------------------------------------------------------------
+-- Export und Import (seit 0.6.0): Liste als lesbarer Text zum Kopieren, z. B. damit ein Gildenleiter
+-- eine Mindestliste vorgibt. Nur Text: es wird nichts gesendet und nichts ausgeführt, nur Zahlen gelesen.
+-- Format:  Kaboom Rucksack: <Name>
+--          <Nummer> x<Menge> <Name zum Lesen>
+---------------------------------------------------------------------------
+B.EXPORT_HEAD = "Kaboom Rucksack:"
+function B:Export(i)
+	local l = self.db.lists[i or self.db.cur]
+	if not l then return "" end
+	local out = { self.EXPORT_HEAD .. " " .. l.name }
+	for _, e in ipairs(l.items) do
+		if (e.want or 0) > 0 then
+			out[#out + 1] = ("%d x%d %s"):format(e.id, e.want, Kit.ItemName(e.id) or "")
+		end
+	end
+	return table.concat(out, "\n")
+end
+
+-- Text lesen: gibt name, { { id, n }, ... } zurück. Versteht auch Gegenstands-Links („[Name] x5“).
+function B:ParseImport(text)
+	text = tostring(text or "")
+	local name = text:match("Kaboom Rucksack:%s*([^\r\n]+)")
+	if name then name = strtrim((name:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))) end
+	local items, seen = {}, {}
+	for line in (text .. "\n"):gmatch("([^\r\n]*)[\r\n]") do
+		if not line:find("Kaboom Rucksack:", 1, true) then
+			local id = tonumber(line:match("|Hitem:(%d+)") or line:match("^%s*(%d+)"))
+			local n = tonumber(line:match("[xX×]%s*(%d+)") or line:match("^%s*%d+%s+(%d+)")) or 1
+			if id and id > 0 and id < 10000000 and n > 0 then
+				n = math.min(n, 9999)
+				if seen[id] then
+					seen[id].n = math.max(seen[id].n, n)
+				else
+					seen[id] = { id = id, n = n }
+					items[#items + 1] = seen[id]
+				end
+			end
+		end
+	end
+	return name, items
+end
+
+-- mode "new" = als neuen Rucksack anlegen, "merge" = in den aktuellen: Menge mindestens so hoch wie vorgegeben
+function B:Import(text, mode)
+	local name, items = self:ParseImport(text)
+	if #items == 0 then
+		self.Print("Im Text wurde keine Liste gefunden. Bitte den ganzen exportierten Text einfügen.")
+		return false
+	end
+	local list
+	if mode == "merge" then
+		list = self:List()
+	else
+		list = self:NewList(name and name ~= "" and name or "Vorgabe")
+	end
+	local raised, added = 0, 0
+	for _, it in ipairs(items) do
+		Kit.RequestItem(it.id)
+		local e
+		for _, x in ipairs(list.items) do if x.id == it.id then e = x end end
+		if e then
+			if (e.want or 0) < it.n then e.want = it.n raised = raised + 1 end
+		else
+			list.items[#list.items + 1] = { id = it.id, want = it.n, cat = self:GuessCategory(it.id) }
+			self:IndexItem(it.id)
+			added = added + 1
+		end
+	end
+	self:Fire("CHANGED")
+	if mode == "merge" then
+		self.Print("Vorgabe übernommen: %d neu, %d Mengen erhöht (nichts wurde verringert).", added, raised)
+	else
+		self.Print("Rucksack „%s“ importiert: %d Sachen.", list.name, added)
+	end
+	return true
 end
