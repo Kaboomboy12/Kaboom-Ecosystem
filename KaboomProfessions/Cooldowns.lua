@@ -744,23 +744,51 @@ local tab, pane, paneBook
 local restoreChecked = {}
 
 -- vorhandene Reiter rechts am Buch suchen (Knöpfe, die rechts herausragen)
+-- Bildschirmlage eines Rahmens (unabhängig von Skalierung): links, rechts, oben, unten
+local function rect(f)
+	local l, r, t, b = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
+	if not (l and r and t and b) then return nil end
+	local sc = f:GetEffectiveScale() or 1
+	return l * sc, r * sc, t * sc, b * sc
+end
+
+-- Ist f ein Reiter rechts am Buch? (Knopf, sichtbar, 20–70 px, links am rechten Buchrand)
+local function isSideTab(f, bl, br, bt, bb)
+	if f == tab or f == pane or not f:IsVisible() then return false end
+	if not (f:IsObjectType("Button") or f:IsObjectType("CheckButton")) then return false end
+	local l, r, t, b = rect(f)
+	if not l then return false end
+	local sc = f:GetEffectiveScale() or 1
+	local w, h = (r - l) / sc, (t - b) / sc
+	if w < 20 or w > 70 or h < 20 or h > 70 then return false end
+	return l >= br - 14 and l <= br + 40 and t <= bt + 5 and b >= bb - 5
+end
+
+-- vorhandene Reiter rechts am Buch suchen: erst unter dem Buch, sonst unter allen Rahmen (seit 0.3.2)
 local function sideTabs(book)
-	local right = book:GetRight()
 	local out = {}
-	if not right then return out end
+	local bl, br, bt, bb = rect(book)
+	if not bl then return out end
+	local seen = {}
 	local function walk(fr, depth)
 		for _, ch in ipairs({ fr:GetChildren() }) do
 			if ch ~= tab and ch ~= pane and ch:IsShown() then
-				if ch:IsObjectType("Button") or ch:IsObjectType("CheckButton") then
-					local l, w, h = ch:GetLeft(), ch:GetWidth(), ch:GetHeight()
-					if l and l >= right - 12 and w >= 20 and w <= 70 and h >= 20 and h <= 70 then out[#out + 1] = ch end
-				end
-				if depth < 3 then walk(ch, depth + 1) end
+				if not seen[ch] and isSideTab(ch, bl, br, bt, bb) then seen[ch] = true out[#out + 1] = ch end
+				if depth < 4 then walk(ch, depth + 1) end
 			end
 		end
 	end
 	walk(book, 1)
-	table.sort(out, function(a, b) return (a:GetTop() or 0) > (b:GetTop() or 0) end)
+	if #out == 0 and EnumerateFrames then
+		local f = EnumerateFrames()
+		local n = 0
+		while f and n < 20000 do
+			n = n + 1
+			if not seen[f] and f.IsVisible and f:IsVisible() and isSideTab(f, bl, br, bt, bb) then seen[f] = true out[#out + 1] = f end
+			f = EnumerateFrames(f)
+		end
+	end
+	table.sort(out, function(x, y) return select(3, rect(x)) > select(3, rect(y)) end)
 	return out
 end
 CD.SideTabs = sideTabs
@@ -852,7 +880,11 @@ local function placeTab(book)
 		local w, h = last:GetSize()
 		local gap = 12
 		local prev = tabs[#tabs - 1]
-		if prev and prev:GetBottom() and last:GetTop() then gap = math.max(0, prev:GetBottom() - last:GetTop()) end
+		if prev then
+			local _, _, _, pb = rect(prev)
+			local _, _, lt = rect(last)
+			if pb and lt then gap = math.max(0, (pb - lt) / (last:GetEffectiveScale() or 1)) end
+		end
 		tab:SetSize(w, h)
 		tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -gap)
 	else
@@ -880,38 +912,76 @@ local function placeTab(book)
 end
 
 local hookedBooks = {}
+local function hookBook(book)
+	if not book or hookedBooks[book] or not book.HookScript then return end
+	hookedBooks[book] = true
+	book:HookScript("OnShow", function(self)
+		C_Timer.After(0.5, function() P.Call("Cooldowns lesen", CD.ScanSpellbook) end)
+		C_Timer.After(0, function() P.Call("Cooldown-Reiter", placeTab, self) end)
+		C_Timer.After(0.3, function() if self:IsShown() then P.Call("Cooldown-Reiter", placeTab, self) end end)
+		C_Timer.After(1.2, function() if self:IsShown() then P.Call("Cooldown-Reiter", placeTab, self) end end)
+	end)
+	book:HookScript("OnHide", function(self) if paneBook == self then hidePane() end end)
+	if book:IsShown() then P.Call("Cooldown-Reiter", placeTab, book) end
+end
 local function hookBooks()
-	for _, name in ipairs(CD.BOOKS) do
-		local book = _G[name]
-		if book and not hookedBooks[book] then
-			hookedBooks[book] = true
-			book:HookScript("OnShow", function(self)
-				C_Timer.After(0.5, function() P.Call("Cooldowns lesen", CD.ScanSpellbook) end)
-				C_Timer.After(0, function() P.Call("Cooldown-Reiter", placeTab, self) end)
-				C_Timer.After(0.3, function() if self:IsShown() then P.Call("Cooldown-Reiter", placeTab, self) end end)
-			end)
-			book:HookScript("OnHide", function(self) if paneBook == self then hidePane() end end)
-			if book:IsShown() then P.Call("Cooldown-Reiter", placeTab, book) end
-		end
-	end
+	if D and D.bookName then hookBook(_G[D.bookName]) end
+	for _, name in ipairs(CD.BOOKS) do hookBook(_G[name]) end
 end
 
--- /kprof rahmen: was wurde gefunden (zur Fehlersuche)
+-- oberster Rahmen unter UIParent
+local function topOf(f)
+	local guard = 0
+	while f and f.GetParent and f:GetParent() and f:GetParent() ~= UIParent and guard < 30 do
+		f = f:GetParent()
+		guard = guard + 1
+	end
+	return f
+end
+
+-- /kprof rahmen: was wurde gefunden (zur Fehlersuche). Mit der Maus über einem Reiter des Buchs
+-- (z. B. dem Huhn) merkt es sich zusätzlich das Buch, an das der Reiter gehört.
 function CD.Debug()
-	for _, name in ipairs(CD.BOOKS) do
+	local f = GetMouseFoci and GetMouseFoci()[1] or (GetMouseFocus and GetMouseFocus())
+	if f and f.GetName and f ~= WorldFrame then
+		local chain, x = {}, f
+		for _ = 1, 8 do
+			if not x or x == UIParent then break end
+			chain[#chain + 1] = (x.GetName and x:GetName() or "?") .. "/" .. (x.GetObjectType and x:GetObjectType() or "?")
+			x = x.GetParent and x:GetParent()
+		end
+		P.Print("Unter der Maus: %s", table.concat(chain, " < "))
+		local top = topOf(f)
+		local name = top and top.GetName and top:GetName()
+		local isButton = f.IsObjectType and (f:IsObjectType("Button") or f:IsObjectType("CheckButton"))
+		if D and isButton and f ~= tab and name and _G[name] == top and not name:find("^ChatFrame") then
+			D.bookName = name
+			P.Print("Gemerkt: Der Reiter kommt an |cffffd100%s|r.", name)
+			hookBook(top)
+			if top:IsShown() then P.Call("Cooldown-Reiter", placeTab, top) end
+		end
+	end
+	local list = {}
+	if D and D.bookName then list[#list + 1] = D.bookName end
+	for _, n in ipairs(CD.BOOKS) do list[#list + 1] = n end
+	for _, name in ipairs(list) do
 		local book = _G[name]
 		if book then
 			local tabs = book:IsShown() and sideTabs(book) or {}
 			P.Print("%s: %s, %d Reiter rechts gefunden", name, book:IsShown() and "offen" or "zu", #tabs)
 			for i, b in ipairs(tabs) do
-				P.Print("  %d. %s (%dx%d)", i, b:GetName() or "ohne Namen", b:GetWidth() or 0, b:GetHeight() or 0)
+				local par = b:GetParent()
+				P.Print("  %d. %s (%dx%d, gehört zu %s)", i, b:GetName() or "ohne Namen", b:GetWidth() or 0, b:GetHeight() or 0, par and par.GetName and par:GetName() or "?")
 			end
 		else
 			P.Print("%s: nicht geladen", name)
 		end
 	end
-	local f = GetMouseFoci and GetMouseFoci()[1] or (GetMouseFocus and GetMouseFocus())
-	if f and f.GetName then P.Print("Unter der Maus: %s", f:GetName() or "ohne Namen") end
+	if tab then
+		P.Print("Taschenuhr-Reiter: %s, an %s", tab:IsVisible() and "sichtbar" or "versteckt", tab:GetParent() and tab:GetParent():GetName() or "?")
+	else
+		P.Print("Taschenuhr-Reiter: noch nicht angelegt (Buch nicht erkannt)")
+	end
 end
 
 ---------------------------------------------------------------------------
