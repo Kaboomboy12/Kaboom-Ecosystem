@@ -1,9 +1,9 @@
 -- Gemeinsame Daten Capital/Lite (Capital 1.12.0): Umzug in KaboomCapitalData (Kit-Speicher), Sicherung eine Sitzung,
 -- danach nichts doppelt; ohne Kit bleibt alles in der eigenen Datei.
 local M = dofile("mock.lua")
-local kitSV = "KaboomKitDB, KaboomCapitalData"
-C_AddOns = { GetAddOnMetadata = function(a, f) if f == "SavedVariables" and a == "KaboomKit" then return kitSV end return "1" end }
-KaboomKit = {}
+-- wie im Spiel: "SavedVariables" kommt nicht aus der .toc, nur das Feld des Kits zählt
+C_AddOns = { GetAddOnMetadata = function() return nil end }
+KaboomKit = { CAPITAL_DATA = true }
 local function copy(t, seen) -- wie das Speichern: ohne Metatabellen
 	if type(t) ~= "table" then return t end
 	local c = {}

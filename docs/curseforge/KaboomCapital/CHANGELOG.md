@@ -1,5 +1,9 @@
 # Kaboom Capital – Änderungen
 
+## 1.12.1
+
+- Umzug in den gemeinsamen Speicher fand nicht statt (Kit wurde nicht erkannt); jetzt klappt das Teilen mit Capital Lite
+
 ## 1.12.0
 
 - AH-Daten liegen jetzt im gemeinsamen Speicher von Kaboom Kit und werden mit Capital Lite geteilt: nichts doppelt, Wechsel zwischen Capital und Lite ohne Datenverlust

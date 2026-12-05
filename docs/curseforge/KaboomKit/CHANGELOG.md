@@ -1,5 +1,9 @@
 # Kaboom Kit – Änderungen
 
+## 0.23.1
+
+- Gemeinsamer Speicher für Capital/Lite wird jetzt sicher erkannt (das Spiel verrät die Speicher-Liste der .toc nicht)
+
 ## 0.23.0
 
 - Neuer gemeinsamer Speicher für Kaboom Capital und Capital Lite (KaboomCapitalData)
