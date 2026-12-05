@@ -1,5 +1,9 @@
 # Kaboom Capital – Änderungen
 
+## 1.10.0
+
+- AH-Vorschau: Knopf „Balken“/„Linie“ schaltet die Darstellung um (wird gemerkt)
+
 ## 1.9.0
 
 - AH-Vorschau: Artikel im Auktionshaus anklicken → ist Capital zu, erscheint rechts am AH ein kleiner Preis-Graph (24 Std / 7 Tage / 30 Tage, Knopf „In Capital“); ist Capital offen, springt es selbst zum Artikel, auch wenn er nicht auf der Liste steht
