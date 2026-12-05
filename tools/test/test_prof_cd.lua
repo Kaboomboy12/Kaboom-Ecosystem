@@ -89,3 +89,15 @@ cds[77777] = { now - 12 * 3600, 23 * 3600 }
 c.list.s99999 = nil
 CD.ScanSpellbook()
 print("Zauberbuch 11 Std.:", c.list.s77777 and math.floor((c.list.s77777.readyAt - time()) / 3600), "Ruhestein:", c.list.s8690)
+-- 0.3.2: Reiter gehören nicht zum Buch (EnumerateFrames) + Buch per Maus lernen
+local frames = {}
+EnumerateFrames = function(f) if not f then return frames[1] end for i, x in ipairs(frames) do if x == f then return frames[i + 1] end end end
+local book2 = CreateFrame("Frame", "ForeverProfBook", UIParent) book2:SetSize(750, 670) book2:Show()
+local u1 = CreateFrame("CheckButton", "SideTabA", UIParent) u1:SetSize(40, 40) u1._props.Left = { 762 } u1._props.Top = { 480 } u1:Show()
+local u2 = CreateFrame("CheckButton", "SideTabB", UIParent) u2:SetSize(40, 40) u2._props.Left = { 762 } u2._props.Top = { 430 } u2:Show()
+frames = { book2, u1, u2 }
+GetMouseFoci = function() return { u2 } end
+u2.GetParent = function() return book2 end
+CD.Debug()
+local tab = _G.KaboomProfessionsCooldownTab
+print("gelernt:", P.db.cd.bookName, "Reiter an:", tab:GetParent() == book2, tab:GetWidth())
