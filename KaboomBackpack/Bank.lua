@@ -156,7 +156,7 @@ function B:StorePlan()
 	local target, total = {}, 0
 	for _, e in ipairs(self:List().items) do
 		local bags = self:Bags(e.id)
-		local keep = e.keep or 0
+		local keep = self:Keep(e.id)
 		if bags > keep then
 			target[e.id] = keep
 			total = total + bags - keep

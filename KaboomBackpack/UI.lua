@@ -138,6 +138,7 @@ function B:OptionsMenu(anchor)
 		{ text = "An der Bank von selbst öffnen", checked = o.autoBank, onClick = function() o.autoBank = not o.autoBank end },
 		{ text = "Am Auktionshaus von selbst öffnen", checked = o.autoAH, onClick = function() o.autoAH = not o.autoAH end },
 		{ text = "Knopf an der Minikarte", checked = o.button and true or false, onClick = function() self:SetButton(not o.button) end },
+		{ text = "Immer behalten (alle Rucksäcke)  >", onClick = function() C_Timer.After(0, function() B:KeepOverview(anchor) end) end },
 		{ text = "Kurze Hilfe im Chat", onClick = function() self:Help() end },
 	})
 end
@@ -149,7 +150,7 @@ function B:EntryMenu(anchor, id)
 	for _, cat in ipairs(self.CATS) do
 		entries[#entries + 1] = { text = "Kategorie: " .. cat, checked = self:CategoryOf(e) == cat, onClick = function() self:SetCategory(id, cat) end }
 	end
-	local keep = e.keep or 0
+	local keep = self:Keep(id)
 	entries[#entries + 1] = { text = "Immer behalten: " .. (keep > 0 and (YELLOW .. keep .. "|r") or "aus") .. "  >", onClick = function()
 		C_Timer.After(0, function() B:KeepMenu(anchor, id) end)
 	end }
@@ -169,20 +170,63 @@ function B:TrashMenu(anchor)
 	W.Menu(anchor, entries)
 end
 
+-- Übersicht „Immer behalten“ für alle Rucksäcke (seit 0.7.4)
+function B:KeepOverview(anchor)
+	local ids = {}
+	for id in pairs(self.db.keep) do ids[#ids + 1] = id end
+	table.sort(ids, function(a, b) return (Kit.ItemName(a) or "") < (Kit.ItemName(b) or "") end)
+	local entries = { { text = "Bleibt beim Einlagern immer in den Taschen:", disabled = true } }
+	for _, id in ipairs(ids) do
+		local icon = Kit.ItemIcon(id)
+		entries[#entries + 1] = {
+			text = (icon and ("|T" .. icon .. ":16:16|t ") or "") .. Kit.ColoredName(id) .. "  " .. YELLOW .. self.db.keep[id] .. "|r",
+			onClick = function() C_Timer.After(0, function() B:KeepMenu(anchor, id) end) end,
+		}
+	end
+	if #ids == 0 then entries[#entries + 1] = { text = GREY .. "Noch nichts eingetragen.|r", disabled = true } end
+	if W.Ask then
+		entries[#entries + 1] = { text = YELLOW .. "+ Gegenstand eintragen …|r", onClick = function() B:AskKeep() end }
+	end
+	W.Menu(anchor, entries)
+end
+
+-- Gegenstand + Menge für „Immer behalten“ abfragen (Name, Nummer oder Link)
+function B:AskKeep()
+	W.Ask({
+		text = "Welcher Gegenstand soll immer in den Taschen bleiben?\n(Name oder Nummer, z. B. Ankh)",
+		letters = 120,
+		onAccept = function(text)
+			local id = Kit.ParseItem(text or "")
+			if not id then B.Print("Nicht gefunden: %s", tostring(text)) return end
+			C_Timer.After(0.05, function()
+				W.Ask({
+					text = "Wie viele " .. Kit.ColoredName(id) .. " immer behalten?",
+					default = tostring(math.max(1, B:Keep(id))),
+					letters = 5,
+					onAccept = function(n)
+						B:SetKeep(id, n)
+						B.Print("Immer behalten: %s× %s.", tostring(B:Keep(id)), Kit.ColoredName(id))
+					end,
+				})
+			end)
+		end,
+	})
+end
+
 -- „Immer behalten“ (seit 0.7.0): so viele bleiben beim Einlagern in den Taschen
 function B:KeepMenu(anchor, id)
 	local e = self:Entry(id)
-	if not e then return end
-	local cur = e.keep or 0
-	local entries = { { text = "Beim Einlagern immer in den Taschen lassen:", disabled = true } }
+	local want = e and e.want or 0
+	local cur = self:Keep(id)
+	local entries = { { text = Kit.ColoredName(id) .. " immer in den Taschen lassen (alle Rucksäcke):", disabled = true } }
 	local stack = self:StackSize(id)
 	local seen = {}
-	for _, n in ipairs({ 0, 1, 2, 3, 5, 10, 20, stack, e.want }) do
+	for _, n in ipairs({ 0, 1, 2, 3, 5, 10, 20, stack, want }) do
 		if n and n >= 0 and not seen[n] then
 			seen[n] = true
 			local text = n == 0 and "Nichts (alles einlagern)" or (n .. " Stück")
 			if n == stack and n > 1 then text = text .. GREY .. " (ein Stapel)|r" end
-			if n == e.want and n > 0 then text = text .. GREY .. " (ganze Mitnehm-Menge)|r" end
+			if n == want and n > 0 then text = text .. GREY .. " (ganze Mitnehm-Menge)|r" end
 			entries[#entries + 1] = { text = text, checked = cur == n, onClick = function() B:SetKeep(id, n) end }
 		end
 	end
