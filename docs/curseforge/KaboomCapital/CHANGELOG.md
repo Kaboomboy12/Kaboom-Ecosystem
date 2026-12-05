@@ -1,5 +1,10 @@
 # Kaboom Capital – Änderungen
 
+## 1.8.0
+
+- Tooltip: neue Zeile „Bestand AH 7 Tage“ zeigt, ob der Bestand im AH zunimmt oder abnimmt (mit Prozent und Stückzahlen), abschaltbar in den Optionen
+- Neue Tooltip-Zeilen erscheinen an ihrem Platz statt ganz unten
+
 ## 1.7.1
 
 - Tooltip: AH-Namen in Farbe (Horde rot, Allianz blau, Neutral gelb)

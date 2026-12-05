@@ -21,7 +21,7 @@ FB.VERSION = (readMeta and readMeta(addonName, "Version")) or "?"
 ---------------------------------------------------------------------------
 local LINE_TABLE = {
 	{ "kurs", "Kurs jetzt" }, { "avg7", "Ø 7 Tage" }, { "avg30", "Ø 30 Tage" },
-	{ "range7", "Tief / Hoch 7 Tage" }, { "stock", "Bestand im AH" }, { "cheap", "Billigste Zeit" },
+	{ "range7", "Tief / Hoch 7 Tage" }, { "stock", "Bestand im AH" }, { "stocktrend", "Bestand im AH: nimmt zu / ab (7 Tage)", true }, { "cheap", "Billigste Zeit" },
 	{ "age", "Stand der Daten" }, { "wish", "Deine Preiswarnung" }, { "tags", "Tags" },
 	{ "ekavg", "Ø Einkauf" }, { "vkavg", "Ø Verkauf" }, { "ekqty", "Insgesamt eingekauft" },
 	{ "vkqty", "Insgesamt verkauft" }, { "profit", "Gewinn je Stück" },
@@ -594,8 +594,17 @@ local function refreshTooltipLines(tip)
 		local key = lines[i].key
 		if valid[key] then present[key] = true else table.remove(lines, i) end
 	end
-	for _, line in ipairs(FB.TOOLTIP_LINES) do
-		if not present[line.key] then lines[#lines + 1] = lineSwitch(line) end
+	-- Neue Zeile hinter ihren Vorgänger aus der Liste setzen (sonst ans Ende), seit 1.8.0
+	for i, line in ipairs(FB.TOOLTIP_LINES) do
+		if not present[line.key] then
+			local at = #lines + 1
+			local prev = FB.TOOLTIP_LINES[i - 1]
+			if prev then
+				for k, l in ipairs(lines) do if l.key == prev.key then at = k + 1 break end end
+			end
+			table.insert(lines, at, lineSwitch(line))
+			present[line.key] = true
+		end
 	end
 	-- Umstellung 2: Tooltip für alle Gegenstände, Kurs/Bestand/Stand immer an
 	if tip.v2 then return end

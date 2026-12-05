@@ -19,7 +19,7 @@ FB.History = H
 local prices = { faction = { 250, M.now - 600, 1234 }, neutral = { 270, M.now - 9000, 50 } }
 function H:Price(id, house) local p = prices[house] if p then return p[1], p[2], p[3] end end
 function H:Stats(id, hours, house) return { avg = hours == 168 and 240 or 230, low = 200, high = 300 } end
-function H:Daily(id, n, house) local d, q = {}, {} for i = 1, n do if i % 3 ~= 0 then d[i] = 200 + i * 5 q[i] = 1000 + i end end return d, q end
+function H:Daily(id, n, house) local d, q = {}, {} for i = 1, n do if i % 3 ~= 0 then d[i] = 200 + i * 5 q[i] = 1000 + i * 40 end end return d, q end
 function H:Profile() return { cheap = { label = "Di 4 Uhr" } } end
 local I = {}
 FB.Inventory = I
@@ -33,7 +33,7 @@ function FB.Trades:Summary() return { buyQ = 30, buyM = 5400, sellQ = 10, sellM 
 IsAltKeyDown = function() return M.alt end
 M.load(arg[1] or "../../KaboomCapital/Tooltip.lua")
 local T = FB.Tooltip
-local keys = { "kurs", "avg7", "avg30", "range7", "stock", "cheap", "age", "wish", "vendor", "overvendor", "trend", "inv", "worth", "breakeven", "usedin", "tags", "ekavg", "vkavg", "ekqty", "vkqty", "profit" }
+local keys = { "kurs", "avg7", "avg30", "range7", "stock", "stocktrend", "cheap", "age", "wish", "vendor", "overvendor", "trend", "inv", "worth", "breakeven", "usedin", "tags", "ekavg", "vkavg", "ekqty", "vkqty", "profit" }
 local function opts(extra)
 	local o = { lines = {}, labelColor = "blau", coins = false, header = true, sep = true, compact = false, when = "always", stack = true }
 	for _, k in ipairs(keys) do o.lines[#o.lines + 1] = { key = k, on = true } end
