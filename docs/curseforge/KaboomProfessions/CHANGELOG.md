@@ -1,5 +1,11 @@
 # Kaboom Professions – Änderungen
 
+## 0.3.0
+
+- Neu: Berufs-Cooldowns aller Charaktere (Tiefsteinsalz, Mondstoff, Transmutationen, Engagiertes Studium u. a.) in einem eigenen Reiter im Berufebuch
+- Fenster mit Gegenstand, Tooltip und Charakter, sobald ein Cooldown bereit ist
+- `/kprof test` zeigt das Fenster zum Ausprobieren, `/kprof cd` öffnet die Liste als eigenes Fenster
+
 ## 0.2.3
 
 - Name überall mit „Kaboom“ davor (Fenstertitel, Minikarte, Chat, Übersicht)

@@ -7,6 +7,8 @@ Im Berufefenster: Preise der Zutaten, Herstellungskosten, AH-Preis des fertigen 
 - Einzelpreise der Zutaten im Tooltip, Händlerpreise werden beim Händler gelernt
 - Gewinnspalte in der Rezeptliste, verträgt sich mit anderen Addons in der Liste
 - Neues und altes Berufefenster
+- Berufs-Cooldowns aller deiner Charaktere (Tiefsteinsalz, Mondstoff, Transmutationen, Engagiertes Studium …) als eigener Reiter im Berufebuch
+- Fenster mit Gegenstand und Tooltip, sobald ein Cooldown bereit ist (`/kprof test` zum Ausprobieren)
 
 ## Benötigt
 - **Kaboom Kit** (`KaboomKit`) – ohne den Baukasten lädt das Addon nicht.
