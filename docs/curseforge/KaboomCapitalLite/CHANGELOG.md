@@ -1,5 +1,9 @@
 # Kaboom Capital Lite – Änderungen
 
+## 0.1.3
+
+- In der AddOn-Liste unter Kaboom Kit eingerückt
+
 ## 0.1.2
 
 - In der AddOn-Liste nicht mehr unter Kaboom Capital eingerückt, sondern nur unter Kaboom Kit (erkennt das volle Capital weiter beim Einloggen)

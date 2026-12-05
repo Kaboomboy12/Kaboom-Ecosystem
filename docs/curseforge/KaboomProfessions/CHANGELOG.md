@@ -1,5 +1,9 @@
 # Kaboom Professions – Änderungen
 
+## 0.3.5
+
+- In der AddOn-Liste unter Kaboom Kit eingerückt
+
 ## 0.3.4
 
 - Suche nach dem Berufebuch stolpert nicht mehr über geschützte Spielfenster
