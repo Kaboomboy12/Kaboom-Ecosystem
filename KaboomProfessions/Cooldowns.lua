@@ -34,6 +34,26 @@ CD.SPELLS = {
 CD.ITEMS = {
 	[15846] = { out = 15409, spell = 19566 }, -- Salzstreuer: Tiefsteinsalz → Raffiniertes Tiefsteinsalz
 }
+-- Alle bekannten langen Cooldowns auf Forever (für „Kein Charakter“ unten auf der Seite, seit 0.3.11).
+-- Quelle: Spiel-Tooltips (Salzstreuer 71 Std., Mondstoff 95 Std., Arkanit/Legionit 47 Std., Essenzen 23 Std.,
+-- Eisen zu Gold / Mithril zu Echtsilber 1 Std.) plus Engagiertes Studium aus den Vermächtnissen.
+CD.KNOWN = {
+	{ kind = "item", id = 15846, prof = "Lederverarbeitung" },               -- Salzstreuer
+	{ kind = "spell", id = 18560, prof = "Schneiderei" },                    -- Mondstoff
+	{ kind = "spell", id = 17187, prof = "Alchemie" },                       -- Transmutieren: Arkanit
+	{ names = { "Transmutieren: Legionit", "Transmute: Legionite" }, prof = "Alchemie", icon = "Interface\\Icons\\Trade_Alchemy" },
+	{ kind = "spell", id = 17559, prof = "Alchemie" },
+	{ kind = "spell", id = 17560, prof = "Alchemie" },
+	{ kind = "spell", id = 17561, prof = "Alchemie" },
+	{ kind = "spell", id = 17562, prof = "Alchemie" },
+	{ kind = "spell", id = 17563, prof = "Alchemie" },
+	{ kind = "spell", id = 17564, prof = "Alchemie" },
+	{ kind = "spell", id = 17565, prof = "Alchemie" },
+	{ kind = "spell", id = 17566, prof = "Alchemie" },
+	{ kind = "spell", id = 11479, prof = "Alchemie" },
+	{ kind = "spell", id = 11480, prof = "Alchemie" },
+	{ names = { "Engagiertes Studium", "Dedicated Study" }, prof = "Vermächtnisse", icon = "Interface\\Icons\\INV_Misc_Book_09" },
+}
 local ITEM_SPELL = {}
 for id, v in pairs(CD.ITEMS) do ITEM_SPELL[v.spell] = id end
 
@@ -508,6 +528,37 @@ end
 ---------------------------------------------------------------------------
 local ROW_H = 22
 
+-- Name/Symbol eines Eintrags aus CD.KNOWN
+function CD.KnownLabel(k)
+	if k.kind == "item" then
+		local n = Kit.ItemName(k.id)
+		if not n then Kit.RequestItem(k.id) end
+		return n or ("Gegenstand " .. k.id)
+	elseif k.kind == "spell" then
+		return spellName(k.id) or ("Zauber " .. k.id)
+	end
+	return k.names[1]
+end
+function CD.KnownIcon(k)
+	return (k.kind == "item" and Kit.ItemIcon(k.id)) or (k.kind == "spell" and spellIcon(k.id)) or k.icon or CD.ICON
+end
+-- Hat irgendein Charakter diesen Cooldown schon?
+function CD.HasAnyone(k)
+	for _, c in pairs(D.chars) do
+		if k.kind == "item" and c.list["i" .. k.id] then return true end
+		if k.kind == "spell" and c.list["s" .. k.id] then return true end
+		if k.names then
+			for _, e in pairs(c.list) do
+				if not e.test then
+					local l = CD.Label(e)
+					for _, n in ipairs(k.names) do if l == n or e.name == n then return true end end
+				end
+			end
+		end
+	end
+	return false
+end
+
 local function rowsData()
 	local out = {}
 	local myGuid = UnitGUID("player")
@@ -530,12 +581,21 @@ local function rowsData()
 		end)
 		for _, r in ipairs(list) do out[#out + 1] = r end
 	end
-	return out
+	-- Bekannte Cooldowns, die (noch) kein Charakter hat
+	local missing = {}
+	for _, k in ipairs(CD.KNOWN) do
+		if not CD.HasAnyone(k) then missing[#missing + 1] = { missing = true, k = k } end
+	end
+	if #missing > 0 then
+		out[#out + 1] = { head = true, missingHead = true }
+		for _, r in ipairs(missing) do out[#out + 1] = r end
+	end
+	return out, #chars
 end
 
 local function rowMenu(row)
 	local d = row.data
-	if not d then return end
+	if not d or d.missing or d.missingHead then return end
 	local entries
 	if d.head then
 		entries = { { text = "Charakter aus der Liste entfernen", onClick = function()
@@ -588,7 +648,22 @@ local function makeRow(list)
 		local d = self.data
 		if not d then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		if d.head then
+		if d.missingHead then
+			GameTooltip:AddLine("Kein Charakter")
+			GameTooltip:AddLine("Diese Cooldowns kennt das Addon, aber keiner deiner Charaktere hat sie bisher benutzt oder gelernt.", 1, 1, 1, true)
+			GameTooltip:Show()
+			return
+		elseif d.missing then
+			local k = d.k
+			if k.kind == "item" then GameTooltip:SetItemByID(k.id)
+			elseif k.kind == "spell" and GameTooltip.SetSpellByID then GameTooltip:SetSpellByID(k.id)
+			else GameTooltip:AddLine(k.names[1]) end
+			GameTooltip:AddLine(" ")
+			GameTooltip:AddDoubleLine("Beruf:", k.prof or "?", 1, 0.82, 0, 1, 1, 1)
+			GameTooltip:AddLine("Noch bei keinem Charakter.", 0.6, 0.6, 0.6)
+			GameTooltip:Show()
+			return
+		elseif d.head then
 			GameTooltip:AddLine(CD.ClassName(d.c))
 			if d.c.realm then GameTooltip:AddLine(d.c.realm, 0.7, 0.7, 0.7) end
 			if d.c.seen then GameTooltip:AddLine("Zuletzt eingeloggt: " .. Kit.Ago(time() - d.c.seen), 0.7, 0.7, 0.7) end
@@ -612,6 +687,28 @@ end
 
 local function fillRow(row, d)
 	row.data = d
+	if d.missingHead then
+		row.icon:Hide()
+		row.name:ClearAllPoints()
+		row.name:SetPoint("LEFT", 6, 0)
+		row.name:SetPoint("RIGHT", row.time, "LEFT", -6, 0)
+		row.name:SetFontObject("GameFontNormal")
+		row.name:SetText(GREY .. "Kein Charakter|r")
+		row.time:SetText("")
+		return
+	elseif d.missing then
+		row.icon:Show()
+		row.icon:SetTexture(CD.KnownIcon(d.k))
+		row.icon:SetDesaturated(true)
+		row.name:ClearAllPoints()
+		row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+		row.name:SetPoint("RIGHT", row.time, "LEFT", -6, 0)
+		row.name:SetFontObject("GameFontDisable")
+		row.name:SetText(CD.KnownLabel(d.k))
+		row.time:SetText(GREY .. (d.k.prof or "") .. "|r")
+		return
+	end
+	row.icon:SetDesaturated(false)
 	if d.head then
 		row.icon:Hide()
 		row.name:ClearAllPoints()
@@ -704,87 +801,23 @@ function CD.Toggle()
 end
 
 ---------------------------------------------------------------------------
--- Reiter im Berufebuch (unter den vorhandenen Reitern rechts)
+-- Reiter „Cooldowns“ im Berufefenster (seit 0.3.11 direkt am echten Fenster)
+-- Forever (Spielart „Camelot“): Das Berufebuch ist `ProfessionsFrame` aus Blizzard_Professions. Reiter rechts:
+-- ProfessionsOverviewTab + rightProfessionTabs (Vorlage LargeSideTabButtonTemplate, Klick über OnMouseUp),
+-- Seiten: CraftingPage und BookPage. Jeder Reiter-Klick endet in ProfessionsFrame:RightTabSelected(tab).
+-- Unser Reiter nutzt dieselbe Vorlage (sieht genau gleich aus). Unsere Seite liegt über den Seiten des Spiels,
+-- die solange nur unsichtbar (Alpha 0) sind: kein Hide, nichts in Blizzard-Tabellen schreiben → kein Taint.
 ---------------------------------------------------------------------------
-CD.BOOKS = { "ProfessionsBookFrame", "SpellBookFrame" }
-local tab, pane, paneBook
-local hookedTabsRef = {} -- Reiter des Buchs (werden nie ausgeblendet)
+local tab, pane, frame
 local hidePane
-local restoreChecked = {}
+local saved = {}
 
--- vorhandene Reiter rechts am Buch suchen (Knöpfe, die rechts herausragen)
--- Bildschirmlage eines Rahmens (unabhängig von Skalierung): links, rechts, oben, unten
-local function rect(f)
-	local l, r, t, b = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
-	if not (l and r and t and b) then return nil end
-	local sc = f:GetEffectiveScale() or 1
-	return l * sc, r * sc, t * sc, b * sc
+local function shown(r)
+	local ok, v = pcall(r.IsShown, r)
+	return ok and not secret(v) and v
 end
 
--- Ist f ein Reiter rechts am Buch? (Knopf, sichtbar, 20–70 px, links am rechten Buchrand)
-local function checkSideTab(f, bl, br, bt, bb)
-	if not usable(f) or f == tab or f == pane or f == alone then return false end
-	-- sichtbar? Geschützte Antwort zählt als sichtbar (Lage wird unten trotzdem geprüft)
-	local vis = f:IsVisible()
-	if not secret(vis) and not vis then return false end
-	local l, r, t, b = rect(f)
-	if not l or secret(l) or secret(t) then return false end
-	local sc = f:GetEffectiveScale() or 1
-	local w, h = (r - l) / sc, (t - b) / sc
-	if w < 20 or w > 80 or h < 20 or h > 80 then return false end
-	return l >= br - 24 and l <= br + 60 and t <= bt + 5 and b >= bb - 5
-end
--- in pcall: manche Spielfenster liefern geschützte Werte (secret), die man nicht prüfen darf (seit 0.3.5)
-local function isSideTab(f, bl, br, bt, bb)
-	local ok, yes = pcall(checkSideTab, f, bl, br, bt, bb)
-	return ok and yes == true
-end
-
--- vorhandene Reiter rechts am Buch suchen: erst unter dem Buch, sonst unter allen Rahmen (seit 0.3.2)
-local function sideTabs(book)
-	local out = {}
-	local bl, br, bt, bb = rect(book)
-	if not bl then return out end
-	local seen = {}
-	local function walk(fr, depth)
-		for _, ch in ipairs({ fr:GetChildren() }) do
-			local okS, shown = pcall(ch.IsShown, ch)
-			if usable(ch) and ch ~= tab and ch ~= pane and okS and not secret(shown) and shown then
-				if not seen[ch] and isSideTab(ch, bl, br, bt, bb) then seen[ch] = true out[#out + 1] = ch end
-				if depth < 4 then walk(ch, depth + 1) end
-			end
-		end
-	end
-	walk(book, 1)
-	if #out == 0 and EnumerateFrames then
-		local f = EnumerateFrames()
-		local n = 0
-		while f and n < 20000 do
-			n = n + 1
-			if not seen[f] and isSideTab(f, bl, br, bt, bb) then seen[f] = true out[#out + 1] = f end
-			f = EnumerateFrames(f)
-		end
-	end
-	table.sort(out, function(x, y) return select(3, rect(x)) > select(3, rect(y)) end)
-	-- Teile desselben Reiters (Symbol, Rahmen, Knopf) zusammenfassen: je Höhe der größte (seit 0.3.7)
-	local merged = {}
-	for _, f in ipairs(out) do
-		local l, r, t, b = rect(f)
-		local last = merged[#merged]
-		if last and math.abs(last.t - t) < 12 then
-			if (r - l) * (t - b) > last.area then last.f, last.area = f, (r - l) * (t - b) end
-		else
-			merged[#merged + 1] = { f = f, t = t, area = (r - l) * (t - b) }
-		end
-	end
-	local res = {}
-	for i, m in ipairs(merged) do res[i] = m.f end
-	return res
-end
-CD.SideTabs = sideTabs
-
--- Höchste Ebene unter einem Rahmen (alle Kinder bis Tiefe 10), damit Reiter/Seite darüber liegen, aber in der
--- Schicht des Buchs bleiben und nicht über anderen Fenstern schweben (seit 0.3.9, Tiefe 10 seit 0.3.10)
+-- Höchste Ebene unter einem Rahmen (Kinder bis Tiefe 10), damit die Seite über allem im Fenster liegt
 local function topLevel(f, depth)
 	local okL, best = pcall(f.GetFrameLevel, f)
 	best = (okL and type(best) == "number") and best or 0
@@ -801,52 +834,190 @@ local function topLevel(f, depth)
 	return best
 end
 
--- Inhalt des Buchs, solange unsere Seite offen ist, unsichtbar machen (seit 0.3.10): alles, was ganz in der
--- Fläche der Seite liegt (Berufe-Leisten, Knöpfe …), bekommt Alpha 0; Rahmen, Titel, X und Reiter bleiben.
-local faded = {} -- Rahmen → alte Durchsichtigkeit
-local function rectOf(f)
-	local ok, l, b, w, h = pcall(f.GetRect, f)
-	if not ok or secret(l) or secret(w) or not (l and w) then return end
-	local sc = f:GetEffectiveScale() or 1
-	return l * sc, (l + w) * sc, (b + h) * sc, b * sc
+local function blizzTabs()
+	local list = {}
+	if not frame then return list end
+	local o = rawget(frame, "ProfessionsOverviewTab")
+	if o then list[#list + 1] = o end
+	local r = rawget(frame, "rightProfessionTabs")
+	if type(r) == "table" then for _, t in ipairs(r) do list[#list + 1] = t end end
+	return list
 end
-local function fadeInside(f, pl, pr, pt, pb, depth)
-	local okC, kids = pcall(function() return { f:GetChildren() } end)
-	if not okC then return end
-	for _, ch in ipairs(kids) do
-		if usable(ch) and ch ~= pane and ch ~= tab and not hookedTabsRef[ch] then
-			local l, r, t, b = rectOf(ch)
-			if l and r - l > 0 and t - b > 0 then
-				local inside = l >= pl - 6 and r <= pr + 6 and t <= pt + 6 and b >= pb - 6
-				local overlaps = l < pr and r > pl and b < pt and t > pb
-				if inside then
-					if faded[ch] == nil then
-						local okA, al = pcall(ch.GetAlpha, ch)
-						faded[ch] = (okA and type(al) == "number" and not secret(al)) and al or 1
-						pcall(ch.SetAlpha, ch, 0)
-					end
-				elseif overlaps and depth < 4 then
-					fadeInside(ch, pl, pr, pt, pb, depth + 1)
-				end
-			end
-		end
+CD.BlizzTabs = blizzTabs
+
+-- Seiten des Spiels und deren Auswahl-Leuchten unsichtbar bzw. wieder sichtbar
+local PAGES = { "CraftingPage", "BookPage" }
+local function setGamePages(alpha)
+	if not frame then return end
+	for _, key in ipairs(PAGES) do
+		local pg = rawget(frame, key)
+		if type(pg) == "table" and pg.SetAlpha then pcall(pg.SetAlpha, pg, alpha) end
+	end
+	for _, t in ipairs(blizzTabs()) do
+		local sel = rawget(t, "SelectedTexture")
+		if type(sel) == "table" and sel.SetAlpha then pcall(sel.SetAlpha, sel, alpha) end
 	end
 end
-local function fadeBook(book)
-	local pl, pr, pt, pb = rectOf(pane)
-	if pl then fadeInside(book, pl, pr, pt, pb, 0) end
+
+local function titleText()
+	local ok, fs = pcall(function() return frame:GetTitleText() end)
+	if ok and type(fs) == "table" and fs.GetText then return fs end
 end
-local function unfadeBook()
-	for f, al in pairs(faded) do pcall(f.SetAlpha, f, al) end
-	wipe(faded)
+local function portrait()
+	local ok, p = pcall(function() return frame:GetPortrait() end)
+	if ok and type(p) == "table" and p.GetTexture then return p end
+end
+local function setPortrait(p, tex)
+	if SetPortraitToTexture then
+		if pcall(SetPortraitToTexture, p, tex) then return end
+	end
+	pcall(p.SetTexture, p, tex)
 end
 
-local showPane
-function hidePane()
-	if pane then pane:Hide() end
-	unfadeBook()
-	if tab then tab:SetChecked(false) end
+local function setTitle()
+	local fs, p = titleText(), portrait()
+	if fs then
+		local okT, t = pcall(fs.GetText, fs)
+		saved.title = okT and not secret(t) and t or nil
+		fs:SetText("Berufs-Cooldowns")
+	end
+	if p then
+		local okP, tex = pcall(p.GetTexture, p)
+		saved.portrait = okP and not secret(tex) and tex or nil
+		setPortrait(p, CD.ICON)
+		local okN, now = pcall(p.GetTexture, p)
+		saved.ours = okN and now or nil
+	end
 end
+-- nur zurücksetzen, wenn das Spiel inzwischen nichts Eigenes gesetzt hat (z. B. „Berufe“ beim Übersichts-Reiter)
+local function restoreTitle()
+	local fs, p = titleText(), portrait()
+	if fs and saved.title then
+		local okT, t = pcall(fs.GetText, fs)
+		if okT and t == "Berufs-Cooldowns" then fs:SetText(saved.title) end
+	end
+	if p and saved.portrait then
+		local okN, now = pcall(p.GetTexture, p)
+		if okN and now == saved.ours then setPortrait(p, saved.portrait) end
+	end
+	wipe(saved)
+end
+
+function hidePane()
+	local was = pane and pane.open
+	if pane then pane:Hide() pane.open = nil end
+	if tab and tab.SetChecked then pcall(tab.SetChecked, tab, false) end
+	if was then
+		setGamePages(1)
+		restoreTitle()
+	end
+end
+CD.HidePane = hidePane
+
+local function makePane()
+	pane = CreateFrame("Frame", "KaboomProfessionsCooldownPage", frame)
+	pane:EnableMouse(true)
+	pane:EnableMouseWheel(true)
+	-- kein eigener Grund: Durch die Seite sieht man den Hintergrund des Berufefensters (wie die Übersicht)
+	makeView(pane)
+	pane:Hide()
+end
+
+local function showPane()
+	if not frame then return end
+	if not pane then makePane() end
+	pane:ClearAllPoints()
+	pane:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -58)
+	pane:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -8, 6)
+	pane:SetFrameLevel(math.min(topLevel(frame) + 20, 9000))
+	setGamePages(0)
+	if not pane.open then setTitle() end
+	pane.open = true
+	pane:Show()
+	pcall(tab.SetChecked, tab, true)
+	P.Call("Cooldowns anzeigen", CD.Refresh)
+end
+CD.ShowPane = showPane
+
+local function tabClick()
+	if pane and pane.open then return end -- wie die Reiter des Spiels: nochmal klicken ändert nichts
+	local ok, err = pcall(showPane)
+	if not ok then
+		P.Print("Cooldown-Seite konnte nicht öffnen: %s", tostring(err))
+		if Kit.ReportError then Kit.ReportError(err, "Cooldown-Reiter", "KaboomProfessions", true) end
+	end
+end
+
+local function makeTab()
+	local ok, t = pcall(CreateFrame, "Frame", "KaboomProfessionsCooldownTab", frame, "LargeSideTabButtonTemplate")
+	if not ok or not t then
+		P.Print("Cooldown-Reiter: Vorlage des Spiels fehlt (%s).", tostring(t))
+		return
+	end
+	tab = t
+	tab.tooltipText = "Berufs-Cooldowns"
+	if tab.Icon then
+		tab.Icon:SetTexture(CD.ICON)
+		if tab.SetFillToInterior then
+			pcall(tab.SetFillToInterior, tab, true) -- wie die Berufe-Reiter (Symbol füllt das Innere)
+		else
+			tab.Icon:SetTexCoord(0.03125, 0.96875, 0.03125, 0.96875)
+			tab.Icon:SetSize(50, 50)
+		end
+	end
+	if tab.SetCustomOnMouseUpHandler then
+		tab:SetCustomOnMouseUpHandler(function(_, button, upInside)
+			if button == "LeftButton" and upInside then P.Call("Cooldown-Reiter", tabClick) end
+		end)
+	else
+		tab:SetScript("OnMouseUp", function(_, button) if button == "LeftButton" then P.Call("Cooldown-Reiter", tabClick) end end)
+	end
+	pcall(tab.SetChecked, tab, false)
+end
+
+-- Reiter unter den letzten sichtbaren Reiter des Spiels (gleicher Abstand wie dort: 2)
+local function placeTab()
+	if not frame then return end
+	if not (P.opt and P.opt.cdTab) then
+		if tab then tab:Hide() end
+		hidePane()
+		return
+	end
+	if not tab then makeTab() end
+	if not tab then return end
+	local last
+	for _, t in ipairs(blizzTabs()) do if shown(t) then last = t end end
+	tab:ClearAllPoints()
+	if last then
+		tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -2)
+	else
+		tab:SetPoint("TOPLEFT", frame, "TOPRIGHT", 0, -60)
+	end
+	tab:Show()
+end
+CD.PlaceTab = placeTab
+
+local function attach()
+	local f = _G.ProfessionsFrame
+	if frame or type(f) ~= "table" or not usable(f) then return end
+	frame = f
+	if type(rawget(f, "RightTabSelected")) == "function" or f.RightTabSelected then
+		hooksecurefunc(f, "RightTabSelected", function(_, t) if t ~= tab then P.Call("Cooldown-Reiter", hidePane) end end)
+	end
+	if f.RefreshRightTabs then
+		hooksecurefunc(f, "RefreshRightTabs", function() P.Call("Cooldown-Reiter", placeTab) end)
+	end
+	if f.SelectBookPage then
+		hooksecurefunc(f, "SelectBookPage", function() P.Call("Cooldown-Reiter", hidePane) end)
+	end
+	f:HookScript("OnShow", function()
+		P.Call("Cooldown-Reiter", placeTab)
+		C_Timer.After(0.5, function() P.Call("Cooldowns lesen", CD.ScanSpellbook) end)
+	end)
+	f:HookScript("OnHide", function() P.Call("Cooldown-Reiter", hidePane) end)
+	placeTab()
+end
+CD.Attach = attach
 
 -- eigenes Fenster nur noch für /kprof cd
 local function makeAlone()
@@ -859,466 +1030,21 @@ local function makeAlone()
 end
 CD.MakeAlone = makeAlone
 
--- Seite „Cooldowns“ im Berufebuch: deckt den Inhalt unter der Titelleiste ab, wie ein Reiter des Spiels
-function showPane(book)
-	if not pane then
-		pane = CreateFrame("Frame", "KaboomProfessionsCooldownPage", book)
-		pane:EnableMouse(true)
-		-- deckender Grund, damit nichts vom Buch durchscheint (seit 0.3.10)
-		local base = pane:CreateTexture(nil, "BACKGROUND", nil, -8)
-		base:SetAllPoints()
-		base:SetColorTexture(0.09, 0.07, 0.05, 1)
-		local bg = pane:CreateTexture(nil, "BACKGROUND")
-		bg:SetAllPoints()
-		if W.HasAtlas and W.HasAtlas("QuestLog-main-background") then
-			bg:SetAtlas("QuestLog-main-background", false)
-			local dim = pane:CreateTexture(nil, "BORDER")
-			dim:SetAllPoints()
-			dim:SetColorTexture(0, 0, 0, 0.55)
-		else
-			bg:SetColorTexture(0.1, 0.08, 0.06, 1)
-		end
-		makeView(pane)
-		-- was das Spiel später wieder einblendet oder neu anlegt, ebenfalls ausblenden
-		local acc = 0
-		pane:HookScript("OnUpdate", function(self, el)
-			acc = acc + el
-			if acc < 0.5 then return end
-			acc = 0
-			if paneBook then
-				for f in pairs(faded) do
-					local okA, al = pcall(f.GetAlpha, f)
-					if okA and type(al) == "number" and not secret(al) and al > 0 then pcall(f.SetAlpha, f, 0) end
-				end
-				pcall(fadeBook, paneBook)
-			end
-		end)
-	end
-	pane:SetParent(book)
-	pane:ClearAllPoints()
-	pane:SetPoint("TOPLEFT", book, "TOPLEFT", 8, -50)
-	pane:SetPoint("BOTTOMRIGHT", book, "BOTTOMRIGHT", -8, 8)
-	local okS, st = pcall(book.GetFrameStrata, book)
-	if okS and type(st) == "string" then pane:SetFrameStrata(st) end
-	pane:SetFrameLevel(math.min(topLevel(book) + 20, 9000))
-	paneBook = book
-	pane:Show()
-	unfadeBook()
-	fadeBook(book)
-	tab:SetChecked(true)
-	P.Call("Cooldowns anzeigen", CD.Refresh)
-end
-
-local function tabClick(self)
-	local book = self.book
-	if not book then return end
-	if pane and pane:IsShown() then
-		hidePane()
-	else
-		local ok, err = pcall(showPane, book)
-		if not ok then
-			P.Print("Cooldown-Seite konnte nicht öffnen: %s", tostring(err))
-			if Kit.ReportError then Kit.ReportError(err, "Cooldown-Reiter", "KaboomProfessions", true) end
-		end
-	end
-	if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then pcall(PlaySound, SOUNDKIT.IG_CHARACTER_INFO_TAB) end
-end
-
-local function makeTab()
-	tab = CreateFrame("CheckButton", "KaboomProfessionsCooldownTab", UIParent)
-	tab:SetSize(32, 32)
-	tab:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	tab:EnableMouse(true)
-	tab.icon = tab:CreateTexture(nil, "ARTWORK")
-	tab.icon:SetTexture(CD.ICON)
-	tab.pool = {}
-	tab:SetScript("OnClick", function(self) P.Call("Cooldown-Reiter", tabClick, self) end)
-	tab:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:AddLine("Berufs-Cooldowns")
-		GameTooltip:AddLine("Kaboom Professions: alle Charaktere", 1, 1, 1)
-		GameTooltip:Show()
-	end)
-	tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
-end
-
--- Eigenschaften einer Grafik des Nachbar-Reiters lesen (alles geschützt; geheime Werte → nil)
-local function clean(...)
-	local n = select("#", ...)
-	local t = { ... }
-	for i = 1, n do if secret(t[i]) then return nil end end
-	return t
-end
-local function texInfo(t, ox, oy, bsc)
-	local okP, par = pcall(t.GetParent, t)
-	if not okP or not usable(par) then return end
-	local okR, l, b, w, h = pcall(t.GetRect, t)
-	if not okR or secret(l) or secret(w) or not (l and w and w > 0 and h > 0) then return end
-	local sc = par:GetEffectiveScale() or 1
-	local info = {
-		l = (l * sc - ox) / bsc, t = ((b + h) * sc - oy) / bsc,
-		w = w * sc / bsc, h = h * sc / bsc,
-	}
-	local okL, layer, sub = pcall(t.GetDrawLayer, t)
-	if okL and not secret(layer) then info.layer, info.sub = layer, (not secret(sub)) and sub or 0 end
-	if t.GetAtlas then
-		local okA, at = pcall(t.GetAtlas, t)
-		if okA and type(at) == "string" and at ~= "" and not secret(at) then info.atlas = at end
-	end
-	local okT, file = pcall(t.GetTexture, t)
-	if okT and file and not secret(file) then info.file = file end
-	if not info.atlas and not info.file then return end
-	local okC, c = pcall(function() return clean(t:GetTexCoord()) end)
-	if okC and c and #c == 8 then info.coord = c end
-	local okB, blend = pcall(t.GetBlendMode, t)
-	if okB and type(blend) == "string" and not secret(blend) then info.blend = blend end
-	local okV, v = pcall(function() return clean(t:GetVertexColor()) end)
-	if okV and v and #v >= 3 then info.color = v end
-	local okD, des = pcall(function() return t.IsDesaturated and t:IsDesaturated() end)
-	if okD and des and not secret(des) then info.desat = true end
-	return info
-end
-local function applyTex(tx, info)
-	tx:ClearAllPoints()
-	tx:SetPoint("TOPLEFT", tab, "TOPLEFT", info.l, info.t)
-	tx:SetSize(info.w, info.h)
-	if info.layer then pcall(tx.SetDrawLayer, tx, info.layer, info.sub or 0) end
-	if info.atlas and W.HasAtlas and W.HasAtlas(info.atlas) then
-		tx:SetAtlas(info.atlas, false)
-	elseif info.file then
-		tx:SetTexture(info.file)
-	end
-	if info.coord then pcall(tx.SetTexCoord, tx, unpack(info.coord)) end
-	if info.blend then pcall(tx.SetBlendMode, tx, info.blend) end
-	if info.color then pcall(tx.SetVertexColor, tx, info.color[1], info.color[2], info.color[3], info.color[4] or 1) end
-	if tx.SetDesaturated then pcall(tx.SetDesaturated, tx, info.desat and true or false) end
-	tx:Show()
-end
-
--- Reiter genau wie der Nachbar-Reiter bauen (seit 0.3.10): alle Grafiken des letzten Reiters (Rahmen,
--- Hintergrund, Glanz) werden 1:1 übernommen, nur das Symbol ist die Taschenuhr. Ergebnis: Anzahl Grafiken.
-local function shown(r)
-	local ok, v = pcall(r.IsShown, r)
-	return ok and not secret(v) and v
-end
--- Glanz bei Maus und Häkchen wie beim Nachbarn (ohne Angaben: Standard-Glanz)
-local function hilite(hl, ck)
-	if hl and (hl.file or hl.atlas) then
-		if hl.atlas then tab:SetHighlightAtlas(hl.atlas, hl.blend or "ADD") else tab:SetHighlightTexture(hl.file, hl.blend or "ADD") end
-		local t = tab:GetHighlightTexture()
-		if type(t) == "table" and t.ClearAllPoints then t:ClearAllPoints() t:SetPoint("TOPLEFT", tab, "TOPLEFT", hl.l, hl.t) t:SetSize(hl.w, hl.h) if hl.coord then pcall(t.SetTexCoord, t, unpack(hl.coord)) end end
-	else
-		tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-		local t = tab:GetHighlightTexture()
-		if type(t) == "table" and t.ClearAllPoints then t:ClearAllPoints() t:SetAllPoints(tab.icon) end
-	end
-	if ck and (ck.file or ck.atlas) then
-		if ck.atlas then tab:SetCheckedAtlas(ck.atlas) else tab:SetCheckedTexture(ck.file) end
-		local t = tab:GetCheckedTexture()
-		if type(t) == "table" and t.ClearAllPoints then t:ClearAllPoints() t:SetPoint("TOPLEFT", tab, "TOPLEFT", ck.l, ck.t) t:SetSize(ck.w, ck.h) if ck.coord then pcall(t.SetTexCoord, t, unpack(ck.coord)) end if ck.blend then pcall(t.SetBlendMode, t, ck.blend) end end
-	else
-		tab:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight", "ADD")
-		local t = tab:GetCheckedTexture()
-		if type(t) == "table" and t.ClearAllPoints then t:ClearAllPoints() t:SetAllPoints(tab.icon) end
-	end
-end
-
-local function cloneTab(last, w, h, bsc)
-	for _, tx in ipairs(tab.pool) do tx:Hide() end
-	local L, _, T = rect(last)
-	if not L then return 0 end
-	local ox, oy = L, T -- links oben des Nachbarn (Bildschirm)
-	local skip, special = {}, {}
-	local iconInfo
-	local srcs = { last }
-	local okC, kids = pcall(function() return { last:GetChildren() } end)
-	if okC then for _, k in ipairs(kids) do if usable(k) then srcs[#srcs + 1] = k end end end
-	for _, src in ipairs(srcs) do
-		for _, key in ipairs({ "Highlight", "Checked", "Pushed", "Normal" }) do
-			local getter = src["Get" .. key .. "Texture"]
-			if getter then
-				local ok, t = pcall(getter, src)
-				if ok and type(t) == "table" then
-					skip[t] = true
-					if key == "Normal" then
-						if not iconInfo and shown(t) then iconInfo = texInfo(t, ox, oy, bsc) end
-					elseif not special[key] then
-						special[key] = texInfo(t, ox, oy, bsc)
-					end
-				end
-			end
-		end
-		if not iconInfo then
-			for _, f in ipairs({ "icon", "Icon", "IconTexture", "iconTexture" }) do
-				local t = rawget(src, f)
-				if type(t) == "table" and t.GetTexture and not skip[t] then
-					skip[t] = true
-					iconInfo = texInfo(t, ox, oy, bsc)
-					break
-				end
-			end
-		end
-	end
-	local list = {}
-	for _, src in ipairs(srcs) do
-		local okR, regs = pcall(function() return { src:GetRegions() } end)
-		if okR then
-			for _, r in ipairs(regs) do
-				if not skip[r] and r.IsObjectType and r:IsObjectType("Texture") and shown(r) then
-					local info = texInfo(r, ox, oy, bsc)
-					if info then list[#list + 1] = info end
-				end
-			end
-		end
-	end
-	-- Kein eindeutiges Symbol: die größte fast quadratische Grafik ohne Atlas auf ARTWORK
-	if not iconInfo then
-		local best, bi = 0
-		for i, info in ipairs(list) do
-			local q = info.w / info.h
-			if not info.atlas and info.layer == "ARTWORK" and q > 0.8 and q < 1.25 and info.w * info.h > best
-				and info.w <= w + 2 and info.h <= h + 2 then
-				best, bi = info.w * info.h, i
-			end
-		end
-		if bi then iconInfo = table.remove(list, bi) end
-	end
-	for i, info in ipairs(list) do
-		local tx = tab.pool[i]
-		if not tx then
-			tx = tab:CreateTexture(nil, "BACKGROUND")
-			tab.pool[i] = tx
-		end
-		applyTex(tx, info)
-	end
-	-- Symbol an der Stelle des Nachbar-Symbols
-	tab.icon:ClearAllPoints()
-	if iconInfo then
-		tab.icon:SetPoint("TOPLEFT", tab, "TOPLEFT", iconInfo.l, iconInfo.t)
-		tab.icon:SetSize(iconInfo.w, iconInfo.h)
-		pcall(tab.icon.SetDrawLayer, tab.icon, iconInfo.layer or "ARTWORK", iconInfo.sub or 0)
-		if iconInfo.coord then pcall(tab.icon.SetTexCoord, tab.icon, unpack(iconInfo.coord)) end
-	else
-		tab.icon:SetAllPoints()
-		tab.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	end
-	tab.cloned = #list
-	local okH = pcall(hilite, special.Highlight, special.Checked)
-	if not okH then pcall(hilite) end
-	return #list
-end
-
--- Ersatz, wenn es keinen Nachbar-Reiter gibt bzw. nichts zu übernehmen war: Symbol mit Rand
-local function layoutTab(w, h)
-	tab:SetSize(w, h)
-	local inset = math.floor(math.min(w, h) * 0.12 + 0.5)
-	local tx = tab.pool[1]
-	if not tx then tx = tab:CreateTexture(nil, "OVERLAY") tab.pool[1] = tx end
-	tx:ClearAllPoints()
-	tx:SetAllPoints()
-	tx:SetDrawLayer("OVERLAY")
-	tx:SetTexCoord(0, 1, 0, 1)
-	if W.HasAtlas and W.HasAtlas("UI-HUD-ActionBar-IconFrame") then
-		tx:SetAtlas("UI-HUD-ActionBar-IconFrame", false)
-	else
-		tx:SetTexture("Interface\\Buttons\\UI-Quickslot2")
-		tx:SetTexCoord(0.2, 0.8, 0.2, 0.8)
-	end
-	tx:Show()
-	for i = 2, #tab.pool do tab.pool[i]:Hide() end
-	tab.icon:ClearAllPoints()
-	tab.icon:SetPoint("TOPLEFT", inset, -inset)
-	tab.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
-	tab.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-	tab:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight", "ADD")
-	for _, t in ipairs({ tab:GetHighlightTexture(), tab:GetCheckedTexture() }) do
-		if type(t) == "table" and t.ClearAllPoints then t:ClearAllPoints() t:SetAllPoints(tab.icon) end
-	end
-	tab.cloned = 0
-end
-
-local hookedTabs = {}
-local function placeTab(book)
-	if not usable(book) then return end
-	if not (P.opt and P.opt.cdTab) then
-		if tab then tab:Hide() end
+-- /kprof rahmen: Stand der Anbindung (zur Fehlersuche)
+function CD.Debug()
+	P.Print("Kaboom Professions %s – Berufefenster:", Kit.GetMeta and Kit.GetMeta("KaboomProfessions", "Version") or "?")
+	if not _G.ProfessionsFrame then
+		P.Print("ProfessionsFrame noch nicht geladen (einmal das Berufefenster öffnen).")
 		return
 	end
-	if not tab then makeTab() end
-	tab.book = book
-	tab:SetParent(book) -- gleiche Schicht und Größe wie das Buch, verschwindet mit ihm
-	tab:SetScale(1)
-	local okS, st = pcall(book.GetFrameStrata, book)
-	if okS and type(st) == "string" then tab:SetFrameStrata(st) end
-	tab:ClearAllPoints()
-	local tabs = sideTabs(book)
-	local last = tabs[#tabs]
-	local bsc = book:GetEffectiveScale() or 1
-	local lvl = topLevel(book)
-	if last then
-		local l, r, t, b = rect(last)
-		local w, h = (r - l) / bsc, (t - b) / bsc
-		local gap = 4
-		local prev = tabs[#tabs - 1]
-		if prev then
-			local _, _, _, pb = rect(prev)
-			if pb then gap = math.max(0, (pb - t) / bsc) end
-		end
-		tab:SetSize(w, h)
-		local okClone, n = pcall(cloneTab, last, w, h, bsc)
-		if not okClone then CD.cloneErr = n end
-		if not okClone or (n or 0) == 0 then layoutTab(w, h) end
-		tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -gap)
-		local okL, ll = pcall(last.GetFrameLevel, last)
-		if okL and type(ll) == "number" and ll > lvl then lvl = ll end
-	else
-		layoutTab(36, 36)
-		tab:SetPoint("TOPLEFT", book, "TOPRIGHT", 0, -48)
-	end
-	tab:SetFrameLevel(lvl + 2)
-	tab:SetChecked(pane ~= nil and pane:IsShown())
-	tab:Show()
-	-- Klick auf einen anderen Reiter schließt unsere Seite
-	for _, b in ipairs(tabs) do
-		hookedTabsRef[b] = true
-		if not hookedTabs[b] then
-			hookedTabs[b] = true
-			pcall(function()
-				if b:HasScript("OnClick") then
-					b:HookScript("OnClick", function() if pane and pane:IsShown() then hidePane() end end)
-				end
-			end)
-		end
-	end
-end
-
-local hookedBooks = {}
-local function hookBook(book)
-	if not book or hookedBooks[book] or not book.HookScript then return end
-	hookedBooks[book] = true
-	book:HookScript("OnShow", function(self)
-		C_Timer.After(0.5, function() P.Call("Cooldowns lesen", CD.ScanSpellbook) end)
-		C_Timer.After(0, function() P.Call("Cooldown-Reiter", placeTab, self) end)
-		C_Timer.After(0.3, function() if self:IsShown() then P.Call("Cooldown-Reiter", placeTab, self) end end)
-		C_Timer.After(1.2, function() if self:IsShown() then P.Call("Cooldown-Reiter", placeTab, self) end end)
-	end)
-	book:HookScript("OnHide", function(self)
-		if paneBook == self then hidePane() end
-		if tab and tab.book == self then tab:Hide() end
-	end)
-	if book:IsShown() then P.Call("Cooldown-Reiter", placeTab, book) end
-end
--- Sieht ein Fenster wie das Berufebuch aus? (Name oder Titel „Berufe“, seit 0.3.3)
-local function titleOf(f)
-	local fs = rawget(f, "TitleText")
-	local tc = rawget(f, "TitleContainer")
-	if not fs and type(tc) == "table" then fs = rawget(tc, "TitleText") end
-	if type(fs) == "table" and usable(fs) and type(fs.GetText) == "function" then
-		local ok, t = pcall(fs.GetText, fs)
-		if ok and type(t) == "string" and not secret(t) then return t end
-	end
-end
-local BOOK_TITLES = {}
-for _, key in ipairs({ "PROFESSIONS_BUTTON", "TRADE_SKILLS", "TRADESKILLS" }) do
-	if type(_G[key]) == "string" then BOOK_TITLES[_G[key]] = true end
-end
-BOOK_TITLES["Berufe"], BOOK_TITLES["Professions"] = true, true
-local function looksLikeBook(f)
-	if not usable(f) or not (f.GetName and f.HookScript) or f == pane or f == alone or f == popup then return false end
-	local name = f:GetName() or ""
-	if name:find("^Kaboom") then return false end
-	if name:find("ProfessionsBook") or name:find("SpellBook") or name:find("ProfessionBook") then return true end
-	local t = titleOf(f)
-	return t ~= nil and BOOK_TITLES[t] == true
-end
-CD.LooksLikeBook = looksLikeBook
-
-local function hookBooks()
-	if D and D.bookName then hookBook(_G[D.bookName]) end
-	for _, name in ipairs(CD.BOOKS) do hookBook(_G[name]) end
-end
-
--- Jedes Blizzard-Fenster, das über ShowUIPanel aufgeht, prüfen (findet das Buch auch unter fremdem Namen)
-local function onPanel(f)
-	if type(f) ~= "table" or hookedBooks[f] or not looksLikeBook(f) then return end
-	local name = f:GetName()
-	if D and name and name ~= "" then D.bookName = name end
-	hookBook(f)
-	C_Timer.After(0, function() if f:IsShown() then P.Call("Cooldown-Reiter", placeTab, f) end end)
-end
-if hooksecurefunc and _G.ShowUIPanel then
-	hooksecurefunc("ShowUIPanel", function(f) P.Call("Cooldown-Reiter", onPanel, f) end)
-end
--- Ersatz: alle Fenster direkt unter UIParent nach dem Buch absuchen (beim Einloggen und bei /kprof rahmen)
-function CD.FindBook()
-	for _, f in ipairs({ UIParent:GetChildren() }) do
-		if looksLikeBook(f) then onPanel(f) end
-	end
-end
-
--- oberster Rahmen unter UIParent
-local function topOf(f)
-	local guard = 0
-	while usable(f) and f:GetParent() and f:GetParent() ~= UIParent and usable(f:GetParent()) and guard < 30 do
-		f = f:GetParent()
-		guard = guard + 1
-	end
-	return f
-end
-
--- /kprof rahmen: was wurde gefunden (zur Fehlersuche). Mit der Maus über einem Reiter des Buchs
--- (z. B. dem Huhn) merkt es sich zusätzlich das Buch, an das der Reiter gehört.
-function CD.Debug()
-	P.Print("Kaboom Professions %s – Suche nach dem Berufebuch:", Kit.GetMeta and Kit.GetMeta("KaboomProfessions", "Version") or "?")
-	local f = GetMouseFoci and GetMouseFoci()[1] or (GetMouseFocus and GetMouseFocus())
-	if usable(f) and f ~= WorldFrame then
-		local chain, x = {}, f
-		for _ = 1, 8 do
-			if not usable(x) or x == UIParent then break end
-			chain[#chain + 1] = (x.GetName and x:GetName() or "?") .. "/" .. (x.GetObjectType and x:GetObjectType() or "?")
-			x = x.GetParent and x:GetParent()
-		end
-		P.Print("Unter der Maus: %s", table.concat(chain, " < "))
-		local top = topOf(f)
-		local name = top and top.GetName and top:GetName()
-		local isButton = f.IsObjectType and (f:IsObjectType("Button") or f:IsObjectType("CheckButton"))
-		if D and isButton and f ~= tab and name and _G[name] == top and not name:find("^ChatFrame") then
-			D.bookName = name
-			P.Print("Gemerkt: Der Reiter kommt an |cffffd100%s|r.", name)
-			hookBook(top)
-			if top:IsShown() then P.Call("Cooldown-Reiter", placeTab, top) end
-		end
-	end
-	local list = {}
-	if D and D.bookName then list[#list + 1] = D.bookName end
-	for _, n in ipairs(CD.BOOKS) do list[#list + 1] = n end
-	for _, name in ipairs(list) do
-		local book = _G[name]
-		if book then
-			local tabs = book:IsShown() and sideTabs(book) or {}
-			P.Print("%s: %s, %d Reiter rechts gefunden", name, book:IsShown() and "offen" or "zu", #tabs)
-			for i, b in ipairs(tabs) do
-				local par = b:GetParent()
-				P.Print("  %d. %s (%dx%d, gehört zu %s)", i, b:GetName() or "ohne Namen", b:GetWidth() or 0, b:GetHeight() or 0, par and par.GetName and par:GetName() or "?")
-			end
-			if tab and tab.cloned then P.Print("  Taschenuhr: %d Grafiken vom Nachbarn übernommen%s", tab.cloned, CD.cloneErr and (" (Fehler: " .. tostring(CD.cloneErr) .. ")") or "") end
-		else
-			P.Print("%s: nicht geladen", name)
-		end
-	end
-	CD.FindBook()
-	local open = {}
-	for _, f in ipairs({ UIParent:GetChildren() }) do
-		if usable(f) and f:IsShown() and f:GetName() and (titleOf(f) or f:GetName():find("Book") or f:GetName():find("Profession")) then
-			open[#open + 1] = f:GetName() .. (titleOf(f) and (" „" .. titleOf(f) .. "“") or "")
-		end
-	end
-	if #open > 0 then P.Print("Offene Fenster: %s", table.concat(open, ", ", 1, math.min(#open, 8))) end
+	attach()
+	local n = 0
+	for _, t in ipairs(blizzTabs()) do if shown(t) then n = n + 1 end end
+	P.Print("ProfessionsFrame %s, %d Reiter sichtbar", shown(frame) and "offen" or "zu", n)
 	if tab then
-		P.Print("Taschenuhr-Reiter: %s, an %s", tab:IsVisible() and "sichtbar" or "versteckt", tab:GetParent() and tab:GetParent():GetName() or "?")
+		P.Print("Taschenuhr-Reiter: %s, Seite %s", shown(tab) and "sichtbar" or "versteckt", pane and pane:IsShown() and "offen" or "zu")
 	else
-		P.Print("Taschenuhr-Reiter: noch nicht angelegt (Buch nicht erkannt)")
+		P.Print("Taschenuhr-Reiter: noch nicht angelegt")
 	end
 end
 
@@ -1360,8 +1086,7 @@ P:Listen("LOADED", function()
 end)
 
 P:On("PLAYER_LOGIN", function()
-	hookBooks()
-	C_Timer.After(3, function() P.Call("Cooldown-Reiter", CD.FindBook) end)
+	P.Call("Cooldown-Reiter", CD.Attach)
 	C_Timer.NewTicker(2, function() P.Call("Cooldowns prüfen", CD.Tick) end)
 end)
 P:On("PLAYER_ENTERING_WORLD", function()
@@ -1371,7 +1096,7 @@ P:On("PLAYER_ENTERING_WORLD", function()
 	C_Timer.After(6, bagsSoon)
 end)
 P:On("ADDON_LOADED", function(name)
-	if type(name) == "string" and name:find("^Blizzard_") then P.Call("Cooldown-Reiter", hookBooks) end
+	if name == "Blizzard_Professions" then P.Call("Cooldown-Reiter", CD.Attach) end
 end)
 P:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
 	if unit ~= "player" or not D or not spellID or secret(spellID) then return end
