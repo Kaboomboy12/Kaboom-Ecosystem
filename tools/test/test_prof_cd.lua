@@ -64,39 +64,62 @@ CD.Dismiss(true)
 CD.Toggle()
 flush()
 print("Liste offen:", _G.KaboomProfessionsCooldowns:IsShown())
--- Reiter im Berufebuch
-local book = CreateFrame("Frame", "ProfessionsBookFrame", UIParent)
-book:SetSize(750, 670)
-local t1 = CreateFrame("CheckButton", nil, book) t1:SetSize(36, 36) t1._props.Left = { 765 } t1._props.Top = { 450 } t1:Show()
-local t2 = CreateFrame("CheckButton", nil, book) t2:SetSize(36, 36) t2._props.Left = { 765 } t2._props.Top = { 400 } t2:Show()
--- Grafiken des Nachbar-Reiters: Rahmen (64×64, links oben versetzt) + Symbol
-local frameTex = t2:CreateTexture(nil, "BACKGROUND") frameTex:SetTexture("Interface\\SpellBook\\SpellBook-SkillLineTab") frameTex:SetSize(64, 64) frameTex._props.Left = { 762 } frameTex._props.Top = { 411 } frameTex._shown = true
-local iconTex = t2:CreateTexture(nil, "ARTWORK") iconTex:SetTexture(136243) iconTex:SetSize(36, 36) iconTex._props.Left = { 765 } iconTex._props.Top = { 400 } iconTex._shown = true
-t2.GetRegions = function() return frameTex, iconTex end
-local bar = CreateFrame("StatusBar", nil, book) bar:SetSize(200, 20) bar._props.Left = { 50 } bar._props.Top = { 300 } bar:Show()
-local nine = CreateFrame("Frame", nil, book) nine:SetSize(750, 670) nine._props.Left = { 10 } nine._props.Top = { 500 } nine:Show()
-book._props.Left = { 10 } book._props.Top = { 500 }
-CD.Debug()
-M.fire("ADDON_LOADED", "Blizzard_ProfessionsBook")
-book:Show()
+-- Berufefenster wie auf Forever (Blizzard_Professions, Camelot): ProfessionsFrame mit Reitern rechts
+hooksecurefunc = function(a, b, c)
+	if type(a) == "table" then local old = a[b] a[b] = function(...) local r = { old(...) } c(...) return unpack(r) end
+	else local old = _G[a] _G[a] = function(...) old(...) b(...) end end
+end
+M.templates.LargeSideTabButtonTemplate = function(o)
+	o.Background = o:CreateTexture(nil, "BACKGROUND") o.Background:SetAtlas("common-sidetab")
+	o.Icon = o:CreateTexture(nil, "ARTWORK")
+	o.SelectedTexture = o:CreateTexture(nil, "OVERLAY") o.SelectedTexture:Hide()
+	o.SetChecked = function(self, c) self.SelectedTexture:SetShown(c) self._checked = c end
+	o.SetCustomOnMouseUpHandler = function(self, fn) self.customMouseUpHandler = fn end
+	o.SetFillToInterior = function(self, v) self.fillToInterior = v self.Icon:SetSize(50, 50) end
+	o:SetScript("OnMouseUp", function(self, button) if self.customMouseUpHandler then self.customMouseUpHandler(self, button, true) end end)
+end
+local PF = CreateFrame("Frame", "ProfessionsFrame", UIParent)
+PF:SetSize(750, 594)
+PF.title = PF:CreateFontString() PF.title:SetText("Kochkunst")
+PF.portrait = PF:CreateTexture() PF.portrait:SetTexture(133971)
+function PF:GetTitleText() return self.title end
+function PF:GetPortrait() return self.portrait end
+PF.CraftingPage = CreateFrame("Frame", nil, PF) PF.CraftingPage:Show()
+PF.BookPage = CreateFrame("Frame", nil, PF) PF.BookPage:Hide()
+PF.ProfessionsOverviewTab = CreateFrame("Frame", nil, PF, "LargeSideTabButtonTemplate") PF.ProfessionsOverviewTab:Show()
+PF.rightProfessionTabs = {}
+for i = 1, 7 do local t = CreateFrame("Frame", nil, PF, "LargeSideTabButtonTemplate") t:SetShown(i <= 5) PF.rightProfessionTabs[i] = t end
+function PF:RightTabSelected(t) for _, x in ipairs(self.rightProfessionTabs) do x:SetChecked(x == t) end self.ProfessionsOverviewTab:SetChecked(t == self.ProfessionsOverviewTab) end
+function PF:RefreshRightTabs() end
+function PF:SelectBookPage() self.BookPage:Show() self.CraftingPage:Hide() self.title:SetText("Berufe") self:RightTabSelected(self.ProfessionsOverviewTab) end
+local cook = PF.rightProfessionTabs[5]
+PF:RightTabSelected(cook)
+M.fire("ADDON_LOADED", "Blizzard_Professions")
+PF:Show() M.run(PF, "OnShow")
 flush()
 local tab = _G.KaboomProfessionsCooldownTab
 local p = tab._points.TOPLEFT
-local st = CD.SideTabs(book) print("SideTabs:", #st, st[1] == t1, st[2] == t2, st[#st] == t2, tab._parent == book) for k,v in pairs(tab._points) do print("pt", k, v[1] == t2, v[1] == book, v[2], v[3], v[4]) end
-print("Reiter:", tab:IsShown(), p and (p[1] == t2) , p and p[3], tab:GetWidth())
-M.run(tab, "OnClick")
-print("Seite offen:", tab:GetChecked())
-local pn = _G.KaboomProfessionsCooldownPage pn._props.Left = { 18 } pn._props.Top = { 450 } pn:SetSize(734, 612)
-M.run(tab, "OnClick") M.run(tab, "OnClick")
-local fp = tab.pool[1]._points.TOPLEFT
-print("Rahmen-Grafik versetzt:", fp[3], fp[4])
-print("Leiste ausgeblendet:", bar:GetAlpha(), "Rahmen bleibt:", nine:GetAlpha())
-print("cloneErr", CD.cloneErr)
-print("Reiter-Grafiken übernommen:", tab.cloned, tab.pool[1] and tab.pool[1]:GetTexture(), tab.pool[1] and tab.pool[1]:GetWidth())
-local ip = tab.icon._points.TOPLEFT
-print("Uhr-Symbol an Stelle des Nachbarn:", ip and ip[4], ip and ip[5], tab.icon:GetWidth())
-M.run(t1, "OnClick")
-print("anderer Reiter → Seite zu:", not tab:GetChecked(), "Leiste wieder da:", bar:GetAlpha())
+print("Reiter: Vorlage", tab.Background ~= nil, "Uhr", tab.Icon:GetTexture(), tab.Icon:GetWidth(), "unter Kochkunst", p and p[2], p and p[3], p and p[4])
+M.run(tab, "OnMouseUp", "LeftButton")
+local pn = _G.KaboomProfessionsCooldownPage
+print("Seite offen:", pn:IsShown(), "Titel:", PF.title:GetText(), "Spielseite unsichtbar:", PF.CraftingPage:GetAlpha(), "Kochkunst-Leuchten aus:", cook.SelectedTexture:GetAlpha(), "Uhr gewählt:", tab.SelectedTexture:IsShown())
+M.run(tab, "OnMouseUp", "LeftButton")
+print("nochmal Uhr → bleibt offen:", pn:IsShown())
+-- Klick auf Kochkunst (gleicher Beruf, Spiel ruft nur RightTabSelected)
+PF:RightTabSelected(cook)
+print("Kochkunst → Seite zu:", not pn:IsShown(), "Titel zurück:", PF.title:GetText(), "Spielseite da:", PF.CraftingPage:GetAlpha(), "Leuchten da:", cook.SelectedTexture:GetAlpha(), "Uhr nicht gewählt:", not tab.SelectedTexture:IsShown())
+M.run(tab, "OnMouseUp", "LeftButton")
+PF:SelectBookPage()
+print("Übersicht → Seite zu:", not pn:IsShown(), "Titel vom Spiel:", PF.title:GetText())
+M.run(tab, "OnMouseUp", "LeftButton")
+PF:Hide() M.run(PF, "OnHide")
+print("Fenster zu → Seite zu:", not pn:IsShown())
+-- Liste mit „Kein Charakter“
+local data = {}
+for _, v in ipairs({ CD.KNOWN }) do end
+local miss = 0 for _, k in ipairs(CD.KNOWN) do if not CD.HasAnyone(k) then miss = miss + 1 end end
+print("bekannt:", #CD.KNOWN, "fehlen:", miss, "Mondstoff vorhanden:", CD.HasAnyone(CD.KNOWN[2]), "Legionit fehlt:", not CD.HasAnyone(CD.KNOWN[4]))
+CD.Debug()
 for _, e in ipairs(M.errors or {}) do print("FEHLER", e) end
 for _, e in ipairs(Kit and Kit.Errors and Kit.Errors() or KaboomKit.Errors()) do print("KITFEHLER", e.msg or e.err or e[1] or tostring(e)) end
 -- 0.3.1: laufender Cooldown im Zauberbuch (vor der Installation gewirkt, 11 Std. übrig)
@@ -108,19 +131,3 @@ cds[77777] = { now - 12 * 3600, 23 * 3600 }
 c.list.s99999 = nil
 CD.ScanSpellbook()
 print("Zauberbuch 11 Std.:", c.list.s77777 and math.floor((c.list.s77777.readyAt - time()) / 3600), "Ruhestein:", c.list.s8690)
--- 0.3.2: Reiter gehören nicht zum Buch (EnumerateFrames) + Buch per Maus lernen
-local frames = {}
-EnumerateFrames = function(f) if not f then return frames[1] end for i, x in ipairs(frames) do if x == f then return frames[i + 1] end end end
-local book2 = CreateFrame("Frame", "ForeverProfBook", UIParent) book2:SetSize(750, 670) book2:Show()
-local u1 = CreateFrame("CheckButton", "SideTabA", UIParent) u1:SetSize(40, 40) u1._props.Left = { 762 } u1._props.Top = { 480 } u1:Show()
-local u2 = CreateFrame("CheckButton", "SideTabB", UIParent) u2:SetSize(40, 40) u2._props.Left = { 762 } u2._props.Top = { 430 } u2:Show()
-frames = { book2, u1, u2 }
-GetMouseFoci = function() return { u2 } end
-u2.GetParent = function() return book2 end
-CD.Debug()
-local tab = _G.KaboomProfessionsCooldownTab
-print("gelernt:", P.db.cd.bookName, "Reiter an:", tab.book == book2, tab:GetWidth())
--- 0.3.3: Buch unter fremdem Namen über ShowUIPanel / Titel „Berufe“
-local book3 = CreateFrame("Frame", "ForeverBerufeBuch", UIParent) book3:SetSize(750, 670)
-book3.TitleText = book3:CreateFontString() book3.TitleText:SetText("Berufe")
-print("sieht aus wie Buch:", CD.LooksLikeBook(book3), CD.LooksLikeBook(UIParent))

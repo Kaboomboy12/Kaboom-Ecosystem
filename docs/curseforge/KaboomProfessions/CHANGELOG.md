@@ -1,5 +1,11 @@
 # Kaboom Professions – Änderungen
 
+## 0.3.11
+
+- Cooldown-Reiter sitzt jetzt direkt im Berufefenster des Spiels und sieht genau aus wie die anderen Reiter (mit Taschenuhr)
+- Seite verhält sich wie die anderen Reiter: Klick auf einen Beruf wechselt sofort, Titel „Berufs-Cooldowns“, Hintergrund wie die Berufe-Übersicht, Berufsleiste oben weg
+- Neuer Bereich „Kein Charakter“: alle bekannten Forever-Cooldowns, die noch keiner deiner Charaktere hat
+
 ## 0.3.10
 
 - Cooldown heißt wie das, was ihn hat: Salzstreuer (bzw. der Zauber, z. B. Transmutieren: Arkanit); das Ergebnis steht nur noch im Tooltip
