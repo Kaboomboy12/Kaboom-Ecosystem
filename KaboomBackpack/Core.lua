@@ -181,6 +181,14 @@ function B:Change(id, dir, times)
 	e.want = math.max(0, v)
 	self:Fire("CHANGED")
 end
+function B:SetKeep(id, n)
+	local e = self:Entry(id)
+	if e then
+		n = math.max(0, math.floor(tonumber(n) or 0))
+		e.keep = n > 0 and n or nil
+	end
+	self:Fire("CHANGED")
+end
 function B:SetWant(id, n)
 	local e = self:Entry(id)
 	if e then e.want = math.max(0, math.floor(tonumber(n) or 0)) end
@@ -288,6 +296,7 @@ function B:Status(e)
 	s.missing = math.max(0, e.want - s.bags - s.post)
 	s.fromBank = math.min(s.missing, s.bank)
 	s.short = s.missing - s.fromBank -- fehlt auch nach der Bank noch
+	s.keep = e.keep or 0 -- „Immer behalten“ (seit 0.7.0): bleibt beim Einlagern in den Taschen
 	return s
 end
 function B:Statuses()

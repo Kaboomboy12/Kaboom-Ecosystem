@@ -85,6 +85,25 @@ for _ = 1, 40 do
 end
 show("nach Bank")
 local nb = {} for s, x in pairs(bags[0]) do nb[#nb + 1] = s .. "=" .. x.id .. "x" .. x.n end table.sort(nb) print("Taschen", table.concat(nb, " "))
+-- Einlagern mit „Immer behalten“: 25 Suppe bleiben, Rest in die Bank
+B:SetKeep(13931, 25)
+local before = {} for id in pairs({[13931]=1,[13510]=1,[13446]=1}) do before[id] = B:Bags(id) end
+B:Store()
+for _ = 1, 60 do
+	for _, o in ipairs(M.objs) do if o._scripts.OnUpdate and o._shown then o._scripts.OnUpdate(o, 0.2) end end
+	M.advance(0.2)
+end
+B:CountBags()
+print("Einlagern vorher", before[13931], before[13510], before[13446], "nachher", B:Bags(13931), B:Bags(13510), B:Bags(13446))
+-- wieder holen, damit der Rest des Tests gleich bleibt
+B:SetKeep(13931, 0)
+B:Fetch()
+for _ = 1, 60 do
+	for _, o in ipairs(M.objs) do if o._scripts.OnUpdate and o._shown then o._scripts.OnUpdate(o, 0.2) end end
+	M.advance(0.2)
+end
+B:CountBags()
+print("wieder geholt", B:Bags(13931), B:Bags(13510), B:Bags(13446))
 -- Einkaufen fertig
 print("Einkauf fertig:") for _, l in ipairs(B:ShoppingList("ready")) do print(" ", l.id, l.n) end
 -- Rezept: Heiltrank = 2 Kraut + 1 Phiole, ergibt 1

@@ -1,5 +1,11 @@
 # Kaboom Abenteurerrucksack – Änderungen
 
+## 0.7.0
+
+- An der Bank: Knopf „In die Bank legen“ lagert die Sachen der Liste wieder ein
+- „Immer behalten“ je Gegenstand (Rechtsklick auf die Zeile), z. B. 5 Ankhs bleiben beim Einlagern in der Tasche
+- Statuszeile unten kurz und lesbar (bis zwei Zeilen), ganzer Satz beim Drüberfahren
+
 ## 0.6.3
 
 - Vorschläge beim Tippen nutzen auch die Preise von Capital Lite 1.0
