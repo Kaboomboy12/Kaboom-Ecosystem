@@ -1,12 +1,12 @@
 ## Interface: 16001
 ## Title: Kaboom |cfff0c040Capital Lite|r
 ## Title-deDE: Kaboom |cfff0c040Capital Lite|r
-## Notes: Only auction house prices for Kaboom Professions and Kaboom Looter: full scan and prices while browsing, no history or analysis. Stays off when the full Kaboom Capital is active. |cffff8040Requires: Kaboom Kit.|r
-## Notes-deDE: Nur die Preise aus dem Auktionshaus für Kaboom Professions und Kaboom Looter: Komplettscan und Preise beim Stöbern, ohne Verlauf und Analyse. Bleibt aus, wenn das volle Kaboom Capital aktiv ist. |cffff8040Benötigt: Kaboom Kit.|r
+## Notes: Only auction house prices for Kaboom Professions and Kaboom Looter: full scan, prices while browsing and the price in item tooltips, no history or analysis. While the full Kaboom Capital is active it only copies its prices. |cffff8040Requires: Kaboom Kit.|r
+## Notes-deDE: Nur die Preise aus dem Auktionshaus für Kaboom Professions und Kaboom Looter: Komplettscan, Preise beim Stöbern und AH-Preis im Tooltip, ohne Verlauf und Analyse. Ist das volle Kaboom Capital aktiv, übernimmt es nur dessen Preise. |cffff8040Benötigt: Kaboom Kit.|r
 ## Author: Kaboomboy12
 ## Category: Kaboom
 ## Group: KaboomKit
-## Version: 0.1.3
+## Version: 0.2.0
 ## Dependencies: KaboomKit
 ## SavedVariables: KaboomCapitalLiteDB
 

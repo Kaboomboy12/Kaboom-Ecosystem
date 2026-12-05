@@ -6,7 +6,8 @@ Nur die Auktionshaus-Preise für Kaboom Professions und Kaboom Looter: Kompletts
 - Nur Auktionshaus-Preise für Kaboom Professions und Kaboom Looter
 - Komplettscan beim AH-Öffnen (höchstens 1× pro Stunde) und Knopf „Komplettscan“
 - Preise beim normalen Stöbern im AH
-- Bleibt aus, wenn das volle Kaboom Capital aktiv ist
+- AH-Preis (mit Alter, bei Stapeln auch Stapelpreis) im Tooltip, `/clite tooltip` schaltet ihn ab
+- Ist das volle Kaboom Capital aktiv, scannt Lite nicht selbst, sondern übernimmt still dessen Preise. Wer Capital später ausschaltet, hat die Preise sofort
 
 ## Benötigt
 - **Kaboom Kit** (`KaboomKit`) – ohne den Baukasten lädt das Addon nicht.
@@ -14,7 +15,7 @@ Nur die Auktionshaus-Preise für Kaboom Professions und Kaboom Looter: Kompletts
 ## Empfohlen
 - **Kaboom Professions** oder **Kaboom Looter** – sie nutzen die Preise.
 
-Wer das volle **Kaboom Capital** hat, braucht Lite nicht: Ist Capital aktiv, bleibt Lite aus.
+Wer das volle **Kaboom Capital** hat, braucht Lite nicht. Beide zusammen schaden nicht: Lite übernimmt dann nur die Preise von Capital.
 
 Nur lesen: keine Nachrichten an andere, keine automatischen Käufe oder Verkäufe.
 

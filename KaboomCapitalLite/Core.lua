@@ -200,6 +200,7 @@ CL:On("AUCTION_HOUSE_SHOW", function()
 end)
 CL:On("AUCTION_HOUSE_CLOSED", function()
 	ahOpen = false
+	if not CL.active then C_Timer.After(5, function() CL.Call("Übernahme", CL.SyncFromCapital, CL) end) end
 	if FS.state ~= "idle" then
 		proc:Hide()
 		FS.state, FS.agg = "idle", nil
@@ -231,16 +232,109 @@ CL:On("PLAYER_LOGIN", function()
 	if capitalActive() then
 		CL.active = false
 		if not CL.opt.warned then
-			CL.Print("Das volle Kaboom Capital ist aktiv, darum bleibt Capital Lite aus. Du kannst Lite deaktivieren.")
+			CL.Print("Das volle Kaboom Capital ist aktiv, darum scannt Capital Lite nicht selbst. Es übernimmt still die Preise von Capital, damit sie da sind, wenn du Capital ausschaltest.")
 			CL.opt.warned = true
 		end
+		C_Timer.After(20, function() CL.Call("Übernahme", CL.SyncFromCapital, CL) end)
 		return
 	end
 	CL.opt.warned = nil
 	CL.active = true
 	-- Preise für alle Kaboom-Addons (das volle Capital meldet sich mit 80 und hätte Vorrang)
 	Kit.RegisterPriceSource("Kaboom Capital Lite", function(itemID) return CL:Price(itemID) end, 60)
+	if next(CL:Realm().p) == nil then
+		CL.Print("Noch keine AH-Preise. Am Auktionshaus auf „Komplettscan“ (über dem AH-Fenster) klicken, dann sind die Preise für Professions und Looter da.")
+	end
 end)
+
+---------------------------------------------------------------------------
+-- Übernahme aus dem vollen Capital (seit 0.2.0): Solange Capital aktiv ist, schreibt Lite still dessen
+-- aktuelle Preise in die eigene Liste mit (kurz nach dem Einloggen und nach jedem AH-Besuch, in Häppchen).
+-- So hat Lite sofort Preise, wenn man Capital später ausschaltet.
+---------------------------------------------------------------------------
+local SYNC_CHUNK = 300
+local SY = {}
+local syncer = CreateFrame("Frame")
+syncer:Hide()
+syncer:SetScript("OnUpdate", CL.SafeUpdate("Übernahme", function()
+	local FB, H = _G.ScalableLoot, nil
+	H = FB and FB.History
+	if not (H and H.Price and CL.db) then syncer:Hide() return end
+	local r, ids, i = CL:Realm(), SY.ids, SY.i
+	local stop = math.min(#ids, i + SYNC_CHUNK)
+	while i < stop do
+		i = i + 1
+		local id = ids[i]
+		local ok, p, t = pcall(H.Price, H, id, "faction")
+		if not (ok and p) then ok, p, t = pcall(H.Price, H, id, "neutral") end
+		if ok and p and p > 0 then
+			t = t or time()
+			if not r.t[id] or t >= r.t[id] then store(r, id, p, t) SY.n = SY.n + 1 end
+		end
+	end
+	SY.i = i
+	if i >= #ids then
+		syncer:Hide()
+		r.syncAt, r.syncN = time(), SY.n
+	end
+end))
+
+function CL:SyncFromCapital()
+	if syncer:IsShown() or not self.db or not capitalActive() then return false end
+	local FB = _G.ScalableLoot
+	local R = FB and FB.R
+	if not (R and FB.History and FB.History.Price) then return false end
+	local seen, ids = {}, {}
+	for _, key in ipairs({ "hist", "histNeutral", "full", "fullNeutral" }) do
+		local t = R[key]
+		if type(t) == "table" then
+			for id in pairs(t) do
+				id = tonumber(id)
+				if id and not seen[id] then seen[id] = true ids[#ids + 1] = id end
+			end
+		end
+	end
+	SY.ids, SY.i, SY.n = ids, 0, 0
+	if #ids > 0 then syncer:Show() end
+	return true
+end
+
+---------------------------------------------------------------------------
+-- Tooltip (seit 0.2.0): AH-Preis aus Lite mit Alter, bei Stapeln auch Stapelpreis. Nur wenn Lite aktiv ist
+-- (sonst zeigt Capital seine eigenen Zeilen). Abschaltbar mit /clite tooltip.
+---------------------------------------------------------------------------
+local function tipLine(tooltip, itemID)
+	if not (CL.active and CL.opt and CL.opt.tooltip ~= false and itemID) then return end
+	local p, t = CL:Price(itemID)
+	local age = t and Kit.Ago and Kit.Ago(time() - t) or ""
+	if not p then return end
+	tooltip:AddDoubleLine("AH-Preis |cff9d9d9d(" .. age .. ")|r", Kit.MoneyColored(p), 1, 0.82, 0, 1, 1, 1)
+	local owner = tooltip.GetOwner and tooltip:GetOwner()
+	local count = owner and owner.count
+	if type(count) == "number" and count > 1 then
+		tooltip:AddDoubleLine("  Stapel (" .. count .. ")", Kit.MoneyColored(p * count), 1, 0.82, 0, 1, 1, 1)
+	end
+end
+local function tipID(tooltip, data)
+	if data and data.id then return data.id end
+	if not tooltip.GetItem then return nil end
+	local _, link = tooltip:GetItem()
+	local id = link and link:match("item:(%d+)")
+	return id and tonumber(id)
+end
+if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
+	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
+		if tooltip.IsForbidden and tooltip:IsForbidden() then return end
+		CL.Call("Tooltip", tipLine, tooltip, tipID(tooltip, data))
+	end)
+else
+	for _, frameName in ipairs({ "GameTooltip", "ItemRefTooltip" }) do
+		local frame = _G[frameName]
+		if frame and frame.HookScript then
+			frame:HookScript("OnTooltipSetItem", function(self) CL.Call("Tooltip", tipLine, self, tipID(self)) end)
+		end
+	end
+end
 
 ---------------------------------------------------------------------------
 -- Befehle
@@ -248,14 +342,16 @@ end)
 function CL:Status()
 	if not self.db then return end
 	if not self.active then
-		self.Print("Aus, weil das volle Kaboom Capital aktiv ist.")
+		local r = self:Realm()
+		self.Print("Scannt nicht selbst, weil das volle Kaboom Capital aktiv ist. Von Capital übernommen: %s Preise (%s).",
+			Kit.Num(r.syncN or 0), r.syncAt and Kit.Ago(time() - r.syncAt) or "noch nie")
 		return
 	end
 	local r, n = self:Realm(), 0
 	for _ in pairs(r.p) do n = n + 1 end
 	self.Print("%s Preise gespeichert (%s). Letzter Komplettscan: %s.", Kit.Num(n), realmKey(),
 		r.fullAt and (Kit.Ago and Kit.Ago(time() - r.fullAt) or date("%d.%m. %H:%M", r.fullAt)) or "noch nie")
-	self.Print("/clite scan – Komplettscan (AH offen), /clite auto – automatischer Scan an/aus (jetzt: %s)", self.opt.fullAuto and "an" or "aus")
+	self.Print("/clite scan – Komplettscan (AH offen), /clite auto – automatischer Scan an/aus (jetzt: %s), /clite tooltip – AH-Preis im Tooltip an/aus (jetzt: %s)", self.opt.fullAuto and "an" or "aus", self.opt.tooltip ~= false and "an" or "aus")
 end
 
 SLASH_KABOOMCAPITALLITE1 = "/clite"
@@ -264,6 +360,9 @@ SlashCmdList.KABOOMCAPITALLITE = function(msg)
 	msg = strlower(strtrim(msg or ""))
 	if msg == "scan" then
 		CL:FullScan(true)
+	elseif msg == "tooltip" then
+		CL.opt.tooltip = CL.opt.tooltip == false
+		CL.Print("AH-Preis im Tooltip: %s", CL.opt.tooltip and "an" or "aus")
 	elseif msg == "auto" then
 		CL.opt.fullAuto = not CL.opt.fullAuto
 		CL.Print("Automatischer Komplettscan: %s", CL.opt.fullAuto and "an" or "aus")

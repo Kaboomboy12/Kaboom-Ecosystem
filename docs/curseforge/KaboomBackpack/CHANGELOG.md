@@ -1,5 +1,9 @@
 # Kaboom Abenteurerrucksack – Änderungen
 
+## 0.6.2
+
+- Vorschläge beim Tippen: Gegenstände aus dem Capital-Verlauf fehlten, wenn es keine neutralen Komplettscan-Daten gab
+
 ## 0.6.1
 
 - In der AddOn-Liste unter Kaboom Kit eingerückt
