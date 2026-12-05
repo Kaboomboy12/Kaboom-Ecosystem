@@ -27,10 +27,12 @@ CD.SPELLS = {
 	[17564] = 12808, -- Wasser zu Untod
 	[17565] = 7076,  -- Leben zu Erde
 	[17566] = 12803, -- Erde zu Leben
+	[11479] = 3577,  -- Transmutieren: Eisen zu Gold (Forever 1 Std.)
+	[11480] = 6037,  -- Transmutieren: Mithril zu Echtsilber (Forever 1 Std.)
 }
 -- Gegenstände mit eigenem Cooldown: Gegenstand → was dabei herauskommt
 CD.ITEMS = {
-	[15846] = { out = 8150, spell = 19566 }, -- Salzstreuer → Tiefsteinsalz
+	[15846] = { out = 15409, spell = 19566 }, -- Salzstreuer: Tiefsteinsalz → Raffiniertes Tiefsteinsalz
 }
 local ITEM_SPELL = {}
 for id, v in pairs(CD.ITEMS) do ITEM_SPELL[v.spell] = id end
@@ -227,7 +229,7 @@ end
 local function checkSpell(c, id, discover)
 	local left, d = spellCD(id)
 	if not left then return end
-	if left > 0 and d >= CD.MIN_LONG then
+	if left > 0 and (d >= CD.MIN_LONG or (CD.SPELLS[id] and d > 120)) then
 		record(c, "s" .. id, "spell", id, left, d)
 	elseif discover and left == 0 and not c.list["s" .. id] then
 		record(c, "s" .. id, "spell", id, 0, 0)
@@ -238,7 +240,7 @@ end
 local function checkItem(c, id, discover)
 	local left, d = itemCD(id)
 	if not left then return end
-	if left > 0 and d >= CD.MIN_LONG then
+	if left > 0 and (d >= CD.MIN_LONG or (CD.ITEMS[id] and d > 120)) then
 		record(c, "i" .. id, "item", id, left, d)
 	elseif discover and left == 0 and not c.list["i" .. id] then
 		record(c, "i" .. id, "item", id, 0, 0)
@@ -380,69 +382,31 @@ local function inQueue(e)
 	for _, q in ipairs(queue) do if q.e == e then return true end end
 end
 
-local function savePos(f)
-	local x, y = f:GetLeft(), f:GetTop()
-	if x and y then D.popupPos = { x, y } end
-end
-
+-- Hinweis „bereit“ (seit 0.3.9): nur der Tooltip des Werkzeugs bzw. Zaubers (z. B. Salzstreuer) plus Charakter,
+-- mit leuchtendem Rand, bis man draufklickt
 local function makePopup()
-	popup = W.GameFrame({ name = "KaboomProfessionsReady", title = "Cooldown bereit", icon = CD.ICON, w = 320, h = 196,
-		onClose = function() CD.Dismiss(true) end })
+	popup = CreateFrame("Button", "KaboomProfessionsReady", UIParent)
 	popup:SetFrameStrata("DIALOG")
-	popup:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() savePos(self) end)
-	local inset = popup.inset
-
-	local btn = CreateFrame("Button", nil, inset)
-	btn:SetSize(40, 40)
-	btn:SetPoint("TOPLEFT", 10, -10)
-	btn.icon = btn:CreateTexture(nil, "ARTWORK")
-	btn.icon:SetAllPoints()
-	btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-	btn:SetScript("OnEnter", function(self)
-		local q = queue[1]
-		if not q then return end
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		CD.SetTooltip(GameTooltip, q.e)
-		GameTooltip:Show()
-	end)
-	btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	btn:SetScript("OnClick", function()
-		local q = queue[1]
-		if q and IsModifiedClick and IsModifiedClick("CHATLINK") and q.e.out then
-			local link = select(2, Kit.GetItemInfo(q.e.out))
-			if link then ChatEdit_InsertLink(link) end
-		end
-	end)
-	popup.btn = btn
-
-	popup.item = inset:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	popup.item:SetPoint("TOPLEFT", btn, "TOPRIGHT", 10, -2)
-	popup.item:SetPoint("RIGHT", inset, "RIGHT", -8, 0)
-	popup.item:SetJustifyH("LEFT")
-	popup.item:SetWordWrap(false)
-	popup.src = inset:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	popup.src:SetPoint("TOPLEFT", popup.item, "BOTTOMLEFT", 0, -4)
-	popup.src:SetPoint("RIGHT", inset, "RIGHT", -8, 0)
-	popup.src:SetJustifyH("LEFT")
-	popup.src:SetWordWrap(false)
-
-	popup.who = inset:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	popup.who:SetPoint("TOPLEFT", btn, "BOTTOMLEFT", 0, -12)
-	popup.who:SetPoint("RIGHT", inset, "RIGHT", -8, 0)
-	popup.who:SetJustifyH("LEFT")
-	popup.when = inset:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	popup.when:SetPoint("TOPLEFT", popup.who, "BOTTOMLEFT", 0, -4)
-	popup.when:SetJustifyH("LEFT")
-
-	popup.ok = W.Button(inset, "OK", 80, 22)
-	popup.ok:SetPoint("BOTTOMRIGHT", -8, 8)
-	popup.ok:SetScript("OnClick", function() CD.Dismiss(false) end)
-	popup.count = inset:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	popup.count:SetPoint("BOTTOMLEFT", 10, 13)
-
-	-- Tooltip des Gegenstands gleich unter dem Fenster
+	popup:SetClampedToScreen(true)
+	popup:SetSize(200, 60)
+	popup:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	popup:SetScript("OnClick", function() CD.Dismiss(false) end)
+	-- Leuchtrand hinter dem Tooltip
+	local glow = popup:CreateTexture(nil, "BACKGROUND")
+	glow:SetPoint("TOPLEFT", -6, 6)
+	glow:SetPoint("BOTTOMRIGHT", 6, -6)
+	glow:SetColorTexture(1, 0.78, 0.1, 1)
+	popup.glow = glow
+	local ag = popup:CreateAnimationGroup()
+	ag:SetLooping("BOUNCE")
+	local a = ag:CreateAnimation("Alpha")
+	a:SetTarget(glow)
+	a:SetFromAlpha(0.15)
+	a:SetToAlpha(0.95)
+	a:SetDuration(0.7)
+	popup.anim = ag
 	tip = CreateFrame("GameTooltip", "KaboomProfessionsReadyTip", popup, "GameTooltipTemplate")
-	popup:HookScript("OnHide", function() tip:Hide() end)
+	popup:HookScript("OnHide", function() tip:Hide() ag:Stop() end)
 end
 
 local function showFirst()
@@ -453,32 +417,30 @@ local function showFirst()
 	end
 	if not popup then makePopup() end
 	local e = q.e
-	popup.btn.icon:SetTexture(CD.Icon(e))
-	local label = CD.Label(e)
-	local qual = e.out and Kit.ItemQuality(e.out)
-	local col = qual and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[qual]
-	popup.item:SetText(col and col.hex and (col.hex .. label .. "|r") or label)
-	local src = CD.Source(e)
-	popup.src:SetText(src and (GREY .. "von|r " .. src) or "")
-	local realm = q.c.realm and q.c.realm ~= GetRealmName() and (GREY .. " (" .. q.c.realm .. ")|r") or ""
-	popup.who:SetText("|cffffd100Charakter:|r " .. CD.ClassName(q.c) .. realm .. (e.test and (GREY .. "  – Test|r") or ""))
-	local since = time() - (e.readyAt or time())
-	popup.when:SetText(since > 120 and ("Bereit " .. Kit.Ago(since)) or "Gerade eben bereit geworden")
-	popup.count:SetText(#queue > 1 and ("1 von " .. #queue) or "")
-	popup.ok:SetText(#queue > 1 and "Nächster" or "OK")
 	popup:ClearAllPoints()
-	if D.popupPos then
-		popup:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", D.popupPos[1], D.popupPos[2])
-	else
-		popup:SetPoint("TOP", UIParent, "TOP", 0, -120)
-	end
+	popup:SetPoint("TOP", UIParent, "TOP", 0, -140)
 	popup:Show()
 	tip:SetOwner(popup, "ANCHOR_NONE")
 	tip:ClearAllPoints()
-	tip:SetPoint("TOPLEFT", popup, "BOTTOMLEFT", 0, -2)
-	CD.SetTooltip(tip, e)
+	tip:SetPoint("TOPLEFT", popup, "TOPLEFT", 0, 0)
+	-- Werkzeug bzw. Zauber, mit dem man den Cooldown benutzt
+	if e.kind == "item" then
+		tip:SetItemByID(e.id)
+	elseif e.kind == "spell" and tip.SetSpellByID then
+		tip:SetSpellByID(e.id)
+	else
+		CD.SetTooltip(tip, e)
+	end
+	local realm = q.c.realm and q.c.realm ~= GetRealmName() and (GREY .. " (" .. q.c.realm .. ")|r") or ""
+	tip:AddLine(" ")
+	tip:AddLine(GREEN .. "Bereit|r bei " .. CD.ClassName(q.c) .. realm .. (e.test and (GREY .. " (Test)|r") or ""), 1, 1, 1)
+	if #queue > 1 then tip:AddLine(("noch %d weitere"):format(#queue - 1), 0.6, 0.6, 0.6) end
+	tip:AddLine("Klicken zum Schließen", 0.6, 0.6, 0.6)
 	tip:Show()
+	popup:SetSize(math.max(tip:GetWidth() or 200, 50), math.max(tip:GetHeight() or 60, 20))
+	popup.anim:Play()
 end
+CD.ShowFirst = showFirst
 
 -- Eintrag erledigt; all = alle in der Warteschlange
 function CD.Dismiss(all)
@@ -523,16 +485,17 @@ function CD.Tick()
 	end
 end
 
--- Test: in 10 Sekunden ist „Tiefsteinsalz“ beim eingeloggten Charakter bereit
+-- Test: in 10 Sekunden ist der Salzstreuer (Raffiniertes Tiefsteinsalz) beim eingeloggten Charakter bereit
 function CD.Test(sec)
 	local c = me()
 	if not c then return end
 	sec = sec or 10
 	local key = "test" .. (D.testN or 0)
 	D.testN = (D.testN or 0) + 1
-	Kit.RequestItem(8150)
-	c.list[key] = { kind = "item", id = 15846, out = 8150, name = "Tiefsteinsalz", readyAt = time() + sec, dur = 71 * 3600, test = true }
-	P.Print("Test: In %d Sekunden ist |cffffd100Tiefsteinsalz|r bei %s bereit, dann kommt das Fenster.", sec, CD.ClassName(c))
+	Kit.RequestItem(15409)
+	Kit.RequestItem(15846)
+	c.list[key] = { kind = "item", id = 15846, out = 15409, name = "Raffiniertes Tiefsteinsalz", readyAt = time() + sec, dur = 71 * 3600, test = true }
+	P.Print("Test: In %d Sekunden ist der Salzstreuer bei %s bereit, dann kommt der Hinweis.", sec, CD.ClassName(c))
 	changed()
 end
 
@@ -815,38 +778,34 @@ local function sideTabs(book)
 end
 CD.SideTabs = sideTabs
 
--- Ebene über dem Buch (Reiter und Liste dürfen nicht von Spielrahmen verdeckt werden, seit 0.3.8)
-local STRATA = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
-local function strataAbove(book)
-	local ok, st = pcall(book.GetFrameStrata, book)
-	if not ok or type(st) ~= "string" then return "HIGH" end
-	for i, name in ipairs(STRATA) do
-		if name == st then return STRATA[math.min(i + 1, 6)] end
+-- Höchste Ebene unter einem Rahmen (Kinder bis Tiefe 4), damit Reiter/Seite darüber liegen, aber in der
+-- Schicht des Buchs bleiben und nicht über anderen Fenstern schweben (seit 0.3.9)
+local function topLevel(f, depth)
+	local okL, best = pcall(f.GetFrameLevel, f)
+	best = (okL and type(best) == "number") and best or 0
+	if (depth or 0) >= 4 then return best end
+	local okC, kids = pcall(function() return { f:GetChildren() } end)
+	if okC then
+		for _, ch in ipairs(kids) do
+			if usable(ch) and ch ~= tab and ch ~= pane then
+				local l = topLevel(ch, (depth or 0) + 1)
+				if l > best then best = l end
+			end
+		end
 	end
-	return "HIGH"
+	return best
 end
 
 local showPane
 function hidePane()
 	if pane then pane:Hide() end
-	if alone and alone.overBook then
-		alone.overBook = nil
-		alone:Hide()
-		alone:ClearAllPoints()
-		alone:SetPoint("CENTER")
-		alone:SetFrameStrata("MEDIUM")
-	end
 	if tab then tab:SetChecked(false) end
-	for b, was in pairs(restoreChecked) do
-		if b.SetChecked and b:IsShown() then b:SetChecked(was) end
-	end
-	wipe(restoreChecked)
 end
 
+-- eigenes Fenster nur noch für /kprof cd
 local function makeAlone()
 	if alone then return end
-	alone = W.GameFrame({ name = "KaboomProfessionsCooldowns", title = "Berufs-Cooldowns", icon = CD.ICON, w = 360, h = 420,
-		onClose = function() hidePane() if alone then alone:Hide() end end })
+	alone = W.GameFrame({ name = "KaboomProfessionsCooldowns", title = "Berufs-Cooldowns", icon = CD.ICON, w = 360, h = 420 })
 	alone:SetPoint("CENTER")
 	alone:SetScript("OnDragStop", alone.StopMovingOrSizing)
 	makeView(alone.inset)
@@ -854,30 +813,45 @@ local function makeAlone()
 end
 CD.MakeAlone = makeAlone
 
--- Seite „Cooldowns“: das Cooldown-Fenster liegt genau über dem Buch (seit 0.3.7 eigenes Fenster,
--- weil eine eingebettete Seite im Forever-Buch unter dessen Inhalt verschwand)
+-- Seite „Cooldowns“ im Berufebuch: deckt den Inhalt unter der Titelleiste ab, wie ein Reiter des Spiels
 function showPane(book)
-	makeAlone()
-	alone:ClearAllPoints()
-	alone:SetPoint("TOPLEFT", book, "TOPLEFT", 0, 0)
-	alone:SetPoint("BOTTOMRIGHT", book, "BOTTOMRIGHT", 0, 0)
-	alone:SetFrameStrata(strataAbove(book))
-	alone:SetFrameLevel(10)
-	alone.overBook = book
+	if not pane then
+		pane = CreateFrame("Frame", "KaboomProfessionsCooldownPage", book)
+		pane:EnableMouse(true)
+		local bg = pane:CreateTexture(nil, "BACKGROUND")
+		bg:SetAllPoints()
+		if W.HasAtlas and W.HasAtlas("QuestLog-main-background") then
+			bg:SetAtlas("QuestLog-main-background", false)
+			local dim = pane:CreateTexture(nil, "BORDER")
+			dim:SetAllPoints()
+			dim:SetColorTexture(0, 0, 0, 0.5)
+		else
+			bg:SetColorTexture(0.1, 0.08, 0.06, 1)
+		end
+		makeView(pane)
+	end
+	pane:SetParent(book)
+	pane:ClearAllPoints()
+	pane:SetPoint("TOPLEFT", book, "TOPLEFT", 8, -50)
+	pane:SetPoint("BOTTOMRIGHT", book, "BOTTOMRIGHT", -8, 8)
+	local okS, st = pcall(book.GetFrameStrata, book)
+	if okS and type(st) == "string" then pane:SetFrameStrata(st) end
+	pane:SetFrameLevel(topLevel(book) + 5)
 	paneBook = book
-	alone:Show()
+	pane:Show()
 	tab:SetChecked(true)
+	P.Call("Cooldowns anzeigen", CD.Refresh)
 end
 
 local function tabClick(self)
 	local book = self.book
 	if not book then return end
-	if alone and alone.overBook and alone:IsShown() then
+	if pane and pane:IsShown() then
 		hidePane()
 	else
 		local ok, err = pcall(showPane, book)
 		if not ok then
-			P.Print("Cooldown-Liste konnte nicht öffnen: %s", tostring(err))
+			P.Print("Cooldown-Seite konnte nicht öffnen: %s", tostring(err))
 			if Kit.ReportError then Kit.ReportError(err, "Cooldown-Reiter", "KaboomProfessions", true) end
 		end
 	end
@@ -885,7 +859,6 @@ local function tabClick(self)
 end
 
 local function makeTab()
-	-- eigener Knopf direkt unter UIParent, nur an das Buch angehängt (nicht dessen Kind)
 	tab = CreateFrame("CheckButton", "KaboomProfessionsCooldownTab", UIParent)
 	tab:SetSize(40, 40)
 	tab:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -945,14 +918,15 @@ local function placeTab(book)
 	end
 	if not tab then makeTab() end
 	tab.book = book
-	tab:SetParent(UIParent)
-	tab:SetScale(book:GetEffectiveScale() / UIParent:GetEffectiveScale())
-	tab:SetFrameStrata(strataAbove(book))
-	tab:SetFrameLevel(20)
+	tab:SetParent(book) -- gleiche Schicht und Größe wie das Buch, verschwindet mit ihm
+	tab:SetScale(1)
+	local okS, st = pcall(book.GetFrameStrata, book)
+	if okS and type(st) == "string" then tab:SetFrameStrata(st) end
 	tab:ClearAllPoints()
 	local tabs = sideTabs(book)
 	local last = tabs[#tabs]
 	local bsc = book:GetEffectiveScale() or 1
+	local lvl = topLevel(book)
 	if last then
 		local l, r, t, b = rect(last)
 		local w, h = (r - l) / bsc, (t - b) / bsc
@@ -964,10 +938,14 @@ local function placeTab(book)
 		end
 		layoutTab(w, h)
 		tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -gap)
+		local okL, ll = pcall(last.GetFrameLevel, last)
+		if okL and type(ll) == "number" and ll > lvl then lvl = ll end
 	else
 		layoutTab(36, 36)
 		tab:SetPoint("TOPLEFT", book, "TOPRIGHT", 0, -48)
 	end
+	tab:SetFrameLevel(lvl + 2)
+	tab:SetChecked(pane ~= nil and pane:IsShown())
 	tab:Show()
 	-- Klick auf einen anderen Reiter schließt unsere Seite
 	for _, b in ipairs(tabs) do
@@ -975,7 +953,7 @@ local function placeTab(book)
 			hookedTabs[b] = true
 			pcall(function()
 				if b:HasScript("OnClick") then
-					b:HookScript("OnClick", function() if alone and alone.overBook then hidePane() end end)
+					b:HookScript("OnClick", function() if pane and pane:IsShown() then hidePane() end end)
 				end
 			end)
 		end
@@ -1140,7 +1118,10 @@ P:Listen("LOADED", function()
 	-- Testeinträge von früher wegräumen
 	for _, c in pairs(D.chars) do
 		c.list = c.list or {}
-		for key, e in pairs(c.list) do if e.test then c.list[key] = nil end end
+		for key, e in pairs(c.list) do
+			if e.test then c.list[key] = nil end
+			if e.kind == "item" and CD.ITEMS[e.id] then e.out = CD.ITEMS[e.id].out end -- 0.3.9: Raffiniertes Tiefsteinsalz
+		end
 	end
 end)
 
@@ -1182,6 +1163,10 @@ P:On("TRADE_SKILL_LIST_UPDATE", function()
 	end)
 end)
 P:On("GET_ITEM_INFO_RECEIVED", function()
+	if popup and popup:IsShown() and not CD.popupPending then
+		CD.popupPending = true
+		C_Timer.After(0.2, function() CD.popupPending = nil if popup:IsShown() then P.Call("Cooldown-Hinweis", CD.ShowFirst) end end)
+	end
 	if (pane and pane:IsVisible()) or (alone and alone:IsShown()) then
 		if not CD.itemPending then
 			CD.itemPending = true
