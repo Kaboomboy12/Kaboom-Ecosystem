@@ -732,13 +732,7 @@ end
 -- Eigenes Fenster (/kprof cd), falls das Berufebuch fehlt oder man es so lieber hat
 local alone
 function CD.Toggle()
-	if not alone then
-		alone = W.GameFrame({ name = "KaboomProfessionsCooldowns", title = "Kaboom Professions", icon = CD.ICON, w = 360, h = 420 })
-		alone:SetPoint("CENTER")
-		alone:SetScript("OnDragStop", alone.StopMovingOrSizing)
-		makeView(alone.inset)
-		if UISpecialFrames then tinsert(UISpecialFrames, "KaboomProfessionsCooldowns") end
-	end
+	if CD.MakeAlone then CD.MakeAlone() end
 	alone:SetShown(not alone:IsShown())
 end
 
@@ -747,6 +741,7 @@ end
 ---------------------------------------------------------------------------
 CD.BOOKS = { "ProfessionsBookFrame", "SpellBookFrame" }
 local tab, pane, paneBook
+local hidePane
 local restoreChecked = {}
 
 -- vorhandene Reiter rechts am Buch suchen (Knöpfe, die rechts herausragen)
@@ -760,16 +755,16 @@ end
 
 -- Ist f ein Reiter rechts am Buch? (Knopf, sichtbar, 20–70 px, links am rechten Buchrand)
 local function checkSideTab(f, bl, br, bt, bb)
-	if not usable(f) or f == tab or f == pane then return false end
+	if not usable(f) or f == tab or f == pane or f == alone then return false end
+	-- sichtbar? Geschützte Antwort zählt als sichtbar (Lage wird unten trotzdem geprüft)
 	local vis = f:IsVisible()
-	if secret(vis) or not vis then return false end
-	if not (f:IsObjectType("Button") or f:IsObjectType("CheckButton")) then return false end
+	if not secret(vis) and not vis then return false end
 	local l, r, t, b = rect(f)
-	if not l then return false end
+	if not l or secret(l) or secret(t) then return false end
 	local sc = f:GetEffectiveScale() or 1
 	local w, h = (r - l) / sc, (t - b) / sc
-	if w < 20 or w > 70 or h < 20 or h > 70 then return false end
-	return l >= br - 14 and l <= br + 40 and t <= bt + 5 and b >= bb - 5
+	if w < 20 or w > 80 or h < 20 or h > 80 then return false end
+	return l >= br - 24 and l <= br + 60 and t <= bt + 5 and b >= bb - 5
 end
 -- in pcall: manche Spielfenster liefern geschützte Werte (secret), die man nicht prüfen darf (seit 0.3.5)
 local function isSideTab(f, bl, br, bt, bb)
@@ -803,12 +798,33 @@ local function sideTabs(book)
 		end
 	end
 	table.sort(out, function(x, y) return select(3, rect(x)) > select(3, rect(y)) end)
-	return out
+	-- Teile desselben Reiters (Symbol, Rahmen, Knopf) zusammenfassen: je Höhe der größte (seit 0.3.7)
+	local merged = {}
+	for _, f in ipairs(out) do
+		local l, r, t, b = rect(f)
+		local last = merged[#merged]
+		if last and math.abs(last.t - t) < 12 then
+			if (r - l) * (t - b) > last.area then last.f, last.area = f, (r - l) * (t - b) end
+		else
+			merged[#merged + 1] = { f = f, t = t, area = (r - l) * (t - b) }
+		end
+	end
+	local res = {}
+	for i, m in ipairs(merged) do res[i] = m.f end
+	return res
 end
 CD.SideTabs = sideTabs
 
-local function hidePane()
+local showPane
+function hidePane()
 	if pane then pane:Hide() end
+	if alone and alone.overBook then
+		alone.overBook = nil
+		alone:Hide()
+		alone:ClearAllPoints()
+		alone:SetPoint("CENTER")
+		alone:SetFrameStrata("MEDIUM")
+	end
 	if tab then tab:SetChecked(false) end
 	for b, was in pairs(restoreChecked) do
 		if b.SetChecked and b:IsShown() then b:SetChecked(was) end
@@ -816,43 +832,31 @@ local function hidePane()
 	wipe(restoreChecked)
 end
 
-local function showPane(book)
-	if not pane then
-		pane = CreateFrame("Frame", nil, book)
-		pane:EnableMouse(true)
-		local bg = pane:CreateTexture(nil, "BACKGROUND")
-		bg:SetAllPoints()
-		if W.HasAtlas and W.HasAtlas("QuestLog-main-background") then
-			bg:SetAtlas("QuestLog-main-background", false)
-			local dim = pane:CreateTexture(nil, "BORDER")
-			dim:SetAllPoints()
-			dim:SetColorTexture(0, 0, 0, 0.45)
-		else
-			bg:SetColorTexture(0.11, 0.085, 0.06, 1)
-		end
-		makeView(pane)
-	end
-	if paneBook ~= book then
-		pane:SetParent(book)
-		pane:ClearAllPoints()
-		local inset = book.Inset or book.inset
-		if inset and inset.GetTop and inset:GetTop() then
-			pane:SetPoint("TOPLEFT", inset, "TOPLEFT", 0, 0)
-			pane:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", 0, 0)
-		else
-			pane:SetPoint("TOPLEFT", book, "TOPLEFT", 8, -60)
-			pane:SetPoint("BOTTOMRIGHT", book, "BOTTOMRIGHT", -8, 8)
-		end
-		paneBook = book
-	end
-	pane:SetFrameLevel(book:GetFrameLevel() + 40)
-	for _, b in ipairs(sideTabs(book)) do
-		if b.GetChecked and restoreChecked[b] == nil then
-			restoreChecked[b] = b:GetChecked() and true or false
-			b:SetChecked(false)
-		end
-	end
-	pane:Show()
+local function makeAlone()
+	if alone then return end
+	alone = W.GameFrame({ name = "KaboomProfessionsCooldowns", title = "Berufs-Cooldowns", icon = CD.ICON, w = 360, h = 420,
+		onClose = function() hidePane() if alone then alone:Hide() end end })
+	alone:SetPoint("CENTER")
+	alone:SetScript("OnDragStop", alone.StopMovingOrSizing)
+	makeView(alone.inset)
+	if UISpecialFrames then tinsert(UISpecialFrames, "KaboomProfessionsCooldowns") end
+end
+CD.MakeAlone = makeAlone
+
+-- Seite „Cooldowns“: das Cooldown-Fenster liegt genau über dem Buch (seit 0.3.7 eigenes Fenster,
+-- weil eine eingebettete Seite im Forever-Buch unter dessen Inhalt verschwand)
+function showPane(book)
+	makeAlone()
+	alone:ClearAllPoints()
+	alone:SetPoint("TOPLEFT", book, "TOPLEFT", 0, 0)
+	alone:SetPoint("BOTTOMRIGHT", book, "BOTTOMRIGHT", 0, 0)
+	local okS, strata = pcall(book.GetFrameStrata, book)
+	alone:SetFrameStrata(okS and type(strata) == "string" and strata or "MEDIUM")
+	local okL, lvl = pcall(book.GetFrameLevel, book)
+	alone:SetFrameLevel((okL and type(lvl) == "number" and lvl or 1) + 60)
+	alone.overBook = book
+	paneBook = book
+	alone:Show()
 	tab:SetChecked(true)
 end
 
@@ -866,7 +870,7 @@ local function makeTab()
 	tab:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight", "ADD")
 	tab:SetScript("OnClick", function(self)
 		local book = self:GetParent()
-		if pane and pane:IsShown() then hidePane() else P.Call("Cooldown-Reiter", showPane, book) end
+		if alone and alone.overBook and alone:IsShown() then hidePane() else P.Call("Cooldown-Reiter", showPane, book) end
 		if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then pcall(PlaySound, SOUNDKIT.IG_CHARACTER_INFO_TAB) end
 	end)
 	tab:SetScript("OnEnter", function(self)
@@ -880,6 +884,7 @@ end
 
 local hookedTabs = {}
 local function placeTab(book)
+	if not usable(book) then return end
 	if not (P.opt and P.opt.cdTab) then
 		if tab then tab:Hide() end
 		return
@@ -915,11 +920,7 @@ local function placeTab(book)
 		if not hookedTabs[b] then
 			hookedTabs[b] = true
 			b:HookScript("OnClick", function()
-				if pane and pane:IsShown() then
-					wipe(restoreChecked)
-					pane:Hide()
-					tab:SetChecked(false)
-				end
+				if alone and alone.overBook then hidePane() end
 			end)
 		end
 	end
