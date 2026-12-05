@@ -1,5 +1,9 @@
 # Kaboom Abenteurerrucksack – Änderungen
 
+## 0.7.3
+
+- Öffnet sich an der Bank jetzt immer von selbst (abschaltbar im Zahnrad), auch wenn nichts zu holen ist; erkennt auch die neue Bank des Spiels
+
 ## 0.7.2
 
 - Eigene Spalte „Behalten“ in der Liste: anklicken und Menge wählen

@@ -411,24 +411,34 @@ function B:Store()
 	self:Fire("CHANGED")
 end
 
-B:On("BANKFRAME_OPENED", function()
+-- Bank auf/zu: alte Ereignisse (BANKFRAME_*) und neue (PLAYER_INTERACTION_MANAGER_FRAME_*, Banker/Kriegsmeute).
+-- Seit 0.7.3 öffnet der Rucksack an der Bank immer (wenn eingeschaltet), nicht nur, wenn etwas zu holen ist.
+local function onBankOpen()
+	if bankOpen then return end
 	bankOpen = true
 	B.Call("Bank zählen", B.CountBank, B)
 	C_Timer.After(0.3, function() B.Call("Bank zählen", B.CountBank, B) B:Fire("CHANGED") end)
 	B:Fire("CHANGED")
-	if not (B.db and B.opt.autoBank) then return end
-	-- kurz warten, bis das Spiel die Bank kennt
-	C_Timer.After(0.5, function()
-		if not bankOpen then return end
-		local _, total = B:FetchPlan()
-		if total > 0 then B:Toggle(true, "pack") end
-	end)
-end)
+	if B.db and B.opt.autoBank then
+		C_Timer.After(0.2, function()
+			if bankOpen then B:Toggle(true, "pack") end
+		end)
+	end
+end
+local function onBankClose()
+	if not bankOpen then return end
+	bankOpen = false
+	B:Fire("CHANGED")
+end
+local PIT = Enum and Enum.PlayerInteractionType or {}
+local function isBank(kind)
+	return kind ~= nil and (kind == PIT.Banker or kind == PIT.AccountBanker or kind == PIT.CharacterBanker)
+end
+B:On("BANKFRAME_OPENED", onBankOpen)
+B:On("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(kind) if isBank(kind) then onBankOpen() end end)
 B:On("PLAYERBANKSLOTS_CHANGED", function()
 	B.Call("Bank zählen", B.CountBank, B)
 	B:Fire("CHANGED")
 end)
-B:On("BANKFRAME_CLOSED", function()
-	bankOpen = false
-	B:Fire("CHANGED")
-end)
+B:On("BANKFRAME_CLOSED", onBankClose)
+B:On("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(kind) if isBank(kind) then onBankClose() end end)
