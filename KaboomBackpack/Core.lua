@@ -502,7 +502,7 @@ local function bigQueue()
 	local FB = _G.ScalableLoot
 	local R = FB and FB.R
 	if R then
-		for _, t in ipairs({ R.full, R.fullNeutral, R.hist }) do
+		for _, key in ipairs({ "full", "fullNeutral", "hist" }) do local t = R[key]
 			if type(t) == "table" then for id in pairs(t) do q[#q + 1] = id end end
 		end
 	end

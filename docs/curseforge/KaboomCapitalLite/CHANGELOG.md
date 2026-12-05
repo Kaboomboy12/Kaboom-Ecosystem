@@ -1,5 +1,11 @@
 # Kaboom Capital Lite – Änderungen
 
+## 0.2.0
+
+- AH-Preis im Tooltip (mit Alter, bei Stapeln auch Stapelpreis), `/clite tooltip` schaltet ihn ab
+- Ist das volle Capital aktiv, übernimmt Lite still dessen Preise (nach dem Einloggen und nach jedem AH-Besuch). Schaltet man Capital aus, sind die Preise für Professions und Looter sofort da
+- Ohne Preise: Hinweis beim Einloggen, am AH „Komplettscan“ zu klicken
+
 ## 0.1.3
 
 - In der AddOn-Liste unter Kaboom Kit eingerückt
