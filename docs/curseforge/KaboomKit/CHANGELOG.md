@@ -1,5 +1,10 @@
 # Kaboom Kit – Änderungen
 
+## 0.24.0
+
+- Neu: eigene Rückfrage-Fenster (Name eingeben, Ja/Nein) statt der Spiel-Dialoge, die andere Fenster blockieren konnten
+- Taskmanager: Durchschnitt der eigenen Zeile wird wieder angezeigt
+
 ## 0.23.1
 
 - Gemeinsamer Speicher für Capital/Lite wird jetzt sicher erkannt (das Spiel verrät die Speicher-Liste der .toc nicht)
