@@ -134,6 +134,19 @@ events:SetScript("OnEvent", function(_, event, ...)
 	end
 end)
 
+-- Vom Spiel gesperrte Aufrufe (Fenster „… wurde geblockt“) landen sonst nirgends: seit 0.20.1 in der Fehlerliste,
+-- mit dem Namen der gesperrten Funktion, damit man die Ursache findet (/kaboom fehler).
+local blocked = CreateFrame("Frame")
+pcall(blocked.RegisterEvent, blocked, "ADDON_ACTION_FORBIDDEN")
+pcall(blocked.RegisterEvent, blocked, "ADDON_ACTION_BLOCKED")
+blocked:SetScript("OnEvent", function(_, event, addon, func)
+	addon = tostring(addon or "?")
+	if not (addon:find("^Kaboom") or addon == "ScalableLoot") then return end
+	local what = event == "ADDON_ACTION_FORBIDDEN" and "Vom Spiel gesperrt" or "Im Kampf gesperrt"
+	local where = InCombatLockdown and InCombatLockdown() and "im Kampf" or "außerhalb des Kampfes"
+	Kit.ReportError({ msg = what .. ": " .. tostring(func or "?") .. " (" .. where .. ")", stack = debugstack and debugstack(2, 6, 0) or "" }, "Sperre", addon, true)
+end)
+
 function Kit:On(event, fn) return subscribe(Kit.NAME, event, fn) end
 
 -- einfache Nachrichtenliste: msg -> { fn, ... }

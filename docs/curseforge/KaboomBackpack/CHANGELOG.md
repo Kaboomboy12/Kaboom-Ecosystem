@@ -1,5 +1,9 @@
 # Kaboom Abenteuerrucksack – Änderungen
 
+## 0.5.1
+
+- Behoben: Meldung „KaboomBackpack wurde geblockt“. Ursache war das Lösch-Fenster, das eine Tabelle des Spiels angefasst hat. Löschen wird jetzt im Menü bestätigt
+
 ## 0.5.0
 
 - Rucksäcke (Listen) als Register rechts am Fenster, wie bei Kaboom Notizen; „+ Neuer Rucksack“ unten

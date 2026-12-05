@@ -36,14 +36,8 @@ end
 ---------------------------------------------------------------------------
 -- Namen eingeben (neue Liste, umbenennen) und Löschen bestätigen
 ---------------------------------------------------------------------------
-StaticPopupDialogs = StaticPopupDialogs or {}
-StaticPopupDialogs.KABOOMBACKPACK_DELETE = {
-	text = "Liste „%s“ wirklich löschen?",
-	button1 = YES or "Ja",
-	button2 = NO or "Nein",
-	OnAccept = function(_, data) if data then B:DeleteList(data) end end,
-	timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
-}
+-- Kein StaticPopup mehr (seit 0.5.1): „StaticPopupDialogs = …“ hat die globale Tabelle des Spiels
+-- verunreinigt (Taint) und so geschützte Blizzard-Fenster gesperrt. Löschen wird jetzt im Menü bestätigt.
 ---------------------------------------------------------------------------
 -- Menüs
 ---------------------------------------------------------------------------
@@ -72,11 +66,15 @@ function B:ListMenu(anchor)
 	entries[#entries + 1] = { text = "Diese Liste umbenennen", onClick = function() B:AskListName("rename") end }
 	entries[#entries + 1] = { text = "Rucksack-Motiv wählen  >", onClick = function() C_Timer.After(0, function() B:BagMenu(anchor) end) end }
 	entries[#entries + 1] = { text = "Diese Liste kopieren", onClick = function() B:CopyList() end }
-	entries[#entries + 1] = { text = RED .. "Diese Liste löschen|r", onClick = function()
-		if StaticPopup_Show then
-			local dlg = StaticPopup_Show("KABOOMBACKPACK_DELETE", B:List().name)
-			if dlg then dlg.data = B.db.cur end
-		end
+	entries[#entries + 1] = { text = RED .. "Diese Liste löschen …|r", onClick = function()
+		local i, name = B.db.cur, B:List().name
+		C_Timer.After(0, function()
+			W.Menu(anchor, {
+				{ text = YELLOW .. "„" .. name .. "“ wirklich löschen?|r", disabled = true },
+				{ text = RED .. "Ja, löschen|r", onClick = function() B:DeleteList(i) end },
+				{ text = "Nein", onClick = function() end },
+			})
+		end)
 	end }
 	W.Menu(anchor, entries)
 end
