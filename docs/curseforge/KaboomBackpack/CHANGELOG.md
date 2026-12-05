@@ -1,5 +1,9 @@
 # Kaboom Abenteurerrucksack – Änderungen
 
+## 0.8.0
+
+- Neues Fenster „Immer behalten“ (Zahnrad): Sachen per Symbol-Auswahl anklicken oder Namen tippen, Menge mit + und −; gilt für alle Rucksäcke
+
 ## 0.7.4
 
 - „Immer behalten“ ist jetzt eine Grundeinstellung für alle Rucksäcke: Zahnrad → „Immer behalten (alle Rucksäcke)“, dort Gegenstände mit Menge eintragen (z. B. 5 Ankhs, 20 Gewichtssteine). Die Spalte „Behalten“ in der Liste zeigt und ändert denselben Wert
