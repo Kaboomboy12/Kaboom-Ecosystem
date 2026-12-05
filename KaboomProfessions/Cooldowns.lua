@@ -759,8 +759,10 @@ local function rect(f)
 end
 
 -- Ist f ein Reiter rechts am Buch? (Knopf, sichtbar, 20–70 px, links am rechten Buchrand)
-local function isSideTab(f, bl, br, bt, bb)
-	if not usable(f) or f == tab or f == pane or not f:IsVisible() then return false end
+local function checkSideTab(f, bl, br, bt, bb)
+	if not usable(f) or f == tab or f == pane then return false end
+	local vis = f:IsVisible()
+	if secret(vis) or not vis then return false end
 	if not (f:IsObjectType("Button") or f:IsObjectType("CheckButton")) then return false end
 	local l, r, t, b = rect(f)
 	if not l then return false end
@@ -768,6 +770,11 @@ local function isSideTab(f, bl, br, bt, bb)
 	local w, h = (r - l) / sc, (t - b) / sc
 	if w < 20 or w > 70 or h < 20 or h > 70 then return false end
 	return l >= br - 14 and l <= br + 40 and t <= bt + 5 and b >= bb - 5
+end
+-- in pcall: manche Spielfenster liefern geschützte Werte (secret), die man nicht prüfen darf (seit 0.3.5)
+local function isSideTab(f, bl, br, bt, bb)
+	local ok, yes = pcall(checkSideTab, f, bl, br, bt, bb)
+	return ok and yes == true
 end
 
 -- vorhandene Reiter rechts am Buch suchen: erst unter dem Buch, sonst unter allen Rahmen (seit 0.3.2)
@@ -778,7 +785,8 @@ local function sideTabs(book)
 	local seen = {}
 	local function walk(fr, depth)
 		for _, ch in ipairs({ fr:GetChildren() }) do
-			if usable(ch) and ch ~= tab and ch ~= pane and ch:IsShown() then
+			local okS, shown = pcall(ch.IsShown, ch)
+			if usable(ch) and ch ~= tab and ch ~= pane and okS and not secret(shown) and shown then
 				if not seen[ch] and isSideTab(ch, bl, br, bt, bb) then seen[ch] = true out[#out + 1] = ch end
 				if depth < 4 then walk(ch, depth + 1) end
 			end
