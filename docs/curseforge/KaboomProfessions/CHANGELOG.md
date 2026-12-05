@@ -1,5 +1,10 @@
 # Kaboom Professions – Änderungen
 
+## 0.3.7
+
+- Taschenuhr sitzt unter dem letzten Reiter des Berufebuchs (Reiter werden großzügiger erkannt)
+- Klick auf die Taschenuhr öffnet die Cooldown-Liste direkt über dem Berufebuch
+
 ## 0.3.6
 
 - Suche nach den Reitern am Berufebuch überspringt geschützte Werte des Spiels (Fehler „secret boolean value“)
