@@ -1,5 +1,9 @@
 # Kaboom Capital – Änderungen
 
+## 1.9.0
+
+- AH-Vorschau: Artikel im Auktionshaus anklicken → ist Capital zu, erscheint rechts am AH ein kleiner Preis-Graph (24 Std / 7 Tage / 30 Tage, Knopf „In Capital“); ist Capital offen, springt es selbst zum Artikel, auch wenn er nicht auf der Liste steht
+
 ## 1.8.0
 
 - Tooltip: neue Zeile „Bestand AH 7 Tage“ zeigt, ob der Bestand im AH zunimmt oder abnimmt (mit Prozent und Stückzahlen), abschaltbar in den Optionen
