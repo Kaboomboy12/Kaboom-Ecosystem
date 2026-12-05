@@ -20,6 +20,7 @@ for key, text in pairs({
 	avg30 = "Ø 30 Tage",
 	range7 = "Tief / Hoch 7 Tage",
 	stock = "Bestand AH",
+	stocktrend = "Bestand AH 7 Tage",
 	cheap = "Billigste Zeit",
 	age = "Stand",
 	wish = "Preiswarnung",
@@ -94,6 +95,21 @@ producers.stock = function(c)
 	local text = FB.Num(c.supply) .. " St."
 	if days > 1 then text = text .. "  " .. GREY .. "Ø " .. FB.Num(total / days) .. "|r" end
 	return text
+end
+-- Nimmt der AH-Bestand zu oder ab? Erster gegen letzten bekannten Tag der letzten 7 Tage (seit 1.8.0)
+producers.stocktrend = function(c)
+	local _, perDay = History:Daily(c.id, 7, c.house)
+	local first, last, seen = nil, nil, 0
+	for i = 1, 7 do
+		local n = perDay[i]
+		if type(n) == "number" then first = first or n last, seen = n, seen + 1 end
+	end
+	if seen < 2 or first <= 0 then return nil end
+	local pct = (last - first) / first * 100
+	if math.abs(pct) < 5 then return GREY .. "gleichbleibend|r" end
+	local word = pct > 0 and "nimmt zu" or "nimmt ab"
+	local col = pct > 0 and "|cffffb347" or "|cff7fd4ff"
+	return col .. word .. "  " .. (pct > 0 and "+" or "") .. string.format("%.0f", pct) .. " %|r  " .. GREY .. "von " .. FB.Num(first) .. " auf " .. FB.Num(last) .. " St.|r"
 end
 producers.cheap = function(c)
 	local prof = History:Profile(c.id, c.house)
