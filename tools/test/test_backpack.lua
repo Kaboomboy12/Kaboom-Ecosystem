@@ -224,6 +224,11 @@ B:NewList("Weg") B:Add(13446, 3) B:DeleteList(B.db.cur)
 print("Papierkorb", #B.db.trash, #B:Lists() == n0)
 B:Restore(B.db.trash[1])
 print("zurück", B:List().name, #B:List().items, #B.db.trash)
+-- Immer behalten: Fenster + Auswahl
+B:KeepWindow(true)
+for _, o in ipairs(M.objs) do if o.id == 274274 and o.sel and o._shown then M.run(o, "OnClick", "LeftButton") break end end
+print("Behalten per Auswahl", B:Keep(274274), B:Entry(274274) ~= nil)
+B:KeepWindow(false)
 print("Chat:") for _, c in ipairs(M.chat or {}) do print(" ", c) end
 print("errors", #(KaboomKitDB.errors or {}))
 for _, e in ipairs(KaboomKitDB.errors or {}) do print(e.where, e.msg) end

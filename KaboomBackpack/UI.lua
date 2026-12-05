@@ -138,7 +138,7 @@ function B:OptionsMenu(anchor)
 		{ text = "An der Bank von selbst öffnen", checked = o.autoBank, onClick = function() o.autoBank = not o.autoBank end },
 		{ text = "Am Auktionshaus von selbst öffnen", checked = o.autoAH, onClick = function() o.autoAH = not o.autoAH end },
 		{ text = "Knopf an der Minikarte", checked = o.button and true or false, onClick = function() self:SetButton(not o.button) end },
-		{ text = "Immer behalten (alle Rucksäcke)  >", onClick = function() C_Timer.After(0, function() B:KeepOverview(anchor) end) end },
+		{ text = "Immer behalten (alle Rucksäcke) …", onClick = function() B:KeepWindow(true) end },
 		{ text = "Kurze Hilfe im Chat", onClick = function() self:Help() end },
 	})
 end
@@ -168,49 +168,6 @@ function B:TrashMenu(anchor)
 		}
 	end
 	W.Menu(anchor, entries)
-end
-
--- Übersicht „Immer behalten“ für alle Rucksäcke (seit 0.7.4)
-function B:KeepOverview(anchor)
-	local ids = {}
-	for id in pairs(self.db.keep) do ids[#ids + 1] = id end
-	table.sort(ids, function(a, b) return (Kit.ItemName(a) or "") < (Kit.ItemName(b) or "") end)
-	local entries = { { text = "Bleibt beim Einlagern immer in den Taschen:", disabled = true } }
-	for _, id in ipairs(ids) do
-		local icon = Kit.ItemIcon(id)
-		entries[#entries + 1] = {
-			text = (icon and ("|T" .. icon .. ":16:16|t ") or "") .. Kit.ColoredName(id) .. "  " .. YELLOW .. self.db.keep[id] .. "|r",
-			onClick = function() C_Timer.After(0, function() B:KeepMenu(anchor, id) end) end,
-		}
-	end
-	if #ids == 0 then entries[#entries + 1] = { text = GREY .. "Noch nichts eingetragen.|r", disabled = true } end
-	if W.Ask then
-		entries[#entries + 1] = { text = YELLOW .. "+ Gegenstand eintragen …|r", onClick = function() B:AskKeep() end }
-	end
-	W.Menu(anchor, entries)
-end
-
--- Gegenstand + Menge für „Immer behalten“ abfragen (Name, Nummer oder Link)
-function B:AskKeep()
-	W.Ask({
-		text = "Welcher Gegenstand soll immer in den Taschen bleiben?\n(Name oder Nummer, z. B. Ankh)",
-		letters = 120,
-		onAccept = function(text)
-			local id = Kit.ParseItem(text or "")
-			if not id then B.Print("Nicht gefunden: %s", tostring(text)) return end
-			C_Timer.After(0.05, function()
-				W.Ask({
-					text = "Wie viele " .. Kit.ColoredName(id) .. " immer behalten?",
-					default = tostring(math.max(1, B:Keep(id))),
-					letters = 5,
-					onAccept = function(n)
-						B:SetKeep(id, n)
-						B.Print("Immer behalten: %s× %s.", tostring(B:Keep(id)), Kit.ColoredName(id))
-					end,
-				})
-			end)
-		end,
-	})
 end
 
 -- „Immer behalten“ (seit 0.7.0): so viele bleiben beim Einlagern in den Taschen
@@ -889,14 +846,25 @@ end
 -- Klick = auf die Liste / wieder runter. Öffnet sich beim Anlegen einer neuen Liste.
 -- Oben „Oft mitgenommen“: was du selbst mehrmals eingepackt hast (Rechtsklick = vergessen).
 ---------------------------------------------------------------------------
-local PK = { heads = {}, icons = {} }
+local KP = {} -- Fenster „Immer behalten“ (weiter unten)
+local PK = { heads = {}, icons = {}, mode = "list" } -- mode "keep" (seit 0.7.5): Auswahl für „Immer behalten“
+local function pickOn(id)
+	if PK.mode == "keep" then return B:Keep(id) > 0 end
+	return B:Entry(id) ~= nil
+end
 local ICON, GAP = 34, 5
 
 local function pickerTooltip(btn)
 	GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
 	GameTooltip:SetHyperlink("item:" .. btn.id)
 	GameTooltip:AddLine(" ")
-	if B:Entry(btn.id) then
+	if PK.mode == "keep" then
+		if B:Keep(btn.id) > 0 then
+			GameTooltip:AddLine("Immer behalten: " .. B:Keep(btn.id) .. ". Klick: nicht mehr behalten.", 0.25, 0.9, 0.25, true)
+		else
+			GameTooltip:AddLine("Klick: immer behalten. Die Menge stellst du danach mit + und − ein.", 1, 0.82, 0, true)
+		end
+	elseif B:Entry(btn.id) then
 		GameTooltip:AddLine("Auf der Liste. Klick: wieder runternehmen.", 0.25, 0.9, 0.25, true)
 	else
 		GameTooltip:AddLine("Klick: mitnehmen.", 1, 0.82, 0, true)
@@ -922,6 +890,8 @@ local function pickerIcon(i)
 	b.check:SetSize(18, 18)
 	b.check:SetPoint("BOTTOMRIGHT", 4, -4)
 	b.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+	b.num = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+	b.num:SetPoint("BOTTOMRIGHT", -1, 1)
 	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 	b:SetScript("OnEnter", pickerTooltip)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -930,7 +900,9 @@ local function pickerIcon(i)
 			if self.learned then B:Unlearn(self.id) end
 			return
 		end
-		if B:Entry(self.id) then B:Remove(self.id) else B:Add(self.id) end
+		if PK.mode == "keep" then
+			B:SetKeep(self.id, B:Keep(self.id) > 0 and 0 or 1)
+		elseif B:Entry(self.id) then B:Remove(self.id) else B:Add(self.id) end
 		if GameTooltip:GetOwner() == self then pickerTooltip(self) end
 	end)
 	PK.icons[i] = b
@@ -970,10 +942,11 @@ local function layoutPicker()
 			b:ClearAllPoints()
 			b:SetPoint("TOPLEFT", 4 + col * (ICON + GAP), y - 3 - row * (ICON + GAP))
 			b.icon:SetTexture(Kit.ItemIcon(id) or W.QUESTION)
-			local on = B:Entry(id) ~= nil
+			local on = pickOn(id)
 			if on then chosen = chosen + 1 end
 			b.sel:SetShown(on)
-			b.check:SetShown(on)
+			b.check:SetShown(on and PK.mode ~= "keep")
+			b.num:SetText((PK.mode == "keep" and on) and B:Keep(id) or "")
 			b.icon:SetDesaturated(false)
 			b.icon:SetAlpha(on and 1 or 0.8)
 			b:Show()
@@ -983,7 +956,11 @@ local function layoutPicker()
 	for i = hi + 1, #PK.heads do PK.heads[i]:Hide() end
 	for i = ii + 1, #PK.icons do PK.icons[i]:Hide() end
 	PK.content:SetHeight(-y + 4)
-	PK.count:SetText(chosen .. " Sachen auf „" .. B:List().name .. "“")
+	if PK.mode == "keep" then
+		PK.count:SetText(chosen .. " Sachen immer behalten")
+	else
+		PK.count:SetText(chosen .. " Sachen auf „" .. B:List().name .. "“")
+	end
 end
 
 local function buildPicker()
@@ -1004,7 +981,8 @@ local function buildPicker()
 		f.inset:SetPoint("BOTTOMRIGHT", -8, 8)
 	end
 	if _G.UISpecialFrames then table.insert(_G.UISpecialFrames, "KaboomBackpackPicker") end
-	local hint = label(f, "Anklicken = mitnehmen, nochmal = wieder weg. Die Menge stellst du danach in der Liste ein.", "GameFontHighlightSmall")
+	local hint = label(f, "", "GameFontHighlightSmall")
+	PK.hint = hint
 	hint:SetPoint("TOPLEFT", f.kitReal and 62 or 10, -34)
 	hint:SetPoint("RIGHT", -12, 0)
 	hint:SetWordWrap(true)
@@ -1022,7 +1000,7 @@ local function buildPicker()
 	PK.count:SetPoint("BOTTOMLEFT", 10, 14)
 	PK.count:SetPoint("RIGHT", done, "LEFT", -8, 0)
 	local more = label(f.inset, "", "GameFontHighlightSmall")
-	more:SetText(GREY .. "Fehlt etwas? Im Rucksack oben den Namen tippen.|r")
+	PK.more = more
 	more:SetPoint("BOTTOMLEFT", 10, 0)
 	W.SizeGrip(f, 300, 300, 1000, 1000, function(_, w, h)
 		B.db.window.pw, B.db.window.ph = math.floor(w + 0.5), math.floor(h + 0.5)
@@ -1032,13 +1010,28 @@ local function buildPicker()
 	PK.frame = f
 end
 
-function B:Picker(show)
+function B:Picker(show, mode)
 	if not self.db then return end
 	buildPicker()
 	if show == nil then show = not PK.frame:IsShown() end
 	if show then
+		PK.mode = mode == "keep" and "keep" or "list"
+		local keep = PK.mode == "keep"
+		local title = keep and "Immer behalten" or "Was kommt mit?"
+		local f = PK.frame
+		if f.SetTitle then f:SetTitle(title)
+		else
+			local fs = f.kitTitle or f.TitleText or (f.TitleContainer and f.TitleContainer.TitleText)
+			if fs then fs:SetText(title) end
+		end
+		PK.hint:SetText(keep and "Anklicken = immer in den Taschen behalten, nochmal = nicht mehr. Die Menge stellst du danach mit + und − ein."
+			or "Anklicken = mitnehmen, nochmal = wieder weg. Die Menge stellst du danach in der Liste ein.")
+		PK.more:SetText(GREY .. (keep and "Fehlt etwas? Im Fenster „Immer behalten“ oben den Namen tippen." or "Fehlt etwas? Im Rucksack oben den Namen tippen.") .. "|r")
+		PK.frame:ClearAllPoints()
+		local host = keep and KP.frame or ui.frame
+		if host and host:IsShown() then PK.frame:SetPoint("TOPLEFT", host, "TOPRIGHT", keep and 6 or 112, 0) else PK.frame:SetPoint("CENTER") end
 		for _, cat in ipairs(self.CATALOG) do for _, id in ipairs(cat.items) do Kit.RequestItem(id) end end
-		if not (ui.frame and ui.frame:IsShown()) then self:Toggle(true, "pack") end
+		if not keep and not (ui.frame and ui.frame:IsShown()) then self:Toggle(true, "pack") end
 		PK.frame:Show()
 		layoutPicker()
 	else
@@ -1142,3 +1135,133 @@ function B:Share(mode)
 	SH.frame:Raise()
 	if export then SH.out:SelectAll() else SH.inp.edit:SetFocus() end
 end
+
+---------------------------------------------------------------------------
+-- Fenster „Immer behalten“ (seit 0.7.5): Grundeinstellung für alle Rucksäcke.
+-- Oben Name tippen (Vorschläge) oder „Auswahl“ (Symbole wie „Was kommt mit?“), dann Menge mit + / −.
+---------------------------------------------------------------------------
+local function keepRows()
+	local out = {}
+	for id, n in pairs(B.db.keep) do out[#out + 1] = { id = id, n = n } end
+	table.sort(out, function(a, b) return (Kit.ItemName(a.id) or "") < (Kit.ItemName(b.id) or "") end)
+	return out
+end
+local function makeKeepRow(list)
+	local r = CreateFrame("Frame", nil, list)
+	r:EnableMouse(true)
+	r.icon = r:CreateTexture(nil, "ARTWORK")
+	r.icon:SetSize(ROW_H - 4, ROW_H - 4)
+	r.icon:SetPoint("LEFT", 2, 0)
+	r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	r.del = iconButton(r, "Interface\\Buttons\\UI-StopButton", "Nicht mehr behalten", 14)
+	r.del:SetPoint("RIGHT", -2, 0)
+	r.del:SetScript("OnClick", function() if r.item then B:SetKeep(r.item.id, 0) end end)
+	r.plus = W.Button(r, "+", 20, 20)
+	r.plus:SetPoint("RIGHT", r.del, "LEFT", -8, 0)
+	r.n = W.Input(r, 40, true, 5)
+	r.n:SetHeight(20)
+	r.n:SetJustifyH("CENTER")
+	r.n:SetTextInsets(2, 2, 0, 0)
+	r.n:SetPoint("RIGHT", r.plus, "LEFT", -2, 0)
+	r.minus = W.Button(r, "-", 20, 20)
+	r.minus:SetPoint("RIGHT", r.n, "LEFT", -2, 0)
+	local function step(d)
+		if not r.item then return end
+		local n = B:Keep(r.item.id) + d * (IsShiftKeyDown() and 5 or 1)
+		B:SetKeep(r.item.id, math.max(1, n))
+	end
+	r.plus:SetScript("OnClick", function() step(1) end)
+	r.minus:SetScript("OnClick", function() step(-1) end)
+	W.Tip(r.plus, "Mehr behalten", "Umschalt = 5 auf einmal.")
+	W.Tip(r.minus, "Weniger behalten", "Umschalt = 5 auf einmal. Ganz weg: X rechts.")
+	local function apply(self) if r.item then B:SetKeep(r.item.id, self:GetText()) end end
+	r.n:SetScript("OnEnterPressed", function(self) apply(self) self:ClearFocus() end)
+	r.n:HookScript("OnEditFocusLost", apply)
+	r.name = label(r, "", "GameFontHighlight")
+	r.name:SetPoint("LEFT", r.icon, "RIGHT", 5, 0)
+	r.name:SetPoint("RIGHT", r.minus, "LEFT", -6, 0)
+	r:SetScript("OnEnter", function(self)
+		if not self.item then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetHyperlink("item:" .. self.item.id)
+		GameTooltip:Show()
+	end)
+	r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	return r
+end
+local function fillKeepRow(r, it)
+	r.icon:SetTexture(Kit.ItemIcon(it.id) or W.QUESTION)
+	r.name:SetText(Kit.ColoredName(it.id))
+	if not r.n:HasFocus() then r.n:SetText(tostring(it.n)) end
+end
+local function refreshKeep()
+	if not (KP.frame and KP.frame:IsShown()) then return end
+	local rows = keepRows()
+	KP.list:SetData(rows)
+	KP.empty:SetShown(#rows == 0)
+end
+local function buildKeep()
+	if KP.frame then return end
+	local f = W.GameFrame({
+		name = "KaboomBackpackKeep",
+		title = "Immer behalten",
+		icon = "Interface\\Icons\\INV_Misc_Key_03",
+		w = 400, h = 440,
+		onClose = function() B:KeepWindow(false) end,
+	})
+	if ui.frame and ui.frame:IsShown() then f:SetPoint("TOPLEFT", ui.frame, "TOPRIGHT", 112, 0) else f:SetPoint("CENTER") end
+	f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+	if not f.kitReal then
+		f.inset:ClearAllPoints()
+		f.inset:SetPoint("TOPLEFT", 6, -62)
+		f.inset:SetPoint("BOTTOMRIGHT", -8, 8)
+	end
+	if _G.UISpecialFrames then table.insert(_G.UISpecialFrames, "KaboomBackpackKeep") end
+	local hint = label(f, "Bleibt beim „In die Bank legen“ immer in den Taschen – für alle Rucksäcke.", "GameFontHighlightSmall")
+	hint:SetPoint("TOPLEFT", f.kitReal and 62 or 10, -34)
+	hint:SetPoint("RIGHT", -12, 0)
+	hint:SetWordWrap(true)
+	local add = W.Input(f.inset, 200, false, 120)
+	add:SetPoint("TOPLEFT", 6, -6)
+	W.Placeholder(add, "Name tippen, z. B. Ankh")
+	W.SearchClear(add)
+	add:SetScript("OnEnterPressed", function(self)
+		local id = Kit.ParseItem(self:GetText() or "")
+		if id then B:SetKeep(id, math.max(1, B:Keep(id))) self:SetText("") end
+		self:ClearFocus()
+	end)
+	if W.Suggest then
+		W.Suggest(add, function(text) return B:Suggestions(text) end, function(e)
+			B:SetKeep(e.value, math.max(1, B:Keep(e.value)))
+			add:SetText("")
+		end, 3, 0.25)
+		add:HookScript("OnEditFocusGained", function() B.Call("Vorschläge", B.PrepareIndex, B) end)
+	end
+	local pick = W.Button(f.inset, "Auswahl …", 100, 22)
+	pick:SetPoint("LEFT", add, "RIGHT", 6, 0)
+	pick:SetScript("OnClick", function() B:Picker(true, "keep") end)
+	W.Tip(pick, "Auswahl", "Alle üblichen Sachen als Symbole: anklicken = immer behalten.")
+	local list = W.List(f.inset, ROW_H, makeKeepRow, fillKeepRow)
+	list:SetPoint("TOPLEFT", 4, -36)
+	list:SetPoint("BOTTOMRIGHT", -4, 6)
+	KP.list = list
+	KP.empty = W.Label(f.inset, "Noch nichts eingetragen.\n\nOben auf „Auswahl …“ klicken und z. B. Ankh, Gewichtsstein oder Manakeks anklicken, dann mit + und − die Menge einstellen.", "GameFontHighlight")
+	KP.empty:SetPoint("TOPLEFT", 14, -50)
+	KP.empty:SetPoint("RIGHT", -14, 0)
+	KP.empty:SetJustifyH("LEFT")
+	f:HookScript("OnShow", refreshKeep)
+	KP.frame = f
+end
+function B:KeepWindow(show)
+	if not self.db then return end
+	buildKeep()
+	if show == nil then show = not KP.frame:IsShown() end
+	KP.frame:SetShown(show)
+	if show then
+		refreshKeep()
+		if not next(self.db.keep) then self:Picker(true, "keep") end
+	elseif PK.frame and PK.mode == "keep" then
+		PK.frame:Hide()
+	end
+end
+B:Listen("CHANGED", function() refreshKeep() end)
