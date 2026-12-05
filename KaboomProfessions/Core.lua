@@ -205,7 +205,10 @@ SlashCmdList.KABOOMPROFESSIONS = function(msg)
 		P.opt.cdTab = not P.opt.cdTab
 		P.Print("Cooldown-Reiter im Berufebuch: %s (wirkt beim nächsten Öffnen)", P.opt.cdTab and "an" or "aus")
 	elseif msg == "rahmen" then
-		if P.CD then P.Call("Cooldown-Reiter", P.CD.Debug) end
+		if P.CD then
+			local ok, err = pcall(P.CD.Debug)
+			if not ok then P.Print("Fehler bei der Suche: %s", tostring(err)) end
+		end
 	else
 		P:Help()
 	end
