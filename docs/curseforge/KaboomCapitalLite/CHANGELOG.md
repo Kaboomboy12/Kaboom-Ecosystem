@@ -1,5 +1,10 @@
 # Kaboom Capital Lite – Änderungen
 
+## 1.1.1
+
+- Blieb aus (kein Tooltip, kein Graph), wenn Kaboom Capital bei irgendeinem anderen Charakter eingeschaltet war; jetzt zählt nur, ob Capital wirklich geladen ist
+- Hinweis, falls doch beide an sind
+
 ## 1.1.0
 
 - Nutzt dieselben AH-Daten wie Kaboom Capital (gemeinsamer Speicher in Kaboom Kit): wer Capital hat oder hatte, hat in Lite sofort den ganzen Verlauf, nichts liegt doppelt

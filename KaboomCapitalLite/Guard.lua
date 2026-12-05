@@ -4,17 +4,12 @@
 -- doppelte Tooltips und doppelte Abfragen. Lite fasst die Daten von Capital nie an (eigener Speicher).
 local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or _G.IsAddOnLoaded
 
+-- Nur „schon geladen“ zählt: Capital lädt vor Lite (beide nach KaboomKit, dann alphabetisch).
+-- Die Frage „eingeschaltet?“ (GetAddOnEnableState) ist beim Laden unzuverlässig: ohne Charakternamen meldet
+-- sie u. U. „bei irgendeinem Charakter an“ – vermutlich blieb Lite 1.0/1.1 deshalb aus, obwohl Capital aus war.
 local function capitalEnabled()
 	if _G.ScalableLoot then return true end
-	if loaded and loaded("KaboomCapital") then return true end
-	-- Capital kommt evtl. erst nach Lite dran: eingeschaltet für diesen Charakter?
-	local state = C_AddOns and C_AddOns.GetAddOnEnableState
-	if not state then return false end
-	local me = UnitName and UnitName("player")
-	local ok, v = pcall(state, "KaboomCapital", me)
-	if ok and type(v) == "number" then return v > 0 end
-	ok, v = pcall(state, me, "KaboomCapital") -- ältere Reihenfolge der Werte
-	return ok and type(v) == "number" and v > 0 or false
+	return (loaded and loaded("KaboomCapital")) and true or false
 end
 
 KaboomCapitalLiteOff = capitalEnabled()

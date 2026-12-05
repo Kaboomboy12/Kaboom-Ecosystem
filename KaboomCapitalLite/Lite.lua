@@ -63,6 +63,13 @@ FB.ReportError = function(info, where)
 	pcall(Kit.ReportError, type(info) == "table" and info or { msg = tostring(info), stack = "" }, where, ADDON, true)
 end
 
+-- Sollte Capital doch nach Lite geladen sein: Hinweis, beide zusammen zeigen alles doppelt
+FB:On("PLAYER_LOGIN", function()
+	if _G.ScalableLoot then
+		FB.Print("|cffff6060Kaboom Capital und Capital Lite sind beide an.|r Bitte eins davon ausschalten (Capital kann alles, was Lite kann).")
+	end
+end)
+
 -- Aussehen: Stil und Schriftgröße kommen aus KaboomKit (/kaboom)
 FB:Listen("LOADED", function()
 	if not (Kit.opt and FB.opt) then return end
