@@ -173,6 +173,12 @@ function R:StartRoll(rollID, rollTime)
 	if not (rollID and GetLootRollItemInfo) then return end
 	local icon, name, count, quality = GetLootRollItemInfo(rollID)
 	local link = GetLootRollItemLink and GetLootRollItemLink(rollID)
+	-- geschützte Werte („secret“) weder vergleichen noch speichern (seit 0.7.4)
+	local function plain(v)
+		if v ~= nil and ((issecretvalue and issecretvalue(v)) or (canaccessvalue and not canaccessvalue(v))) then return nil end
+		return v
+	end
+	icon, name, count, quality, link = plain(icon), plain(name), plain(count), plain(quality), plain(link)
 	if not (link or name) then return end
 	for _, d in ipairs(self.db.drops) do if d.rollID == rollID and not d.done then return end end
 	-- schon aus den Würfel-Daten angelegt? dann nur ergänzen
@@ -317,7 +323,7 @@ function R:ParseLoot(msg, src)
 end
 
 -- Jede Zeile nur einmal auswerten, auch wenn sie über mehrere Wege oder in mehreren Chatfenstern ankommt
-local seen, printing = {}, false
+local seen, printing, seenCount = {}, false, 0
 local function feed(msg, src)
 	if printing or not R.db or type(msg) ~= "string" then return end
 	-- geschützte Werte ("secret strings") darf ein Addon weder vergleichen noch lesen: überspringen
@@ -327,6 +333,12 @@ local function feed(msg, src)
 	local key = strip(msg)
 	local now = GetTime()
 	if seen[key] and now - seen[key] < 3 then return end
+	-- alte Einträge wegräumen, sonst wächst die Liste mit jeder Beutezeile (seit 0.7.4)
+	seenCount = seenCount + 1
+	if seenCount > 200 then
+		for k, t in pairs(seen) do if now - t >= 3 then seen[k] = nil end end
+		seenCount = 0
+	end
 	seen[key] = now
 	R:ParseLoot(msg, src)
 end

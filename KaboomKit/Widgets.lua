@@ -1597,3 +1597,80 @@ function W.Suggest(edit, source, onPick, minChars, delay)
 	drop.Refresh = update
 	return drop
 end
+
+---------------------------------------------------------------------------
+-- Rückfrage (seit 0.24.0): eigenes kleines Fenster statt StaticPopup des Spiels.
+-- StaticPopupDialogs/StaticPopup_Show aus einem Addon verunreinigen die Spiel-Dialoge (Taint):
+-- danach können Blizzard-Fenster „wurde geblockt“ melden. Darum alle Kaboom-Rückfragen hierüber.
+-- W.Ask({ text, default, letters, accept = "OK", onAccept = function(text) end })   mit Eingabefeld
+-- W.Confirm(text, onYes)                                                           Ja/Nein
+---------------------------------------------------------------------------
+local dialog
+local function closeDialog() if dialog then dialog:Hide() end end
+local function makeDialog()
+	local f = CreateFrame("Frame", "KaboomKitDialog", UIParent)
+	f:SetFrameStrata("DIALOG")
+	f:SetToplevel(true)
+	f:SetClampedToScreen(true)
+	f:SetSize(340, 120)
+	f:SetPoint("TOP", UIParent, "TOP", 0, -160)
+	f:EnableMouse(true)
+	f:SetMovable(true)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", f.StartMoving)
+	f:SetScript("OnDragStop", f.StopMovingOrSizing)
+	Fill(f, rgba(0.05, 0.055, 0.065, 0.97))
+	Edge(f, C.boxEdge)
+	f.text = Label(f, "", "GameFontHighlight", "CENTER")
+	f.text:SetPoint("TOPLEFT", 14, -14)
+	f.text:SetPoint("TOPRIGHT", -14, -14)
+	f.edit = W.Input(f, 300)
+	f.edit:SetPoint("TOP", f.text, "BOTTOM", 0, -10)
+	f.yes = W.Button(f, OKAY or "OK", 96, 22)
+	f.no = W.Button(f, CANCEL or "Abbrechen", 96, 22)
+	f.yes:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -4, 12)
+	f.no:SetPoint("BOTTOMLEFT", f, "BOTTOM", 4, 12)
+	local function accept()
+		local fn, value = f.onAccept, f.edit:IsShown() and f.edit:GetText() or nil
+		f:Hide()
+		if fn then Kit.Call("Rückfrage", fn, value) end
+	end
+	f.yes:SetScript("OnClick", accept)
+	f.no:SetScript("OnClick", closeDialog)
+	f.edit:SetScript("OnEnterPressed", accept)
+	f.edit:SetScript("OnEscapePressed", closeDialog)
+	f:SetScript("OnHide", function(self) self.onAccept = nil self.edit:ClearFocus() end)
+	f:Hide()
+	if UISpecialFrames then tinsert(UISpecialFrames, "KaboomKitDialog") end -- Esc schließt
+	return f
+end
+local function openDialog(text, withEdit, default, letters, yes, no, onAccept)
+	dialog = dialog or makeDialog()
+	local f = dialog
+	f.text:SetText(text or "")
+	f.yes:SetText(yes)
+	f.no:SetText(no)
+	f.onAccept = onAccept
+	f.edit:SetShown(withEdit)
+	local h = 14 + (f.text:GetStringHeight() or 14) + 12 + 22 + 12
+	if withEdit then
+		f.edit:SetMaxLetters(letters or 40)
+		f.edit:SetText(default or "")
+		h = h + 32
+	end
+	f:SetHeight(max(90, h))
+	f:Show()
+	f:Raise()
+	if withEdit then
+		f.edit:SetFocus()
+		f.edit:HighlightText()
+	end
+end
+function W.Ask(o)
+	o = o or {}
+	openDialog(o.text, true, o.default, o.letters, o.accept or OKAY or "OK", CANCEL or "Abbrechen", o.onAccept)
+end
+function W.Confirm(text, onYes)
+	openDialog(text, false, nil, nil, YES or "Ja", NO or "Nein", onYes and function() onYes() end)
+end
+W.CloseDialog = closeDialog

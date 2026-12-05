@@ -15,45 +15,19 @@ local editing -- Nummer der Aufgabe, die gerade in der Eingabezeile geändert wi
 local refreshTodo, refreshNote
 
 ---------------------------------------------------------------------------
--- Dialoge (Blizzard-Fenster mit Eingabefeld bzw. Ja/Nein)
+-- Dialoge: Rückfragen aus dem Baukasten (seit 0.8.4). Bis 0.8.3 waren es StaticPopups des Spiels;
+-- die verunreinigen die Spiel-Dialoge (Taint), danach konnten Blizzard-Fenster „wurde geblockt“ melden.
 ---------------------------------------------------------------------------
-StaticPopupDialogs.KABOOMNOTES_NAME = {
-	text = "%s",
-	button1 = OKAY,
-	button2 = CANCEL,
-	hasEditBox = 1,
-	maxLetters = 40,
-	OnShow = function(self, data)
-		local e = self.editBox or self.EditBox
-		if e and data and data.default then
-			e:SetText(data.default)
-			e:HighlightText()
-		end
-	end,
-	OnAccept = function(self, data)
-		local e = self.editBox or self.EditBox
-		if e and data then N.Call("Name", data.fn, e:GetText()) end
-	end,
-	EditBoxOnEnterPressed = function(self, data)
-		local p = self:GetParent()
-		if data then N.Call("Name", data.fn, self:GetText()) end
-		p:Hide()
-	end,
-	EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
-	timeout = 0, whileDead = 1, hideOnEscape = 1, preferredIndex = 3,
-}
-StaticPopupDialogs.KABOOMNOTES_DELETE = {
-	text = "\"%s\" löschen?",
-	button1 = YES,
-	button2 = NO,
-	OnAccept = function(self, data) if data then N.Call("Löschen", data) end end,
-	timeout = 0, whileDead = 1, hideOnEscape = 1, preferredIndex = 3,
-}
+local function tooOld()
+	N.Print("Bitte Kaboom Kit aktualisieren (mindestens 0.24.0).")
+end
 local function askName(title, default, fn)
-	StaticPopup_Show("KABOOMNOTES_NAME", title, nil, { default = default, fn = fn })
+	if not W.Ask then return tooOld() end
+	W.Ask({ text = title, default = default, letters = 40, onAccept = function(t) N.Call("Name", fn, t) end })
 end
 local function askDelete(name, fn)
-	StaticPopup_Show("KABOOMNOTES_DELETE", name, nil, fn)
+	if not W.Confirm then return tooOld() end
+	W.Confirm('"' .. tostring(name or "") .. '" löschen?', function() N.Call("Löschen", fn) end)
 end
 
 -- Kopfleiste: Name der offenen Liste/Notiz, rechts Umbenennen und Löschen

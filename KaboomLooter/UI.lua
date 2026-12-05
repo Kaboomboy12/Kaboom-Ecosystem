@@ -275,9 +275,21 @@ function L:LookMenu(anchor)
 end
 
 -- quick = nur Zeit und Stundenwerte (jede Sekunde), sonst alles
+-- Die Sekundenanzeige braucht nur die Summe: die bleibt gemerkt, bis neue Beute oder neue Preise kommen (seit 0.5.3);
+-- vorher wurde jede Sekunde für jeden Gegenstand der Preis neu gefragt und die Liste sortiert.
+local sumCache
+L:Listen("CHANGED", function() sumCache = nil end)
+Kit:Listen("PRICES", function() sumCache = nil end)
 function L:Refresh(quick)
 	if not (ui.frame and ui.frame:IsShown()) then return end
+	if quick and sumCache then
+		ui.time:SetText(clock(self:Elapsed()))
+		local ph = self:PerHour(self.s.money + sumCache)
+		ui.gph:SetText(ph and money(ph) or "–")
+		return
+	end
 	local items, sum, best = self:Summary()
+	sumCache = sum
 	ui.time:SetText(clock(self:Elapsed()))
 	local ph = self:PerHour(self.s.money + sum)
 	ui.gph:SetText(ph and money(ph) or "–")

@@ -54,6 +54,7 @@ local rows, byName = {}, {}
 -- Hänger ohne Ladephase: 10 s nach dem Laden einmal den Zählerstand je Addon merken und später abziehen.
 -- Kostet einmalig ein paar Abfragen, danach nichts mehr.
 local hangBase
+local loadAt -- GetTime() beim ersten Laden (für den Ø des Taskmanagers)
 local function takeBaseline()
 	if not HAS_CPU or not M.CountTimeOver50Ms then return end
 	hangBase = {}
@@ -101,7 +102,6 @@ end
 local own = { total = 0, peak = 0, hang = 0 } -- total = ms seit dem Laden, peak = teuerstes Bild, hang = Bilder > 50 ms
 local tmRow = { name = "|Taskmanager", title = "Kaboom Taskmanager", plain = "kaboom taskmanager", virtual = true }
 local kitBase -- Spitze/Hänger des Kits beim ersten Öffnen, bevor der Taskmanager selbst etwas gemessen hat
-local loadAt
 
 function own.add(ms)
 	own.total = own.total + ms
