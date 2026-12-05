@@ -2277,9 +2277,19 @@ local function buildPeek()
 	Peek.seg = W.Seg(f, { "24 Std", "7 Tage", "30 Tage" }, function(i)
 		Peek.range = i
 		Peek:Draw()
-	end, { 56, 60, 64 })
+	end, { 50, 52, 58 })
 	Peek.seg:SetPoint("BOTTOMLEFT", 8, 8)
 	Peek.seg:Select(Peek.range)
+	-- Linie oder Balken (seit 1.10.0, gemerkt in opt.ahPeekBars)
+	local style = W.Button(f, "Balken", 56, 20)
+	style:SetPoint("LEFT", Peek.seg, "RIGHT", 6, 0)
+	style:SetScript("OnClick", function(self)
+		FB.opt.ahPeekBars = not FB.opt.ahPeekBars or nil
+		self:SetText(FB.opt.ahPeekBars and "Linie" or "Balken")
+		Peek:Draw()
+	end)
+	style:SetText(FB.opt.ahPeekBars and "Linie" or "Balken")
+	W.Tip(style, "Darstellung", "Umschalten zwischen Linie und Balken.")
 	local open = W.Button(f, "In Capital", 80, 20)
 	open:SetPoint("BOTTOMRIGHT", -8, 8)
 	open:SetScript("OnClick", function()
@@ -2329,8 +2339,21 @@ function Peek:Draw()
 		self.chart:SetSpec({ empty = "Noch kein Verlauf für diesen Gegenstand." })
 		return
 	end
+	local spec = { n = n, yFormat = peekGold, xLabels = xl }
+	if FB.opt.ahPeekBars then
+		-- Balken wie im Tooltip-Trend: unten nicht bei 0 anfangen, sonst sieht man die Unterschiede nicht
+		local low, high
+		for k = 1, n do
+			local v = vals[k]
+			if v then low = math.min(low or v, v) high = math.max(high or v, v) end
+		end
+		spec.bars = { { vals = vals, color = { 0.25, 0.75, 0.30, 0.9 }, gap = true } }
+		spec.yMin = math.max(0, low - math.max((high - low) * 0.35, low * 0.05))
+	else
+		spec.lines = { { vals = vals, color = C.gold, dots = n <= 30 } }
+	end
 	self.chart:SetSpec({
-		n = n, lines = { { vals = vals, color = C.gold, dots = n <= 30 } },
+		n = spec.n, lines = spec.lines, bars = spec.bars, yMin = spec.yMin,
 		yFormat = peekGold, xLabels = xl,
 		hover = function(i) return { FB.ItemName(id) or "", { "Preis", vals[i] and FB.MoneyPlain(vals[i]) or "-" } } end,
 	})

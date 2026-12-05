@@ -176,6 +176,10 @@ do
 	local pk = _G.KaboomCapitalPeek
 	log("vorschau zu: " .. tostring(pk and pk:IsShown()) .. " id " .. tostring(FB.AHPeek.id) .. " info " .. tostring(FB.AHPeek.info and FB.AHPeek.info:GetText()))
 	for r = 1, 3 do M.run(FB.AHPeek.seg.buttons[r], "OnClick") log("vorschau range " .. r .. " " .. tostring(FB.AHPeek.chart.spec and (FB.AHPeek.chart.spec.n or FB.AHPeek.chart.spec.empty))) end
+	FB.opt.ahPeekBars = true FB.AHPeek:Draw()
+	local sp = FB.AHPeek.chart.spec
+	log("balken " .. tostring(sp and sp.bars ~= nil) .. " ymin " .. tostring(sp and sp.yMin))
+	FB.opt.ahPeekBars = nil
 	ScalableLootFrame:Show()
 	ah:SelectBrowseResult({ itemKey = { itemID = 777 } })
 	log("capital offen: sel " .. tostring(A.sel) .. " vorschau " .. tostring(pk:IsShown()) .. " preview " .. tostring(A.previews[777] ~= nil))
