@@ -1,5 +1,11 @@
 # Kaboom Greed/Need Observer – Änderungen
 
+## 0.7.1
+
+- Griff unten rechts macht das ganze Fenster kleiner/größer (60 bis 130 %), statt nur die Breite; vorher stoppte das Verkleinern zu früh
+- Kopf mit Gegenstand kompakter (kleineres Symbol, dunkler Grund rückt höher)
+- Größe ändern verschiebt das Fenster nicht mehr (linke obere Ecke bleibt stehen)
+
 ## 0.7.0
 
 - Fenster standardmäßig 10 % kleiner; Größe im Zahnrad-Menü (70 bis 110 %)

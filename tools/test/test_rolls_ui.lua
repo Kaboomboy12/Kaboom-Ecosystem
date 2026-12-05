@@ -88,3 +88,15 @@ print("größe standard", M.dump(_G.KaboomRollsFrame._props.Scale))
 R:Menu(_G.KaboomRollsFrame)
 for _, it in ipairs(KaboomKitMenu.items) do if it:IsShown() and it.entry and it.entry.text and it.entry.text:find("80 %%") then it.entry.onClick() end end
 print("größe 80", M.dump(_G.KaboomRollsFrame._props.Scale), R.opt.scale)
+-- 0.7.1: Griff skaliert
+local f1 = _G.KaboomRollsFrame
+local grip
+for _, o in ipairs(M.objs) do if o._parent == f1 and o._scripts and o._scripts.OnMouseDown and o._scripts.OnMouseUp and o._props.NormalTexture then grip = o end end
+print("griff", grip ~= nil)
+if grip then
+	M.cx = 300 M.run(grip, "OnMouseDown") M.cx = 300 - 0.3 * f1:GetWidth() grip._scripts.OnUpdate(grip, 0.1) M.run(grip, "OnMouseUp")
+	print("nach Ziehen skala", R.opt.scale, M.dump(f1._props.Scale), "punkt", R.db.window.point)
+	M.cx = 300 M.run(grip, "OnMouseDown") M.cx = -5000 grip._scripts.OnUpdate(grip, 0.1) M.run(grip, "OnMouseUp")
+	print("ganz klein", R.opt.scale)
+end
+for _, e in ipairs(KaboomKitDB.errors or {}) do if not e.msg:find("Minimap") then print("ERR", e.msg) end end
