@@ -40,6 +40,7 @@ Intern heißt die globale Tabelle in jeder Datei `FB`.
 | Tooltip.lua | Zusatzzeilen im Tooltip, nur aus gespeicherten Daten; `T.stat` zählt Aufrufe/Gründe für den Fehlerbericht |
 
 ## Speicherdaten
+Seit 1.12.0 liegen die `realms` bei vorhandenem KaboomKit nicht mehr in `ScalableLootDB`, sondern in `KaboomCapitalData.realms` (SavedVariables von KaboomKit), gemeinsam mit Capital Lite. `FB.ShareRealms(db)` in Core.lua zieht beim Start um bzw. ergänzt (größere Sammlung bleibt Grundlage, die andere füllt Lücken je Gegenstand), lässt die eigenen Daten eine Sitzung als `realmsBackup` stehen und löscht sie, sobald sie aus der Kit-Datei zurückkamen. `db.realms` wird per Metatabelle bereitgestellt und nie in `ScalableLootDB` gespeichert. Ohne Kit: eigene Datei wie früher (`db.sharedRealms` + leer → Warnung).
 ```
 ScalableLootDB = { version, opt = { fontScale, tooltip, trades, window, estimateLine }, tags, nextTag, errors,
   realms["Realm - Fraktion"] = { analyse, hist[itemID] = { h[Stunde] = "min,avg,np,q,nq,inn,out", d[JJJJMMTT] = …, last },
