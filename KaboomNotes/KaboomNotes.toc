@@ -6,7 +6,7 @@
 ## Author: Kaboomboy12
 ## Category: Kaboom
 ## Group: KaboomKit
-## Version: 0.8.3
+## Version: 0.8.4
 ## Dependencies: KaboomKit
 ## SavedVariables: KaboomNotesDB
 

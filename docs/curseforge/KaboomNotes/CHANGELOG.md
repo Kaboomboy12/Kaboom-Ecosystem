@@ -1,5 +1,9 @@
 # Kaboom Notizen – Änderungen
 
+## 0.8.4
+
+- Umbenennen und Löschen fragen jetzt im eigenen Fenster nach, nicht mehr über den Spiel-Dialog (konnte Blizzard-Fenster blockieren)
+
 ## 0.8.3
 
 - In der AddOn-Liste unter Kaboom Kit eingerückt
