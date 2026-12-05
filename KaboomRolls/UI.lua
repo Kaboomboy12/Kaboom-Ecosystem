@@ -108,8 +108,25 @@ local function applyAlpha()
 	local sc = R.opt and R.opt.scale or 1
 	for _, p in ipairs(panels) do
 		p.frame:SetAlpha(a)
-		if math.abs((p.frame:GetScale() or 1) - sc) > 0.001 then p.frame:SetScale(sc) end
+		if math.abs((p.frame:GetScale() or 1) - sc) > 0.001 then
+			if p.main then R.ScaleMain(p.frame, sc) else p.frame:SetScale(sc) end
+		end
 	end
+end
+
+-- Größe ändern, ohne dass das Fenster wandert: die linke obere Ecke bleibt auf dem Bildschirm stehen (seit 0.7.1)
+local SCALE_MIN, SCALE_MAX = 0.6, 1.3
+function R.ScaleMain(f, sc)
+	local es, ps = f:GetEffectiveScale(), UIParent:GetEffectiveScale()
+	local left, top = f:GetLeft(), f:GetTop()
+	f:SetScale(sc)
+	if not (left and top) then return end
+	local ns = f:GetEffectiveScale()
+	local x = left * es / ns
+	local y = (top * es - (UIParent:GetTop() or 0) * ps) / ns
+	f:ClearAllPoints()
+	f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, y)
+	savePos(f)
 end
 local function stopFade()
 	fade.doneAt, fade.out = nil, nil
@@ -158,7 +175,7 @@ local function makePanel(k)
 		name = main and "KaboomRollsFrame" or ("KaboomRollsFrame" .. k),
 		title = main and "Kaboom Greed/Need Observer" or ("Kaboom Greed/Need Observer (" .. k .. ")"),
 		icon = "Interface\\Buttons\\UI-GroupLoot-Dice-Up",
-		w = s.w or WIN_W, h = WIN_H,
+		w = WIN_W, h = WIN_H,
 		onClose = function()
 			if main then R:Toggle(false) return end
 			panels[k].closed = panels[k].drop -- bleibt zu, bis eine neue Beute kommt
@@ -179,27 +196,35 @@ local function makePanel(k)
 		W.Tip(f.close, "Schließen", "Schließt nur dieses Zusatzfenster.")
 	end
 	local inset = f.inset
+	-- Kopf kompakter (seit 0.7.1): dunkler Grund rückt bis knapp unter das Porträt hoch
+	local insetTop = 62
+	if f.kitReal then
+		insetTop = 54
+		inset:ClearAllPoints()
+		inset:SetPoint("TOPLEFT", 8, -insetTop)
+		inset:SetPoint("BOTTOMRIGHT", -8, 8)
+	end
 
 	-- Gegenstand: in der Kopfzeile rechts neben dem Porträt
 	local item = CreateFrame("Button", nil, f)
 	if f.kitReal then
-		item:SetPoint("TOPLEFT", 62, -26)
-		item:SetPoint("BOTTOMRIGHT", inset, "TOPRIGHT", -4, 3)
+		item:SetPoint("TOPLEFT", 62, -25)
+		item:SetPoint("BOTTOMRIGHT", inset, "TOPRIGHT", -4, 2)
 	else
 		item:SetPoint("TOPLEFT", inset, "TOPLEFT", 6, -4)
 		item:SetPoint("RIGHT", inset, "RIGHT", -4, 0)
 		item:SetHeight(32)
 	end
 	p.icon = item:CreateTexture(nil, "ARTWORK")
-	p.icon:SetSize(30, 30)
+	p.icon:SetSize(f.kitReal and 24 or 30, f.kitReal and 24 or 30)
 	p.icon:SetPoint("LEFT")
 	p.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	p.item = W.Label(item, "", "GameFontNormal")
-	p.item:SetPoint("TOPLEFT", p.icon, "TOPRIGHT", 6, -1)
+	p.item:SetPoint("TOPLEFT", p.icon, "TOPRIGHT", 6, 1)
 	p.item:SetPoint("RIGHT")
 	p.item:SetWordWrap(false)
 	p.status = W.Label(item, "", "GameFontHighlightSmall")
-	p.status:SetPoint("BOTTOMLEFT", p.icon, "BOTTOMRIGHT", 6, 1)
+	p.status:SetPoint("BOTTOMLEFT", p.icon, "BOTTOMRIGHT", 6, -1)
 	p.status:SetPoint("RIGHT")
 	p.status:SetWordWrap(false)
 	item:SetScript("OnEnter", function(self)
@@ -213,7 +238,7 @@ local function makePanel(k)
 	p.itemBtn = item
 
 	-- Obere Zeile im Inneren: Zusammenfassung links, (nur Hauptfenster) Blättern und Zahnrad rechts
-	local top = f.kitReal and -6 or -40
+	local top = f.kitReal and -4 or -40
 	local right
 	if main then
 		local gear = iconButton(inset, "Interface\\Buttons\\UI-OptionsButton", "Einstellungen", 16)
@@ -246,16 +271,37 @@ local function makePanel(k)
 	list:SetPoint("TOPLEFT", 4, top - LIST_TOP)
 	list:SetPoint("BOTTOMRIGHT", -4, LIST_BOTTOM)
 	-- Abstand vom Fensterrand bis zur ersten Namenszeile und unter der letzten
-	p.chrome = (f.kitReal and 62 or 28) + 8 + (-top) + LIST_TOP + LIST_BOTTOM + 1 -- +1: Rundung bei UI-Skalierung
+	p.chrome = (f.kitReal and insetTop or 28) + 8 + (-top) + LIST_TOP + LIST_BOTTOM + 1 -- +1: Rundung bei UI-Skalierung
 	p.list = list
 
 	if main then
-		-- Griff ändert nur die Breite; die Höhe bleibt fest bei 5 Namen
-		W.SizeGrip(f, 240, 100, 600, 900, function(_, w)
-			R.db.window.w, R.db.window.h = math.floor(w + 0.5), nil
+		-- Griff unten rechts verkleinert/vergrößert das ganze Fenster (Skalierung wie im Zahnrad, seit 0.7.1);
+		-- die Höhe bleibt immer bei 5 Namen
+		local grip = W.SizeGrip(f, 100, 100, 2000, 2000)
+		f:SetResizable(false)
+		grip:SetScript("OnMouseDown", function()
+			local cx = GetCursorPosition()
+			grip.drag = { x = cx, w = f:GetWidth() * f:GetEffectiveScale(), sc = f:GetScale() }
+			grip:SetScript("OnUpdate", function()
+				local d = grip.drag
+				if not d then return end
+				local nx = GetCursorPosition()
+				local sc = d.sc * (d.w + (nx - d.x)) / d.w
+				sc = math.max(SCALE_MIN, math.min(SCALE_MAX, sc))
+				sc = math.floor(sc * 100 + 0.5) / 100
+				if math.abs(sc - f:GetScale()) >= 0.01 then
+					R.opt.scale = sc
+					applyAlpha()
+				end
+			end)
+		end)
+		grip:SetScript("OnMouseUp", function()
+			grip.drag = nil
+			grip:SetScript("OnUpdate", nil)
 			savePos(f)
 			R:Refresh()
 		end)
+		W.Tip(grip, "Größe", "Ziehen macht das ganze Fenster kleiner oder größer (60 bis 130 %). Auch im Zahnrad-Menü.")
 	end
 
 	-- Restzeit jede Sekunde
@@ -298,7 +344,7 @@ function R:Menu(anchor)
 		}
 	end
 	entries[#entries + 1] = { text = "Größe", disabled = true }
-	for _, sc in ipairs({ 1.1, 1, 0.9, 0.8, 0.7 }) do
+	for _, sc in ipairs({ 1.1, 1, 0.9, 0.8, 0.7, 0.6 }) do
 		entries[#entries + 1] = {
 			text = string.format("   %d %%", sc * 100 + 0.5) .. (sc == 0.9 and " (Standard)" or ""),
 			checked = math.abs((self.opt.scale or 1) - sc) < 0.01,
