@@ -1,5 +1,9 @@
 # Kaboom Professions – Änderungen
 
+## 0.3.5
+
+- Suche nach den Reitern am Berufebuch überspringt geschützte Werte des Spiels (Fehler „secret boolean value“)
+
 ## 0.3.4
 
 - Suche nach dem Berufebuch stolpert nicht mehr über geschützte Spielfenster
