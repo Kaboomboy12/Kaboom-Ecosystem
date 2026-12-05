@@ -100,7 +100,7 @@ GetMouseFoci = function() return { u2 } end
 u2.GetParent = function() return book2 end
 CD.Debug()
 local tab = _G.KaboomProfessionsCooldownTab
-print("gelernt:", P.db.cd.bookName, "Reiter an:", tab:GetParent() == book2, tab:GetWidth())
+print("gelernt:", P.db.cd.bookName, "Reiter an:", tab.book == book2, tab:GetWidth())
 -- 0.3.3: Buch unter fremdem Namen über ShowUIPanel / Titel „Berufe“
 local book3 = CreateFrame("Frame", "ForeverBerufeBuch", UIParent) book3:SetSize(750, 670)
 book3.TitleText = book3:CreateFontString() book3.TitleText:SetText("Berufe")

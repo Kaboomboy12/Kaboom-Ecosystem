@@ -1,5 +1,10 @@
 # Kaboom Professions – Änderungen
 
+## 0.3.8
+
+- Taschenuhr so groß wie die anderen Reiter, mit Symbolrahmen statt altem Zauberbuch-Etikett
+- Klick auf die Taschenuhr kommt an (Reiter und Liste liegen eine Ebene über dem Berufebuch); bei einem Fehler steht er im Chat
+
 ## 0.3.7
 
 - Taschenuhr sitzt unter dem letzten Reiter des Berufebuchs (Reiter werden großzügiger erkannt)

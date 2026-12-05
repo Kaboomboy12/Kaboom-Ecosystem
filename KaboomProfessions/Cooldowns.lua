@@ -815,6 +815,17 @@ local function sideTabs(book)
 end
 CD.SideTabs = sideTabs
 
+-- Ebene über dem Buch (Reiter und Liste dürfen nicht von Spielrahmen verdeckt werden, seit 0.3.8)
+local STRATA = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
+local function strataAbove(book)
+	local ok, st = pcall(book.GetFrameStrata, book)
+	if not ok or type(st) ~= "string" then return "HIGH" end
+	for i, name in ipairs(STRATA) do
+		if name == st then return STRATA[math.min(i + 1, 6)] end
+	end
+	return "HIGH"
+end
+
 local showPane
 function hidePane()
 	if pane then pane:Hide() end
@@ -850,29 +861,50 @@ function showPane(book)
 	alone:ClearAllPoints()
 	alone:SetPoint("TOPLEFT", book, "TOPLEFT", 0, 0)
 	alone:SetPoint("BOTTOMRIGHT", book, "BOTTOMRIGHT", 0, 0)
-	local okS, strata = pcall(book.GetFrameStrata, book)
-	alone:SetFrameStrata(okS and type(strata) == "string" and strata or "MEDIUM")
-	local okL, lvl = pcall(book.GetFrameLevel, book)
-	alone:SetFrameLevel((okL and type(lvl) == "number" and lvl or 1) + 60)
+	alone:SetFrameStrata(strataAbove(book))
+	alone:SetFrameLevel(10)
 	alone.overBook = book
 	paneBook = book
 	alone:Show()
 	tab:SetChecked(true)
 end
 
+local function tabClick(self)
+	local book = self.book
+	if not book then return end
+	if alone and alone.overBook and alone:IsShown() then
+		hidePane()
+	else
+		local ok, err = pcall(showPane, book)
+		if not ok then
+			P.Print("Cooldown-Liste konnte nicht öffnen: %s", tostring(err))
+			if Kit.ReportError then Kit.ReportError(err, "Cooldown-Reiter", "KaboomProfessions", true) end
+		end
+	end
+	if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then pcall(PlaySound, SOUNDKIT.IG_CHARACTER_INFO_TAB) end
+end
+
 local function makeTab()
+	-- eigener Knopf direkt unter UIParent, nur an das Buch angehängt (nicht dessen Kind)
 	tab = CreateFrame("CheckButton", "KaboomProfessionsCooldownTab", UIParent)
-	tab:SetSize(32, 32)
-	tab.bg = tab:CreateTexture(nil, "BACKGROUND")
-	tab.bg:SetTexture("Interface\\SpellBook\\SpellBook-SkillLineTab")
-	tab:SetNormalTexture(CD.ICON)
-	tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-	tab:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight", "ADD")
-	tab:SetScript("OnClick", function(self)
-		local book = self:GetParent()
-		if alone and alone.overBook and alone:IsShown() then hidePane() else P.Call("Cooldown-Reiter", showPane, book) end
-		if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then pcall(PlaySound, SOUNDKIT.IG_CHARACTER_INFO_TAB) end
-	end)
+	tab:SetSize(40, 40)
+	tab:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	tab:EnableMouse(true)
+	tab.back = tab:CreateTexture(nil, "BACKGROUND")
+	tab.back:SetColorTexture(0, 0, 0, 0.85)
+	tab.icon = tab:CreateTexture(nil, "ARTWORK")
+	tab.icon:SetTexture(CD.ICON)
+	tab.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	tab.border = tab:CreateTexture(nil, "OVERLAY")
+	if W.HasAtlas and W.HasAtlas("UI-HUD-ActionBar-IconFrame") then
+		tab.border:SetAtlas("UI-HUD-ActionBar-IconFrame", false)
+	else
+		tab.border:SetTexture("Interface\Buttons\UI-Quickslot2")
+		tab.border:SetTexCoord(0.2, 0.8, 0.2, 0.8)
+	end
+	tab:SetHighlightTexture("Interface\Buttons\ButtonHilight-Square", "ADD")
+	tab:SetCheckedTexture("Interface\Buttons\CheckButtonHilight", "ADD")
+	tab:SetScript("OnClick", function(self) P.Call("Cooldown-Reiter", tabClick, self) end)
 	tab:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine("Berufs-Cooldowns")
@@ -880,6 +912,28 @@ local function makeTab()
 		GameTooltip:Show()
 	end)
 	tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+-- Rahmen, Symbol und Hintergrund an die Größe anpassen (Symbol mit Rand wie die Reiter des Spiels)
+local function layoutTab(w, h)
+	tab:SetSize(w, h)
+	local inset = math.floor(math.min(w, h) * 0.12 + 0.5)
+	tab.back:ClearAllPoints()
+	tab.back:SetPoint("TOPLEFT", inset - 1, -(inset - 1))
+	tab.back:SetPoint("BOTTOMRIGHT", -(inset - 1), inset - 1)
+	tab.icon:ClearAllPoints()
+	tab.icon:SetPoint("TOPLEFT", inset, -inset)
+	tab.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
+	tab.border:ClearAllPoints()
+	tab.border:SetAllPoints()
+	local hl, ck = tab:GetHighlightTexture(), tab:GetCheckedTexture()
+	for _, t in ipairs({ hl, ck }) do
+		if type(t) == "table" and t.ClearAllPoints then
+			t:ClearAllPoints()
+			t:SetPoint("TOPLEFT", inset, -inset)
+			t:SetPoint("BOTTOMRIGHT", -inset, inset)
+		end
+	end
 end
 
 local hookedTabs = {}
@@ -890,37 +944,39 @@ local function placeTab(book)
 		return
 	end
 	if not tab then makeTab() end
-	tab:SetParent(book)
-	tab:SetFrameLevel(book:GetFrameLevel() + 45)
+	tab.book = book
+	tab:SetParent(UIParent)
+	tab:SetScale(book:GetEffectiveScale() / UIParent:GetEffectiveScale())
+	tab:SetFrameStrata(strataAbove(book))
+	tab:SetFrameLevel(20)
 	tab:ClearAllPoints()
 	local tabs = sideTabs(book)
 	local last = tabs[#tabs]
+	local bsc = book:GetEffectiveScale() or 1
 	if last then
-		local w, h = last:GetSize()
-		local gap = 12
+		local l, r, t, b = rect(last)
+		local w, h = (r - l) / bsc, (t - b) / bsc
+		local gap = 4
 		local prev = tabs[#tabs - 1]
 		if prev then
 			local _, _, _, pb = rect(prev)
-			local _, _, lt = rect(last)
-			if pb and lt then gap = math.max(0, (pb - lt) / (last:GetEffectiveScale() or 1)) end
+			if pb then gap = math.max(0, (pb - t) / bsc) end
 		end
-		tab:SetSize(w, h)
+		layoutTab(w, h)
 		tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -gap)
 	else
-		tab:SetSize(32, 32)
+		layoutTab(36, 36)
 		tab:SetPoint("TOPLEFT", book, "TOPRIGHT", 0, -48)
 	end
-	local s = tab:GetWidth() / 32
-	tab.bg:SetSize(64 * s, 64 * s)
-	tab.bg:ClearAllPoints()
-	tab.bg:SetPoint("TOPLEFT", -3 * s, 11 * s)
 	tab:Show()
 	-- Klick auf einen anderen Reiter schließt unsere Seite
 	for _, b in ipairs(tabs) do
 		if not hookedTabs[b] then
 			hookedTabs[b] = true
-			b:HookScript("OnClick", function()
-				if alone and alone.overBook then hidePane() end
+			pcall(function()
+				if b:HasScript("OnClick") then
+					b:HookScript("OnClick", function() if alone and alone.overBook then hidePane() end end)
+				end
 			end)
 		end
 	end
@@ -936,7 +992,10 @@ local function hookBook(book)
 		C_Timer.After(0.3, function() if self:IsShown() then P.Call("Cooldown-Reiter", placeTab, self) end end)
 		C_Timer.After(1.2, function() if self:IsShown() then P.Call("Cooldown-Reiter", placeTab, self) end end)
 	end)
-	book:HookScript("OnHide", function(self) if paneBook == self then hidePane() end end)
+	book:HookScript("OnHide", function(self)
+		if paneBook == self then hidePane() end
+		if tab and tab.book == self then tab:Hide() end
+	end)
 	if book:IsShown() then P.Call("Cooldown-Reiter", placeTab, book) end
 end
 -- Sieht ein Fenster wie das Berufebuch aus? (Name oder Titel „Berufe“, seit 0.3.3)
