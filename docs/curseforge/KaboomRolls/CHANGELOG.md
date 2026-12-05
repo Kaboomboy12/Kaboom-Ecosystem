@@ -1,5 +1,9 @@
 # Kaboom Greed/Need Observer – Änderungen
 
+## 0.7.2
+
+- Englischer und deutscher Name in der AddOn-Liste (deutsches Spiel zeigt den deutschen)
+
 ## 0.7.1
 
 - Griff unten rechts macht das ganze Fenster kleiner/größer (60 bis 130 %), statt nur die Breite; vorher stoppte das Verkleinern zu früh

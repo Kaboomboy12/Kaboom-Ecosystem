@@ -1,4 +1,4 @@
--- Kaboom Abenteuerrucksack: an der Bank mit einem Klick alles Benötigte in die Taschen holen.
+-- Kaboom Abenteurerrucksack: an der Bank mit einem Klick alles Benötigte in die Taschen holen.
 -- Bewegt einen Stapel nach dem anderen (wie Taschen-Sortierer), wartet jeweils, bis das Spiel fertig ist.
 -- Nur so viel, wie auf der Liste fehlt; angebrochene Stapel werden geteilt.
 -- Im Modus „Zutaten kaufen“ kommen auch Zutaten für Fehlendes mit (falls in der Bank).

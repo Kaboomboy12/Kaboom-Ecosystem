@@ -1,4 +1,4 @@
--- Kaboom Abenteuerrucksack: Packlisten für Raids und Abenteuer.
+-- Kaboom Abenteurerrucksack: Packlisten für Raids und Abenteuer.
 -- Listen mit Gegenständen und Wunschmenge, Zählung in Taschen, Bank und Post (gekauft, noch nicht abgeholt),
 -- Rezepte (gelernt beim Öffnen des Berufefensters) für „Zutaten kaufen“.
 -- Bank.lua holt Fehlendes aus der Bank, Shop.lua kauft am AH (ein Klick des Spielers pro Kauf).
@@ -11,7 +11,7 @@ if type(Kit) ~= "table" or not Kit.NewAddon or (Kit.API or 0) < 2 or not (Kit.W 
 end
 
 local B = Kit.NewAddon(ADDON, {
-	title = "Kaboom Abenteuerrucksack",
+	title = "Kaboom Abenteurerrucksack",
 	desc = "Packliste für Raids und Abenteuer: an der Bank alles mit einem Klick holen, am AH das Fehlende kaufen.",
 	icon = "Interface\\Icons\\INV_Misc_Bag_08",
 	open = function() KaboomBackpack:Toggle() end,
@@ -641,7 +641,7 @@ function B:MakeButton()
 	self.button = Kit.W.MinimapButton({
 		name = "KaboomBackpackMinimapButton",
 		icon = "Interface\\Icons\\INV_Misc_Bag_08",
-		title = "Kaboom Abenteuerrucksack",
+		title = "Kaboom Abenteurerrucksack",
 		tip = "Klick: Packliste öffnen oder schließen.",
 		angle = 70,
 		store = function() return B.db.minimap end,

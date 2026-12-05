@@ -36,7 +36,7 @@ Logo/Projektbild: kommt aus dem gewählten Kaboom-K (400×400), je Addon mit eig
 2. Rezeptliste links mit der Gewinnspalte (grün/rot), ab Version 0.2.2.
 3. Maus über die Preiszeilen: Tooltip mit Einzelpreisen der Zutaten.
 
-## Kaboom Abenteuerrucksack
+## Kaboom Abenteurerrucksack
 1. `/rucksack`, Liste „Geschmolzener Kern“ mit 6–8 Sachen (Fläschchen, Tränke, Essen), einige mit grünem Haken, einige rot „fehlt“.
 2. An der Bank, Knopf „Aus der Bank holen“ sichtbar, gelbe Bank-Zahlen.
 3. Am AH, Seite „Einkaufen“ mit Preisen und dem Knopf „Kaufen: …“.

@@ -1,4 +1,4 @@
-# Kaboom Abenteuerrucksack
+# Kaboom Abenteurerrucksack
 
 Packliste für Raids und Abenteuer: einstellen, was mit soll, an der Bank mit einem Klick einpacken, am Auktionshaus das Fehlende kaufen. `/rucksack`
 

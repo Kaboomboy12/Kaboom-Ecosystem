@@ -1,5 +1,9 @@
 # Kaboom Capital – Änderungen
 
+## 1.10.2
+
+- Englischer und deutscher Name in der AddOn-Liste (deutsches Spiel zeigt den deutschen)
+
 ## 1.10.1
 
 - AH-Vorschau: Knopf Linie/Balken sitzt jetzt oben neben dem X und verdeckt „In Capital“ nicht mehr

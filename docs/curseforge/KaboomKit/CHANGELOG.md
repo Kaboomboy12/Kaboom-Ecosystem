@@ -1,5 +1,13 @@
 # Kaboom Kit – Änderungen
 
+## 0.21.0
+
+- Kopierfeld kann auch beschreibbar sein (zum Einfügen von Text)
+
+## 0.20.2
+
+- Englischer und deutscher Name in der AddOn-Liste (deutsches Spiel zeigt den deutschen)
+
 ## 0.20.1
 
 - Wenn das Spiel einen Aufruf eines Kaboom-Addons sperrt („wurde geblockt“), steht jetzt in /kaboom fehler, welche Funktion es war

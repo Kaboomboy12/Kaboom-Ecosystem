@@ -1,11 +1,12 @@
 ## Interface: 16001
 ## Title: Kaboom |cfff0c040Looter|r
-## Notes: Zählt beim Farmen Gold und Beute mit: Zeit, Gold, Wert der Gegenstände, Gold pro Stunde, teuerster Fund. Pause startet beim nächsten Kampf von selbst wieder, Stop nicht. |cffff8040Benötigt: Kaboom Kit.|r
+## Title-deDE: Kaboom |cfff0c040Looter|r
+## Notes: Counts gold and loot while farming: time, gold, item value, gold per hour, most valuable find. Pause resumes on the next fight, Stop does not. |cffff8040Requires: Kaboom Kit.|r
+## Notes-deDE: Zählt beim Farmen Gold und Beute mit: Zeit, Gold, Wert der Gegenstände, Gold pro Stunde, teuerster Fund. Pause startet beim nächsten Kampf von selbst wieder, Stop nicht. |cffff8040Benötigt: Kaboom Kit.|r
 ## Author: Kaboomboy12
 ## Category: Kaboom
-## Version: 0.5.0
+## Version: 0.5.1
 ## Dependencies: KaboomKit
-## OptionalDeps: KaboomCapital, KaboomCapitalLite
 ## SavedVariables: KaboomLooterDB
 
 Core.lua

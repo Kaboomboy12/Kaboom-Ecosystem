@@ -1,9 +1,11 @@
 ## Interface: 16001
 ## Title: Kaboom |cfff0c040Capital|r
-## Notes: Auktionshaus-Analyse: Preis und Bestand, Wunschpreis, eigene Geschäfte im Tooltip. Teil der Kaboom-Familie (früher ScalableLoot).
+## Title-deDE: Kaboom |cfff0c040Capital|r
+## Notes: Auction house analysis: price and stock history, target price, your own trades in the tooltip. Part of the Kaboom family (formerly ScalableLoot).
+## Notes-deDE: Auktionshaus-Analyse: Preis und Bestand, Wunschpreis, eigene Geschäfte im Tooltip. Teil der Kaboom-Familie (früher ScalableLoot).
 ## Author: Kaboomboy12
 ## Category: Kaboom
-## Version: 1.10.1
+## Version: 1.10.2
 ## OptionalDeps: KaboomKit
 ## SavedVariables: ScalableLootDB
 

@@ -1,4 +1,14 @@
-# Kaboom Abenteuerrucksack – Änderungen
+# Kaboom Abenteurerrucksack – Änderungen
+
+## 0.6.0
+
+- Export und Import: Rucksack als Text weitergeben (Menü oben links oder `/kpack export`), Vorgabe einfügen (`/kpack import`) als neuer Rucksack oder als Mindestmengen in den aktuellen. Nur lesbarer Text, nichts wird gesendet oder ausgeführt
+
+## 0.5.2
+
+- Name richtig: Kaboom Abenteurerrucksack
+- In der AddOn-Liste nur noch unter Kaboom Kit eingerückt
+- Englischer und deutscher Name in der AddOn-Liste (deutsches Spiel zeigt den deutschen)
 
 ## 0.5.1
 

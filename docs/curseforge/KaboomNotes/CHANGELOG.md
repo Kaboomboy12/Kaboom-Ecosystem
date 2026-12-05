@@ -1,5 +1,9 @@
 # Kaboom Notizen – Änderungen
 
+## 0.8.2
+
+- Englischer und deutscher Name in der AddOn-Liste (deutsches Spiel zeigt den deutschen)
+
 ## 0.8.1
 
 - Name überall mit „Kaboom“ davor (Fenstertitel, Minikarte, Chat, Übersicht)
