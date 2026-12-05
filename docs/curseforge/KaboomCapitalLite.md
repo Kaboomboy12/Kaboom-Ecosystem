@@ -1,23 +1,24 @@
 # Kaboom Capital Lite
 
-Nur die Auktionshaus-Preise für Kaboom Professions und Kaboom Looter: Komplettscan beim Öffnen des AH (höchstens einmal pro Stunde, Knopf „Komplettscan“ über dem AH-Fenster) und Preise beim normalen Stöbern. Kein Verlauf, kein Portfolio, keine Analyse. `/clite`
+Kaboom Capital ohne das große Fenster: Auktionshaus-Preise mit Verlauf, alle Tooltip-Zeilen und der kleine Preis-Graph am Auktionshaus. Für alle, die Preise für Kaboom Professions, Looter und Rucksack wollen, aber keine Analyse und kein Portfolio. `/clite`
 
 ## Funktionen
-- Nur Auktionshaus-Preise für Kaboom Professions und Kaboom Looter
-- Komplettscan beim AH-Öffnen (höchstens 1× pro Stunde) und Knopf „Komplettscan“
-- Preise beim normalen Stöbern im AH
-- AH-Preis (mit Alter, bei Stapeln auch Stapelpreis) im Tooltip, `/clite tooltip` schaltet ihn ab
-- Ist das volle Kaboom Capital aktiv, scannt Lite nicht selbst, sondern übernimmt still dessen Preise. Wer Capital später ausschaltet, hat die Preise sofort
+- Komplettscan beim AH-Öffnen (höchstens 1× pro Stunde) und Knopf „Komplettscan“ über dem AH-Fenster
+- Preise beim normalen Stöbern im AH kommen mit in den Verlauf
+- Tooltip wie in Kaboom Capital: Kurs, Ø 7/30 Tage, Bestand AH (auch Zu-/Abnahme), Händler · AH mit Empfehlung, Trend-Graph, Bestand je Charakter und mehr; `/clite tooltip` schaltet ab
+- Kleiner Preis-Graph rechts am Auktionshaus beim Anklicken eines Artikels (Linie oder Balken, 24 Std / 7 / 30 Tage); `/clite graph` schaltet ab
+- Liefert die Preise für Kaboom Professions, Looter und Rucksack
+- Bleibt aus, wenn das volle Kaboom Capital aktiv ist
 
 ## Benötigt
 - **Kaboom Kit** (`KaboomKit`) – ohne den Baukasten lädt das Addon nicht.
 
 ## Empfohlen
-- **Kaboom Professions** oder **Kaboom Looter** – sie nutzen die Preise.
+- **Kaboom Professions**, **Kaboom Looter** oder **Kaboom Abenteurerrucksack** – sie nutzen die Preise.
 
-Wer das volle **Kaboom Capital** hat, braucht Lite nicht. Beide zusammen schaden nicht: Lite übernimmt dann nur die Preise von Capital.
+Wer das volle **Kaboom Capital** hat, braucht Lite nicht: Ist Capital aktiv, bleibt Lite aus. Lite hat eigene gespeicherte Daten und fasst die von Capital nie an.
 
 Nur lesen: keine Nachrichten an andere, keine automatischen Käufe oder Verkäufe.
 
-## Hilfe & Fehler melden
-Im Spiel `/kaboom bericht` eingeben, Bericht kopieren und unter https://github.com/Kaboomboy12/kaboom-support/issues als „Fehler melden“ einfügen. Wünsche und Ideen ebenfalls dort.
+## Fehler melden
+Im Spiel `/kaboom bericht` eingeben, Bericht kopieren und unter https://github.com/Kaboomboy12/kaboom-support/issues als „Fehler melden“ einfügen.

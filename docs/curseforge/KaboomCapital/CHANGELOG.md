@@ -1,5 +1,9 @@
 # Kaboom Capital – Änderungen
 
+## 1.11.0
+
+- AH-Graph in eigene Datei (Peek.lua), damit Capital Lite ihn mitnutzen kann; aktualisiert sich jetzt bei neuen Daten
+
 ## 1.10.4
 
 - Portfolio-Diagramm: Gold ist jetzt die goldene Linie, Gesamtwert die blaue

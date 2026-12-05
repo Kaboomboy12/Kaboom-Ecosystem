@@ -1,5 +1,13 @@
 # Kaboom Capital Lite – Änderungen
 
+## 1.0.0
+
+- Großer Umbau: Lite ist jetzt Kaboom Capital ohne Hauptfenster
+- Preisverlauf (Stunden und Tage) wie in Capital, Komplettscan, Preise beim Stöbern
+- Alle Tooltip-Zeilen von Capital (Kurs, Ø, Bestand AH mit Zu-/Abnahme, Händler · AH mit Empfehlung, Trend-Graph, Bestand je Charakter …)
+- Kleiner Preis-Graph rechts am Auktionshaus (Linie/Balken), `/clite graph`
+- Gespeicherte Preise aus 0.x werden einmal geleert: am AH einmal „Komplettscan“ klicken
+
 ## 0.2.0
 
 - AH-Preis im Tooltip (mit Alter, bei Stapeln auch Stapelpreis), `/clite tooltip` schaltet ihn ab
