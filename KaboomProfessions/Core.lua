@@ -13,7 +13,7 @@ end
 
 local P = Kit.NewAddon(ADDON, {
 	title = "Kaboom Professions",
-	desc = "Im Berufefenster: Preise der Zutaten, Herstellungskosten, AH-Preis des fertigen Gegenstands und der Unterschied.",
+	desc = "Im Berufefenster: Preise der Zutaten, Herstellungskosten, AH-Preis des fertigen Gegenstands und der Unterschied. Dazu lange Berufs-Cooldowns aller Charaktere mit Hinweis, wenn sie bereit sind.",
 	icon = "Interface\\Icons\\Trade_BlackSmithing",
 	open = function() KaboomProfessions:Help() end,
 })
@@ -24,6 +24,8 @@ P.AH_CUT = 0.05 -- Gebühr des Auktionshauses beim Verkauf
 local OPT_DEFAULTS = {
 	panel = true,   -- Kasten unter dem Rezept
 	column = true,  -- Gewinn in der Rezeptliste
+	cdPopup = true, -- Fenster, wenn ein Berufs-Cooldown bereit ist (seit 0.3.0)
+	cdTab = true,   -- Reiter „Cooldowns“ im Berufebuch
 }
 
 ---------------------------------------------------------------------------
@@ -173,6 +175,10 @@ function P:Help()
 	self.Print("Zeigt im Berufefenster unter dem Rezept Kosten, AH-Preis und Unterschied.")
 	self.Print("/kprof kasten – Kasten unter dem Rezept an/aus (jetzt: %s)", self.opt and self.opt.panel and "an" or "aus")
 	self.Print("/kprof liste – Gewinn in der Rezeptliste an/aus (jetzt: %s)", self.opt and self.opt.column and "an" or "aus")
+	self.Print("/kprof cd – Berufs-Cooldowns aller Charaktere als Fenster")
+	self.Print("/kprof test – Fenster „Cooldown bereit“ testen (in 10 Sekunden)")
+	self.Print("/kprof fenster – Fenster bei bereitem Cooldown an/aus (jetzt: %s)", self.opt and self.opt.cdPopup and "an" or "aus")
+	self.Print("/kprof reiter – Cooldown-Reiter im Berufebuch an/aus (jetzt: %s)", self.opt and self.opt.cdTab and "an" or "aus")
 end
 
 SLASH_KABOOMPROFESSIONS1 = "/kprof"
@@ -188,6 +194,18 @@ SlashCmdList.KABOOMPROFESSIONS = function(msg)
 		P.opt.column = not P.opt.column
 		P.Print("Gewinn in der Rezeptliste: %s", P.opt.column and "an" or "aus")
 		P:Fire("PRICES")
+	elseif msg == "cd" or msg == "cooldown" or msg == "cooldowns" then
+		if P.CD then P.Call("Cooldowns", P.CD.Toggle) end
+	elseif msg == "test" or msg:match("^test %d+$") then
+		if P.CD then P.Call("Cooldown-Test", P.CD.Test, tonumber(msg:match("%d+")) or 10) end
+	elseif msg == "fenster" then
+		P.opt.cdPopup = not P.opt.cdPopup
+		P.Print("Fenster bei bereitem Cooldown: %s", P.opt.cdPopup and "an" or "aus")
+	elseif msg == "reiter" then
+		P.opt.cdTab = not P.opt.cdTab
+		P.Print("Cooldown-Reiter im Berufebuch: %s (wirkt beim nächsten Öffnen)", P.opt.cdTab and "an" or "aus")
+	elseif msg == "rahmen" then
+		if P.CD then P.Call("Cooldown-Reiter", P.CD.Debug) end
 	else
 		P:Help()
 	end
