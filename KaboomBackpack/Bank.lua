@@ -85,9 +85,9 @@ local function countList(list)
 	end
 	return out, total
 end
-local function liveCount(id)
+local function liveCount(id, list)
 	local n = 0
-	for _, bag in ipairs(bagList()) do
+	for _, bag in ipairs(list or bagList()) do
 		for slot = 1, slots(bag) do
 			local sid, c = slotInfo(bag, slot)
 			if sid == id then n = n + (c or 1) end
@@ -131,6 +131,38 @@ local function plainBag(bag)
 	if not NumFree then return true end
 	local ok, _, family = pcall(NumFree, bag)
 	return ok and (family == nil or family == 0)
+end
+
+-- Einlagern (seit 0.7.0): aus Taschen + Materialtasche in die Charakterbank (nicht Kriegsmeute: Seelengebundenes ginge dort nicht)
+local function storeSources()
+	local list = bagList()
+	local E = Enum and Enum.BagIndex
+	if E and type(E.ReagentBag) == "number" and E.ReagentBag > carried() then list[#list + 1] = E.ReagentBag end
+	return list
+end
+local function charBank()
+	local out = {}
+	local E = Enum and Enum.BagIndex
+	for _, b in ipairs(bankList()) do
+		local acct = false
+		if E then for k, v in pairs(E) do if v == b and type(k) == "string" and k:find("^Account") then acct = true end end end
+		if not acct then out[#out + 1] = b end
+	end
+	return out
+end
+
+-- Was beim Einlagern in den Taschen bleibt: „Immer behalten“ (e.keep), sonst 0
+function B:StorePlan()
+	local target, total = {}, 0
+	for _, e in ipairs(self:List().items) do
+		local bags = self:Bags(e.id)
+		local keep = e.keep or 0
+		if bags > keep then
+			target[e.id] = keep
+			total = total + bags - keep
+		end
+	end
+	return target, total
 end
 
 ---------------------------------------------------------------------------
@@ -192,10 +224,10 @@ local function findSource(id, banks)
 	return best
 end
 
-local function findTarget(id, amount)
+local function findTarget(id, amount, list)
 	local max = B:StackSize(id)
 	local empty
-	for _, bag in ipairs(bagList()) do
+	for _, bag in ipairs(list or bagList()) do
 		if plainBag(bag) then
 			for slot = 1, slots(bag) do
 				local sid, count, locked = slotInfo(bag, slot)
@@ -231,7 +263,17 @@ local function finish(why)
 	B:CountBank()
 	local left = 0
 	for _, s in ipairs(B:Statuses()) do left = left + (s.missing > 0 and 1 or 0) end
-	if why == "full" then
+	if r.dir == "out" then
+		if why == "full" then
+			B.Print("Bank voll – %s Stück eingelagert.", Kit.Num(r.moved))
+		elseif why == "closed" then
+			B.Print("Bank geschlossen – %s Stück eingelagert.", Kit.Num(r.moved))
+		elseif why == "time" then
+			B.Print("Abgebrochen (dauerte zu lange) – %s Stück eingelagert.", Kit.Num(r.moved))
+		else
+			B.Print("In die Bank gelegt: %s Stück. „Immer behalten“ ist in den Taschen geblieben.", Kit.Num(r.moved))
+		end
+	elseif why == "full" then
 		B.Print("Taschen voll – %s Stück geholt. Mach Platz und klick nochmal.", Kit.Num(r.moved))
 	elseif why == "closed" then
 		B.Print("Bank geschlossen – %s Stück geholt.", Kit.Num(r.moved))
@@ -246,7 +288,40 @@ local function finish(why)
 	B:Fire("FETCH")
 end
 
+local function moveStack(src, dst, amount)
+	if amount < src.count then
+		Split(src.bag, src.slot, amount)
+	else
+		Pickup(src.bag, src.slot)
+	end
+	Pickup(dst.bag, dst.slot)
+	if CursorHasItem and CursorHasItem() then ClearCursor() end
+	run.last = { src, dst }
+	run.lastAt = GetTime()
+	run.moved = run.moved + amount
+end
+
+local function nextStore()
+	local from, to = storeSources(), charBank()
+	for id, keep in pairs(run.target) do
+		local have = liveCount(id, from)
+		if have > keep then
+			local src = findSource(id, from)
+			if src then
+				local amount = math.min(src.count, have - keep)
+				local dst = findTarget(id, amount, to)
+				if not dst then return "full" end
+				moveStack(src, dst, amount)
+				return "moved"
+			end
+		end
+		run.target[id] = nil
+	end
+	return "done"
+end
+
 local function nextMove()
+	if run.dir == "out" then return nextStore() end
 	local banks = bankList()
 	for id, want in pairs(run.target) do
 		local have = liveCount(id) -- nicht die gemerkte Zahl: die hinkt beim Holen hinterher
@@ -313,6 +388,28 @@ function B:Fetch()
 	self:Fire("CHANGED")
 end
 function B:Fetching() return run ~= nil end
+function B:Storing() return run ~= nil and run.dir == "out" end
+
+-- Sachen der Liste wieder in die Bank legen; „Immer behalten“ bleibt in den Taschen (seit 0.7.0)
+function B:Store()
+	if not self.db then return end
+	if not bankOpen then
+		self.Print("Geh zur Bank, dann legt der Rucksack die Sachen der Liste mit einem Klick hinein.")
+		return
+	end
+	if run then return end
+	if InCombatLockdown and InCombatLockdown() then return end
+	self:CountBags()
+	local target, total = self:StorePlan()
+	if total == 0 then
+		self.Print("Nichts einzulagern: von der Liste ist nichts über „Immer behalten“ hinaus in den Taschen.")
+		return
+	end
+	run = { dir = "out", target = target, moved = 0, started = GetTime() }
+	acc = STEP
+	mover:Show()
+	self:Fire("CHANGED")
+end
 
 B:On("BANKFRAME_OPENED", function()
 	bankOpen = true

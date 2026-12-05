@@ -143,7 +143,35 @@ function B:EntryMenu(anchor, id)
 	for _, cat in ipairs(self.CATS) do
 		entries[#entries + 1] = { text = "Kategorie: " .. cat, checked = self:CategoryOf(e) == cat, onClick = function() self:SetCategory(id, cat) end }
 	end
+	local keep = e.keep or 0
+	entries[#entries + 1] = { text = "Immer behalten: " .. (keep > 0 and (YELLOW .. keep .. "|r") or "aus") .. "  >", onClick = function()
+		C_Timer.After(0, function() B:KeepMenu(anchor, id) end)
+	end }
 	entries[#entries + 1] = { text = RED .. "Von der Liste nehmen|r", onClick = function() self:Remove(id) end }
+	W.Menu(anchor, entries, true)
+end
+
+-- „Immer behalten“ (seit 0.7.0): so viele bleiben beim Einlagern in den Taschen
+function B:KeepMenu(anchor, id)
+	local e = self:Entry(id)
+	if not e then return end
+	local cur = e.keep or 0
+	local entries = { { text = "Beim Einlagern immer in den Taschen lassen:", disabled = true } }
+	local stack = self:StackSize(id)
+	local seen = {}
+	for _, n in ipairs({ 0, 1, 2, 3, 5, 10, 20, stack, e.want }) do
+		if n and n >= 0 and not seen[n] then
+			seen[n] = true
+			local text = n == 0 and "Nichts (alles einlagern)" or (n .. " Stück")
+			if n == stack and n > 1 then text = text .. GREY .. " (ein Stapel)|r" end
+			if n == e.want and n > 0 then text = text .. GREY .. " (ganze Mitnehm-Menge)|r" end
+			entries[#entries + 1] = { text = text, checked = cur == n, onClick = function() B:SetKeep(id, n) end }
+		end
+	end
+	table.sort(entries, function(a, b)
+		if a.disabled ~= b.disabled then return a.disabled and true or false end
+		return (tonumber(a.text:match("^(%d+)")) or 0) < (tonumber(b.text:match("^(%d+)")) or 0)
+	end)
 	W.Menu(anchor, entries, true)
 end
 
@@ -152,6 +180,7 @@ function B:Help()
 	self.Print("2. Mit + und − die Menge einstellen: Essen, Munition usw. in ganzen Stapeln, Tränke einzeln (Umschalt = 5 Schritte). Oder die Zahl direkt eintippen.")
 	self.Print("3. An der Bank: „Aus der Bank holen“ – alles, was fehlt, kommt in die Taschen.")
 	self.Print("4. Am Auktionshaus, Seite „Einkaufen“: der Rucksack sucht selbst das günstigste Angebot. Jeder Klick auf „Kaufen“ kauft eine Sache. Gekauftes kommt wie immer per Post.")
+	self.Print("5. Nach dem Raid an der Bank: „In die Bank legen“ lagert die Sachen der Liste wieder ein. Rechtsklick auf eine Zeile → „Immer behalten“, z. B. 5 Ankhs bleiben in der Tasche.")
 	self.Print("„Zutaten kaufen“ nutzt Rezepte, die der Rucksack beim Öffnen deines Berufefensters gelernt hat.")
 end
 
@@ -176,6 +205,7 @@ local function packTooltip(row)
 	GameTooltip:AddLine(" ")
 	GameTooltip:AddDoubleLine("Mitnehmen", Kit.Num(s.want), 1, 0.82, 0, 1, 1, 1)
 	GameTooltip:AddDoubleLine("In den Taschen", Kit.Num(s.bags), 0.8, 0.8, 0.8, 1, 1, 1)
+	if s.keep > 0 then GameTooltip:AddDoubleLine("Immer behalten", Kit.Num(s.keep), 0.8, 0.8, 0.8, 1, 0.82, 0) end
 	if s.post > 0 then GameTooltip:AddDoubleLine("Gekauft, in der Post", Kit.Num(s.post), 0.5, 0.75, 1, 1, 1, 1) end
 	if B:BankKnown() then
 		GameTooltip:AddDoubleLine("In der Bank", Kit.Num(s.bank), 0.8, 0.8, 0.8, 1, 1, 1)
@@ -284,7 +314,7 @@ local function fillPackRow(r, s)
 	r.head:Hide()
 	r.headInfo:Hide()
 	r.icon:SetTexture(Kit.ItemIcon(s.id) or W.QUESTION)
-	r.name:SetText(Kit.ColoredName(s.id))
+	r.name:SetText(Kit.ColoredName(s.id) .. (s.keep > 0 and (GREY .. "  · behält " .. s.keep .. "|r") or ""))
 	if not r.want:HasFocus() then r.want:SetText(tostring(s.want)) end
 	r.bags:SetText((s.bags > 0 and Kit.Num(s.bags) or (GREY .. "0|r")) .. (s.post > 0 and (" " .. BLUE .. "+" .. s.post .. "|r") or ""))
 	if not B:BankKnown() then
@@ -486,13 +516,37 @@ local function buildPack(page)
 	bank:SetScript("OnClick", function() B:Fetch() end)
 	W.Tip(bank, "Aus der Bank holen", "An der Bank: holt mit einem Klick alles in die Taschen, was auf der Liste fehlt. Im Modus „Zutaten kaufen“ auch die Zutaten dafür.")
 	ui.bankBtn = bank
-	local shop = W.Button(page, "Einkaufen", 100, 24)
+	local shop = W.Button(page, "Einkaufen", 130, 24)
 	shop:SetPoint("RIGHT", bank, "LEFT", -6, 0)
 	shop:SetScript("OnClick", function() B:ShowPage("shop") end)
 	ui.toShop = shop
-	ui.packStatus = label(page, "", "GameFontHighlight")
-	ui.packStatus:SetPoint("BOTTOMLEFT", 8, 12)
-	ui.packStatus:SetPoint("RIGHT", shop, "LEFT", -8, 0)
+	-- an der Bank statt „Einkaufen“: Sachen der Liste wieder einlagern (seit 0.7.0)
+	local store = W.Button(page, "In die Bank legen", 130, 24)
+	store:SetPoint("RIGHT", bank, "LEFT", -6, 0)
+	store:SetScript("OnClick", function() B:Store() end)
+	W.Tip(store, "In die Bank legen", "Legt alles von dieser Liste aus den Taschen in die Bank. Was du bei einem Gegenstand unter „Immer behalten“ eingestellt hast (Rechtsklick auf die Zeile), bleibt in den Taschen.")
+	store:Hide()
+	ui.storeBtn = store
+	-- Statuszeile: kurz, darf zweizeilig werden, ganzer Satz im Tooltip (seit 0.7.0)
+	local st = CreateFrame("Frame", nil, page)
+	st:SetPoint("BOTTOMLEFT", 6, 4)
+	st:SetPoint("RIGHT", shop, "LEFT", -6, 0)
+	st:SetHeight(30)
+	st:EnableMouse(true)
+	ui.packStatus = label(st, "", "GameFontHighlightSmall")
+	ui.packStatus:SetAllPoints()
+	ui.packStatus:SetJustifyH("LEFT")
+	ui.packStatus:SetJustifyV("MIDDLE")
+	ui.packStatus:SetWordWrap(true)
+	if ui.packStatus.SetMaxLines then ui.packStatus:SetMaxLines(2) end
+	st:SetScript("OnEnter", function(self)
+		if not self.long or self.long == "" then return end
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:AddLine(self.long, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	st:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	ui.packStatusFrame = st
 end
 
 local function buildShop(page)
@@ -641,22 +695,36 @@ local function refreshPack()
 		if s.fromBank > 0 then fromBank = fromBank + 1 end
 		post = post + s.post
 	end
-	local text
+	local text, long
 	if #list == 0 then
-		text = ""
+		text, long = "", ""
 	elseif miss == 0 then
-		text = GREEN .. "Alles eingepackt!|r" .. (post > 0 and (BLUE .. "  (" .. post .. " Stück noch in der Post)|r") or "")
+		text = GREEN .. "Alles dabei!|r" .. (post > 0 and (BLUE .. "  " .. post .. " in der Post|r") or "")
+		long = "Alles eingepackt." .. (post > 0 and (" " .. post .. " Stück sind gekauft und kommen noch per Post.") or "")
 	else
-		text = RED .. (miss == 1 and "Es fehlt 1 Sache" or ("Es fehlen " .. miss .. " Sachen")) .. "|r"
-		if fromBank > 0 then text = text .. YELLOW .. ", " .. fromBank .. " davon in der Bank|r" end
+		text = RED .. "Fehlt: " .. miss .. "|r" .. (fromBank > 0 and (YELLOW .. "  ·  in der Bank: " .. fromBank .. "|r") or "")
+		long = (miss == 1 and "Es fehlt noch 1 Sache" or ("Es fehlen noch " .. miss .. " Sachen")) .. "."
+		if fromBank > 0 then long = long .. " " .. fromBank .. " davon liegen in der Bank: an der Bank auf „Aus der Bank holen“ klicken." end
+		if miss > fromBank then long = long .. " Den Rest kannst du am Auktionshaus kaufen (Seite „Einkaufen“)." end
 	end
 	ui.packStatus:SetText(text)
+	ui.packStatusFrame.long = long
 	if B:Fetching() then
 		ui.bankBtn:SetText("Hole …")
 		ui.bankBtn:SetEnabled(false)
 	else
 		ui.bankBtn:SetText("Aus der Bank holen")
 		ui.bankBtn:SetEnabled(B:BankOpen() and fromBank > 0 or (B:BankOpen() and B.opt.mode == "mats"))
+	end
+	local atBank = B:BankOpen()
+	ui.toShop:SetShown(not atBank)
+	ui.storeBtn:SetShown(atBank)
+	if B:Fetching() then
+		ui.storeBtn:SetEnabled(false)
+		if B:Storing() then ui.bankBtn:SetText("Lagere ein …") end
+	else
+		local _, toStore = B:StorePlan()
+		ui.storeBtn:SetEnabled(toStore > 0)
 	end
 	ui.toShop:SetEnabled(miss > 0)
 end
