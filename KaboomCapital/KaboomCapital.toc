@@ -6,7 +6,7 @@
 ## Author: Kaboomboy12
 ## Category: Kaboom
 ## Group: KaboomKit
-## Version: 1.10.3
+## Version: 1.10.4
 ## OptionalDeps: KaboomKit
 ## SavedVariables: ScalableLootDB
 

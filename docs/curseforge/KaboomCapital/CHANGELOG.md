@@ -1,5 +1,9 @@
 # Kaboom Capital – Änderungen
 
+## 1.10.4
+
+- Portfolio-Diagramm: Gold ist jetzt die goldene Linie, Gesamtwert die blaue
+
 ## 1.10.3
 
 - In der AddOn-Liste unter Kaboom Kit eingerückt

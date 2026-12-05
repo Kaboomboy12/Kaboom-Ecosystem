@@ -454,7 +454,7 @@ for _, c in ipairs(P.cells) do
 c:SetScript("OnLeave", function() GameTooltip:Hide() end)
 c:EnableMouse(true)
 end
-local ct = Label(f, "|cffffd100--|r Gesamtwert   |cff59a3ff--|r davon Gold  |cff9d9d9d(?)|r", "GameFontDisableSmall")
+local ct = Label(f, "|cff59a3ff--|r Gesamtwert   |cffffd100--|r davon Gold  |cff9d9d9d(?)|r", "GameFontDisableSmall")
 ct:SetPoint("TOPLEFT", 12, -232)
 P.seg = W.Seg(f, { "24 Std", "7 Tage", "30 Tage" }, function(i)
 P.range = i
@@ -464,7 +464,7 @@ end, { 56, 60, 64 })
 P.seg:SetPoint("TOPRIGHT", -10, -228)
 FB.TT.pfSeg = P.seg
 P.seg:Select(P.range)
-W.Tip(ct, "Was zeigen die zwei Linien?", "|cffffd100Gelb – Gesamtwert:|r so viel war alles zusammen an dem Tag wert: Gold plus Waren (zu den Preisen von damals).\n\n|cff59a3ffBlau – davon Gold:|r nur dein Gold auf allen Charakteren.\n\nDer Abstand zwischen den Linien ist der Wert deiner Waren. Kaufst du ein, sinkt Blau und der Abstand wächst; verkaufst du, steigt Blau.\n\nDie blaue Linie gibt es erst ab Kaboom Capital 1.7.0.")
+W.Tip(ct, "Was zeigen die zwei Linien?", "|cff59a3ffBlau – Gesamtwert:|r so viel war alles zusammen an dem Tag wert: Gold plus Waren (zu den Preisen von damals).\n\n|cffffd100Gold – davon Gold:|r nur dein Gold auf allen Charakteren.\n\nDer Abstand zwischen den Linien ist der Wert deiner Waren. Kaufst du ein, sinkt die Goldlinie und der Abstand wächst; verkaufst du, steigt sie.\n\nDie Goldlinie gibt es erst ab Kaboom Capital 1.7.0.")
 ct:EnableMouse(true)
 P.chart = W.Chart(f)
 FB.TT.pfChart = P.chart
@@ -718,7 +718,7 @@ if (i - 1) % 4 == 0 or i == 24 then xl[#xl + 1] = { i, date("%H", hourOf(i) * 36
 end
 P.chart:SetSpec({
 n = 24, floor0 = true,
-lines = { { vals = golds, color = C.lineBlue, dots = true }, { vals = snaps, color = C.gold, dots = true } },
+lines = { { vals = snaps, color = C.lineBlue, dots = true }, { vals = golds, color = C.gold, dots = true } },
 yFormat = gold, xLabels = xl,
 hover = function(i)
 local h = hourOf(i)
@@ -753,7 +753,7 @@ end
 end
 P.chart:SetSpec({
 n = days, floor0 = true,
-lines = { { vals = golds, color = C.lineBlue, dots = true }, { vals = snaps, color = C.gold, dots = true } },
+lines = { { vals = snaps, color = C.lineBlue, dots = true }, { vals = golds, color = C.gold, dots = true } },
 yFormat = gold, xLabels = xl,
 hover = function(i)
 local h = dayOf(i)
