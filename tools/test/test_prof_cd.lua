@@ -49,7 +49,9 @@ print("vor Ablauf Fenster:", _G.KaboomProfessionsReady and _G.KaboomProfessionsR
 now = now + 11
 M.ticker()
 print("nach Ablauf Fenster:", _G.KaboomProfessionsReady and _G.KaboomProfessionsReady:IsShown())
-print("Tooltip:", _G.KaboomProfessionsReadyTip and _G.KaboomProfessionsReadyTip:IsShown())
+print("kein Tooltip:", _G.KaboomProfessionsReadyTip == nil)
+print("Hinweis-Text:", _G.KaboomProfessionsReady.name:GetText(), "Symbol:", _G.KaboomProfessionsReady.icon:GetTexture())
+for k, e in pairs(c.list) do if e.test then print("Name Test:", CD.Label(e)) end end
 CD.Dismiss(false)
 local n = 0 for k in pairs(c.list) do if k:find("test") then n = n + 1 end end
 print("Fenster nach OK:", _G.KaboomProfessionsReady:IsShown(), "Testeinträge:", n)
@@ -67,17 +69,34 @@ local book = CreateFrame("Frame", "ProfessionsBookFrame", UIParent)
 book:SetSize(750, 670)
 local t1 = CreateFrame("CheckButton", nil, book) t1:SetSize(36, 36) t1._props.Left = { 765 } t1._props.Top = { 450 } t1:Show()
 local t2 = CreateFrame("CheckButton", nil, book) t2:SetSize(36, 36) t2._props.Left = { 765 } t2._props.Top = { 400 } t2:Show()
+-- Grafiken des Nachbar-Reiters: Rahmen (64×64, links oben versetzt) + Symbol
+local frameTex = t2:CreateTexture(nil, "BACKGROUND") frameTex:SetTexture("Interface\\SpellBook\\SpellBook-SkillLineTab") frameTex:SetSize(64, 64) frameTex._props.Left = { 762 } frameTex._props.Top = { 411 } frameTex._shown = true
+local iconTex = t2:CreateTexture(nil, "ARTWORK") iconTex:SetTexture(136243) iconTex:SetSize(36, 36) iconTex._props.Left = { 765 } iconTex._props.Top = { 400 } iconTex._shown = true
+t2.GetRegions = function() return frameTex, iconTex end
+local bar = CreateFrame("StatusBar", nil, book) bar:SetSize(200, 20) bar._props.Left = { 50 } bar._props.Top = { 300 } bar:Show()
+local nine = CreateFrame("Frame", nil, book) nine:SetSize(750, 670) nine._props.Left = { 10 } nine._props.Top = { 500 } nine:Show()
+book._props.Left = { 10 } book._props.Top = { 500 }
 CD.Debug()
 M.fire("ADDON_LOADED", "Blizzard_ProfessionsBook")
 book:Show()
 flush()
 local tab = _G.KaboomProfessionsCooldownTab
 local p = tab._points.TOPLEFT
+local st = CD.SideTabs(book) print("SideTabs:", #st, st[1] == t1, st[2] == t2, st[#st] == t2, tab._parent == book) for k,v in pairs(tab._points) do print("pt", k, v[1] == t2, v[1] == book, v[2], v[3], v[4]) end
 print("Reiter:", tab:IsShown(), p and (p[1] == t2) , p and p[3], tab:GetWidth())
 M.run(tab, "OnClick")
 print("Seite offen:", tab:GetChecked())
+local pn = _G.KaboomProfessionsCooldownPage pn._props.Left = { 18 } pn._props.Top = { 450 } pn:SetSize(734, 612)
+M.run(tab, "OnClick") M.run(tab, "OnClick")
+local fp = tab.pool[1]._points.TOPLEFT
+print("Rahmen-Grafik versetzt:", fp[3], fp[4])
+print("Leiste ausgeblendet:", bar:GetAlpha(), "Rahmen bleibt:", nine:GetAlpha())
+print("cloneErr", CD.cloneErr)
+print("Reiter-Grafiken übernommen:", tab.cloned, tab.pool[1] and tab.pool[1]:GetTexture(), tab.pool[1] and tab.pool[1]:GetWidth())
+local ip = tab.icon._points.TOPLEFT
+print("Uhr-Symbol an Stelle des Nachbarn:", ip and ip[4], ip and ip[5], tab.icon:GetWidth())
 M.run(t1, "OnClick")
-print("anderer Reiter → Seite zu:", not tab:GetChecked())
+print("anderer Reiter → Seite zu:", not tab:GetChecked(), "Leiste wieder da:", bar:GetAlpha())
 for _, e in ipairs(M.errors or {}) do print("FEHLER", e) end
 for _, e in ipairs(Kit and Kit.Errors and Kit.Errors() or KaboomKit.Errors()) do print("KITFEHLER", e.msg or e.err or e[1] or tostring(e)) end
 -- 0.3.1: laufender Cooldown im Zauberbuch (vor der Installation gewirkt, 11 Std. übrig)

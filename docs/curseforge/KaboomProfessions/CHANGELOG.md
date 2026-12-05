@@ -1,5 +1,12 @@
 # Kaboom Professions – Änderungen
 
+## 0.3.10
+
+- Cooldown heißt wie das, was ihn hat: Salzstreuer (bzw. der Zauber, z. B. Transmutieren: Arkanit); das Ergebnis steht nur noch im Tooltip
+- Hinweis „bereit“: nur noch Symbol und Charakter, leuchtet, bis man draufklickt
+- Cooldown-Seite deckt das Berufebuch ganz ab, nichts scheint mehr durch
+- Taschenuhr-Reiter übernimmt Rahmen und Größe genau vom Reiter darüber
+
 ## 0.3.9
 
 - Cooldown-Liste öffnet als Seite im Berufebuch (wie die anderen Reiter), Taschenuhr liegt in derselben Ebene wie das Buch

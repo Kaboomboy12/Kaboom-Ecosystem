@@ -120,6 +120,7 @@ function Obj:GetLeft() local v = self._props.Left return v and v[1] or 10 end
 function Obj:GetRight() return self:GetLeft() + self:GetWidth() end
 function Obj:GetTop() local v = self._props.Top return v and v[1] or 500 end
 function Obj:GetBottom() return self:GetTop() - self:GetHeight() end
+function Obj:GetRect() return self:GetLeft(), self:GetBottom(), self:GetWidth(), self:GetHeight() end
 function Obj:GetCenter() return self:GetLeft() + self:GetWidth() / 2, self:GetTop() - self:GetHeight() / 2 end
 function Obj:GetParent() return self._parent end
 function Obj:SetParent(p) self._parent = p self._props.Parent = { p } end

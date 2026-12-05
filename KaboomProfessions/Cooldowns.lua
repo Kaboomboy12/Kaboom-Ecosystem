@@ -2,7 +2,7 @@
 -- Merkt sich je Charakter, wann z. B. Salzstreuer (Tiefsteinsalz), Mondstoff, Transmutationen oder
 -- „Engagiertes Studium“ (Vermächtnis) wieder bereit sind. Nur lesen, nichts wird gewirkt oder benutzt.
 -- Anzeige: eigener Reiter unter den Reitern des Berufebuchs (Taschenuhr), sonst /kprof cd als Fenster.
--- Ist etwas bereit, kommt ein Fenster mit Gegenstand, Tooltip und Charakter. Test: /kprof test
+-- Ist etwas bereit, kommt ein kleiner Hinweis: Symbol (z. B. Salzstreuer) und Charakter. Test: /kprof test
 local Kit = KaboomKit
 if not (type(Kit) == "table" and Kit.addons and Kit.addons.KaboomProfessions) then return end
 local P = Kit.addons.KaboomProfessions
@@ -171,31 +171,35 @@ function CD.ClassName(c)
 	return name
 end
 
--- Anzeigename und Symbol eines Eintrags
+-- Anzeigename und Symbol eines Eintrags (seit 0.3.10): immer das, was den Cooldown hat,
+-- also das Werkzeug (z. B. Salzstreuer) bzw. der Zauber (z. B. Transmutieren: Arkanit), nicht das Ergebnis
 function CD.Label(e)
-	local name = e.out and Kit.ItemName(e.out)
-	if not name and e.kind == "item" then name = Kit.ItemName(e.id) end
-	if not name and e.kind == "spell" then name = spellName(e.id) end
-	if e.out and not Kit.ItemName(e.out) then Kit.RequestItem(e.out) end
-	return name or e.name or "?"
+	local name
+	if e.kind == "item" then
+		name = Kit.ItemName(e.id)
+		if not name then Kit.RequestItem(e.id) end
+	elseif e.kind == "spell" then
+		name = spellName(e.id)
+	end
+	return name or e.tool or e.name or "?"
 end
 function CD.Icon(e)
-	return (e.out and Kit.ItemIcon(e.out)) or (e.kind == "item" and Kit.ItemIcon(e.id)) or (e.kind == "spell" and spellIcon(e.id)) or CD.ICON
+	return (e.kind == "item" and Kit.ItemIcon(e.id)) or (e.kind == "spell" and spellIcon(e.id)) or CD.ICON
 end
--- Woher (Zauber bzw. benutzter Gegenstand), nur wenn es vom Anzeigenamen abweicht
+-- Was dabei herauskommt (nur Info im Tooltip)
 function CD.Source(e)
-	local src = e.kind == "item" and Kit.ItemName(e.id) or (e.kind == "spell" and spellName(e.id)) or e.name
-	if src and src ~= CD.Label(e) then return src end
+	local out = e.out and Kit.ItemName(e.out)
+	if out and out ~= CD.Label(e) then return out end
 end
 
--- Tooltip eines Eintrags auf einem GameTooltip
+-- Tooltip eines Eintrags auf einem GameTooltip: Werkzeug bzw. Zauber
 function CD.SetTooltip(tip, e)
-	if e.out then
-		tip:SetItemByID(e.out)
-	elseif e.kind == "item" then
+	if e.kind == "item" then
 		tip:SetItemByID(e.id)
 	elseif e.kind == "spell" and tip.SetSpellByID then
 		tip:SetSpellByID(e.id)
+	elseif e.out then
+		tip:SetItemByID(e.out)
 	else
 		tip:SetText(e.name or "?")
 	end
@@ -376,27 +380,30 @@ end
 -- Fenster „Cooldown bereit“
 ---------------------------------------------------------------------------
 local queue = {} -- { c = Charakter, key, e }
-local popup, tip
+local popup
 
 local function inQueue(e)
 	for _, q in ipairs(queue) do if q.e == e then return true end end
 end
 
--- Hinweis „bereit“ (seit 0.3.9): nur der Tooltip des Werkzeugs bzw. Zaubers (z. B. Salzstreuer) plus Charakter,
--- mit leuchtendem Rand, bis man draufklickt
+-- Hinweis „bereit“ (seit 0.3.10): nur das Symbol des Werkzeugs bzw. Zaubers (z. B. Salzstreuer) und
+-- der Charakter, mit leuchtendem Rand, bis man draufklickt. Kein Tooltip.
 local function makePopup()
 	popup = CreateFrame("Button", "KaboomProfessionsReady", UIParent)
 	popup:SetFrameStrata("DIALOG")
 	popup:SetClampedToScreen(true)
-	popup:SetSize(200, 60)
+	popup:SetSize(160, 48)
 	popup:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	popup:SetScript("OnClick", function() CD.Dismiss(false) end)
-	-- Leuchtrand hinter dem Tooltip
-	local glow = popup:CreateTexture(nil, "BACKGROUND")
-	glow:SetPoint("TOPLEFT", -6, 6)
-	glow:SetPoint("BOTTOMRIGHT", 6, -6)
+	-- Leuchtrand (pulsiert)
+	local glow = popup:CreateTexture(nil, "BACKGROUND", nil, -1)
+	glow:SetPoint("TOPLEFT", -5, 5)
+	glow:SetPoint("BOTTOMRIGHT", 5, -5)
 	glow:SetColorTexture(1, 0.78, 0.1, 1)
 	popup.glow = glow
+	local bg = popup:CreateTexture(nil, "BACKGROUND", nil, 1)
+	bg:SetAllPoints()
+	bg:SetColorTexture(0.05, 0.04, 0.03, 0.92)
 	local ag = popup:CreateAnimationGroup()
 	ag:SetLooping("BOUNCE")
 	local a = ag:CreateAnimation("Alpha")
@@ -405,8 +412,19 @@ local function makePopup()
 	a:SetToAlpha(0.95)
 	a:SetDuration(0.7)
 	popup.anim = ag
-	tip = CreateFrame("GameTooltip", "KaboomProfessionsReadyTip", popup, "GameTooltipTemplate")
-	popup:HookScript("OnHide", function() tip:Hide() ag:Stop() end)
+	-- Symbol
+	local icon = popup:CreateTexture(nil, "ARTWORK")
+	icon:SetSize(40, 40)
+	icon:SetPoint("LEFT", 4, 0)
+	icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	popup.icon = icon
+	-- Charakter
+	local name = popup:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	name:SetPoint("LEFT", icon, "RIGHT", 10, 0)
+	name:SetJustifyH("LEFT")
+	name:SetWordWrap(false)
+	popup.name = name
+	popup:HookScript("OnHide", function() ag:Stop() end)
 end
 
 local function showFirst()
@@ -417,27 +435,13 @@ local function showFirst()
 	end
 	if not popup then makePopup() end
 	local e = q.e
+	popup.icon:SetTexture(CD.Icon(e))
+	local realm = q.c.realm and q.c.realm ~= GetRealmName() and (GREY .. " (" .. q.c.realm .. ")|r") or ""
+	popup.name:SetText(CD.ClassName(q.c) .. realm .. (e.test and (GREY .. " (Test)|r") or ""))
+	popup:SetWidth(4 + 40 + 10 + math.max(popup.name:GetStringWidth() or 80, 40) + 14)
 	popup:ClearAllPoints()
 	popup:SetPoint("TOP", UIParent, "TOP", 0, -140)
 	popup:Show()
-	tip:SetOwner(popup, "ANCHOR_NONE")
-	tip:ClearAllPoints()
-	tip:SetPoint("TOPLEFT", popup, "TOPLEFT", 0, 0)
-	-- Werkzeug bzw. Zauber, mit dem man den Cooldown benutzt
-	if e.kind == "item" then
-		tip:SetItemByID(e.id)
-	elseif e.kind == "spell" and tip.SetSpellByID then
-		tip:SetSpellByID(e.id)
-	else
-		CD.SetTooltip(tip, e)
-	end
-	local realm = q.c.realm and q.c.realm ~= GetRealmName() and (GREY .. " (" .. q.c.realm .. ")|r") or ""
-	tip:AddLine(" ")
-	tip:AddLine(GREEN .. "Bereit|r bei " .. CD.ClassName(q.c) .. realm .. (e.test and (GREY .. " (Test)|r") or ""), 1, 1, 1)
-	if #queue > 1 then tip:AddLine(("noch %d weitere"):format(#queue - 1), 0.6, 0.6, 0.6) end
-	tip:AddLine("Klicken zum Schließen", 0.6, 0.6, 0.6)
-	tip:Show()
-	popup:SetSize(math.max(tip:GetWidth() or 200, 50), math.max(tip:GetHeight() or 60, 20))
 	popup.anim:Play()
 end
 CD.ShowFirst = showFirst
@@ -485,7 +489,7 @@ function CD.Tick()
 	end
 end
 
--- Test: in 10 Sekunden ist der Salzstreuer (Raffiniertes Tiefsteinsalz) beim eingeloggten Charakter bereit
+-- Test: in 10 Sekunden ist der Salzstreuer beim eingeloggten Charakter bereit
 function CD.Test(sec)
 	local c = me()
 	if not c then return end
@@ -494,7 +498,7 @@ function CD.Test(sec)
 	D.testN = (D.testN or 0) + 1
 	Kit.RequestItem(15409)
 	Kit.RequestItem(15846)
-	c.list[key] = { kind = "item", id = 15846, out = 15409, name = "Raffiniertes Tiefsteinsalz", readyAt = time() + sec, dur = 71 * 3600, test = true }
+	c.list[key] = { kind = "item", id = 15846, out = 15409, name = "Salzstreuer", tool = "Salzstreuer", readyAt = time() + sec, dur = 71 * 3600, test = true }
 	P.Print("Test: In %d Sekunden ist der Salzstreuer bei %s bereit, dann kommt der Hinweis.", sec, CD.ClassName(c))
 	changed()
 end
@@ -592,7 +596,7 @@ local function makeRow(list)
 			CD.SetTooltip(GameTooltip, d.e)
 			GameTooltip:AddLine(" ")
 			local src = CD.Source(d.e)
-			if src then GameTooltip:AddDoubleLine("Von:", src, 1, 0.82, 0, 1, 1, 1) end
+			if src then GameTooltip:AddDoubleLine("Ergibt:", src, 1, 0.82, 0, 1, 1, 1) end
 			GameTooltip:AddDoubleLine("Charakter:", CD.ClassName(d.c), 1, 0.82, 0, 1, 1, 1)
 			local r = d.e.readyAt or 0
 			if r > time() then
@@ -661,7 +665,7 @@ local function makeView(parent)
 	local test = W.Button(v, "Fenster testen", 110, 22)
 	test:SetPoint("BOTTOMRIGHT", -10, 10)
 	test:SetScript("OnClick", function() CD.Test(10) end)
-	W.Tip(test, "Fenster testen", "Tut so, als wäre in 10 Sekunden Tiefsteinsalz bereit.")
+	W.Tip(test, "Fenster testen", "Tut so, als wäre in 10 Sekunden der Salzstreuer bereit.")
 
 	local check = W.Check(v, "Fenster, wenn ein Cooldown bereit ist")
 	check:SetPoint("BOTTOMLEFT", 12, 14)
@@ -704,6 +708,7 @@ end
 ---------------------------------------------------------------------------
 CD.BOOKS = { "ProfessionsBookFrame", "SpellBookFrame" }
 local tab, pane, paneBook
+local hookedTabsRef = {} -- Reiter des Buchs (werden nie ausgeblendet)
 local hidePane
 local restoreChecked = {}
 
@@ -778,12 +783,12 @@ local function sideTabs(book)
 end
 CD.SideTabs = sideTabs
 
--- Höchste Ebene unter einem Rahmen (Kinder bis Tiefe 4), damit Reiter/Seite darüber liegen, aber in der
--- Schicht des Buchs bleiben und nicht über anderen Fenstern schweben (seit 0.3.9)
+-- Höchste Ebene unter einem Rahmen (alle Kinder bis Tiefe 10), damit Reiter/Seite darüber liegen, aber in der
+-- Schicht des Buchs bleiben und nicht über anderen Fenstern schweben (seit 0.3.9, Tiefe 10 seit 0.3.10)
 local function topLevel(f, depth)
 	local okL, best = pcall(f.GetFrameLevel, f)
 	best = (okL and type(best) == "number") and best or 0
-	if (depth or 0) >= 4 then return best end
+	if (depth or 0) >= 10 then return best end
 	local okC, kids = pcall(function() return { f:GetChildren() } end)
 	if okC then
 		for _, ch in ipairs(kids) do
@@ -796,9 +801,50 @@ local function topLevel(f, depth)
 	return best
 end
 
+-- Inhalt des Buchs, solange unsere Seite offen ist, unsichtbar machen (seit 0.3.10): alles, was ganz in der
+-- Fläche der Seite liegt (Berufe-Leisten, Knöpfe …), bekommt Alpha 0; Rahmen, Titel, X und Reiter bleiben.
+local faded = {} -- Rahmen → alte Durchsichtigkeit
+local function rectOf(f)
+	local ok, l, b, w, h = pcall(f.GetRect, f)
+	if not ok or secret(l) or secret(w) or not (l and w) then return end
+	local sc = f:GetEffectiveScale() or 1
+	return l * sc, (l + w) * sc, (b + h) * sc, b * sc
+end
+local function fadeInside(f, pl, pr, pt, pb, depth)
+	local okC, kids = pcall(function() return { f:GetChildren() } end)
+	if not okC then return end
+	for _, ch in ipairs(kids) do
+		if usable(ch) and ch ~= pane and ch ~= tab and not hookedTabsRef[ch] then
+			local l, r, t, b = rectOf(ch)
+			if l and r - l > 0 and t - b > 0 then
+				local inside = l >= pl - 6 and r <= pr + 6 and t <= pt + 6 and b >= pb - 6
+				local overlaps = l < pr and r > pl and b < pt and t > pb
+				if inside then
+					if faded[ch] == nil then
+						local okA, al = pcall(ch.GetAlpha, ch)
+						faded[ch] = (okA and type(al) == "number" and not secret(al)) and al or 1
+						pcall(ch.SetAlpha, ch, 0)
+					end
+				elseif overlaps and depth < 4 then
+					fadeInside(ch, pl, pr, pt, pb, depth + 1)
+				end
+			end
+		end
+	end
+end
+local function fadeBook(book)
+	local pl, pr, pt, pb = rectOf(pane)
+	if pl then fadeInside(book, pl, pr, pt, pb, 0) end
+end
+local function unfadeBook()
+	for f, al in pairs(faded) do pcall(f.SetAlpha, f, al) end
+	wipe(faded)
+end
+
 local showPane
 function hidePane()
 	if pane then pane:Hide() end
+	unfadeBook()
 	if tab then tab:SetChecked(false) end
 end
 
@@ -818,17 +864,35 @@ function showPane(book)
 	if not pane then
 		pane = CreateFrame("Frame", "KaboomProfessionsCooldownPage", book)
 		pane:EnableMouse(true)
+		-- deckender Grund, damit nichts vom Buch durchscheint (seit 0.3.10)
+		local base = pane:CreateTexture(nil, "BACKGROUND", nil, -8)
+		base:SetAllPoints()
+		base:SetColorTexture(0.09, 0.07, 0.05, 1)
 		local bg = pane:CreateTexture(nil, "BACKGROUND")
 		bg:SetAllPoints()
 		if W.HasAtlas and W.HasAtlas("QuestLog-main-background") then
 			bg:SetAtlas("QuestLog-main-background", false)
 			local dim = pane:CreateTexture(nil, "BORDER")
 			dim:SetAllPoints()
-			dim:SetColorTexture(0, 0, 0, 0.5)
+			dim:SetColorTexture(0, 0, 0, 0.55)
 		else
 			bg:SetColorTexture(0.1, 0.08, 0.06, 1)
 		end
 		makeView(pane)
+		-- was das Spiel später wieder einblendet oder neu anlegt, ebenfalls ausblenden
+		local acc = 0
+		pane:HookScript("OnUpdate", function(self, el)
+			acc = acc + el
+			if acc < 0.5 then return end
+			acc = 0
+			if paneBook then
+				for f in pairs(faded) do
+					local okA, al = pcall(f.GetAlpha, f)
+					if okA and type(al) == "number" and not secret(al) and al > 0 then pcall(f.SetAlpha, f, 0) end
+				end
+				pcall(fadeBook, paneBook)
+			end
+		end)
 	end
 	pane:SetParent(book)
 	pane:ClearAllPoints()
@@ -836,9 +900,11 @@ function showPane(book)
 	pane:SetPoint("BOTTOMRIGHT", book, "BOTTOMRIGHT", -8, 8)
 	local okS, st = pcall(book.GetFrameStrata, book)
 	if okS and type(st) == "string" then pane:SetFrameStrata(st) end
-	pane:SetFrameLevel(topLevel(book) + 5)
+	pane:SetFrameLevel(math.min(topLevel(book) + 20, 9000))
 	paneBook = book
 	pane:Show()
+	unfadeBook()
+	fadeBook(book)
 	tab:SetChecked(true)
 	P.Call("Cooldowns anzeigen", CD.Refresh)
 end
@@ -860,23 +926,12 @@ end
 
 local function makeTab()
 	tab = CreateFrame("CheckButton", "KaboomProfessionsCooldownTab", UIParent)
-	tab:SetSize(40, 40)
+	tab:SetSize(32, 32)
 	tab:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	tab:EnableMouse(true)
-	tab.back = tab:CreateTexture(nil, "BACKGROUND")
-	tab.back:SetColorTexture(0, 0, 0, 0.85)
 	tab.icon = tab:CreateTexture(nil, "ARTWORK")
 	tab.icon:SetTexture(CD.ICON)
-	tab.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	tab.border = tab:CreateTexture(nil, "OVERLAY")
-	if W.HasAtlas and W.HasAtlas("UI-HUD-ActionBar-IconFrame") then
-		tab.border:SetAtlas("UI-HUD-ActionBar-IconFrame", false)
-	else
-		tab.border:SetTexture("Interface\Buttons\UI-Quickslot2")
-		tab.border:SetTexCoord(0.2, 0.8, 0.2, 0.8)
-	end
-	tab:SetHighlightTexture("Interface\Buttons\ButtonHilight-Square", "ADD")
-	tab:SetCheckedTexture("Interface\Buttons\CheckButtonHilight", "ADD")
+	tab.pool = {}
 	tab:SetScript("OnClick", function(self) P.Call("Cooldown-Reiter", tabClick, self) end)
 	tab:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -887,26 +942,200 @@ local function makeTab()
 	tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
--- Rahmen, Symbol und Hintergrund an die Größe anpassen (Symbol mit Rand wie die Reiter des Spiels)
+-- Eigenschaften einer Grafik des Nachbar-Reiters lesen (alles geschützt; geheime Werte → nil)
+local function clean(...)
+	local n = select("#", ...)
+	local t = { ... }
+	for i = 1, n do if secret(t[i]) then return nil end end
+	return t
+end
+local function texInfo(t, ox, oy, bsc)
+	local okP, par = pcall(t.GetParent, t)
+	if not okP or not usable(par) then return end
+	local okR, l, b, w, h = pcall(t.GetRect, t)
+	if not okR or secret(l) or secret(w) or not (l and w and w > 0 and h > 0) then return end
+	local sc = par:GetEffectiveScale() or 1
+	local info = {
+		l = (l * sc - ox) / bsc, t = ((b + h) * sc - oy) / bsc,
+		w = w * sc / bsc, h = h * sc / bsc,
+	}
+	local okL, layer, sub = pcall(t.GetDrawLayer, t)
+	if okL and not secret(layer) then info.layer, info.sub = layer, (not secret(sub)) and sub or 0 end
+	if t.GetAtlas then
+		local okA, at = pcall(t.GetAtlas, t)
+		if okA and type(at) == "string" and at ~= "" and not secret(at) then info.atlas = at end
+	end
+	local okT, file = pcall(t.GetTexture, t)
+	if okT and file and not secret(file) then info.file = file end
+	if not info.atlas and not info.file then return end
+	local okC, c = pcall(function() return clean(t:GetTexCoord()) end)
+	if okC and c and #c == 8 then info.coord = c end
+	local okB, blend = pcall(t.GetBlendMode, t)
+	if okB and type(blend) == "string" and not secret(blend) then info.blend = blend end
+	local okV, v = pcall(function() return clean(t:GetVertexColor()) end)
+	if okV and v and #v >= 3 then info.color = v end
+	local okD, des = pcall(function() return t.IsDesaturated and t:IsDesaturated() end)
+	if okD and des and not secret(des) then info.desat = true end
+	return info
+end
+local function applyTex(tx, info)
+	tx:ClearAllPoints()
+	tx:SetPoint("TOPLEFT", tab, "TOPLEFT", info.l, info.t)
+	tx:SetSize(info.w, info.h)
+	if info.layer then pcall(tx.SetDrawLayer, tx, info.layer, info.sub or 0) end
+	if info.atlas and W.HasAtlas and W.HasAtlas(info.atlas) then
+		tx:SetAtlas(info.atlas, false)
+	elseif info.file then
+		tx:SetTexture(info.file)
+	end
+	if info.coord then pcall(tx.SetTexCoord, tx, unpack(info.coord)) end
+	if info.blend then pcall(tx.SetBlendMode, tx, info.blend) end
+	if info.color then pcall(tx.SetVertexColor, tx, info.color[1], info.color[2], info.color[3], info.color[4] or 1) end
+	if tx.SetDesaturated then pcall(tx.SetDesaturated, tx, info.desat and true or false) end
+	tx:Show()
+end
+
+-- Reiter genau wie der Nachbar-Reiter bauen (seit 0.3.10): alle Grafiken des letzten Reiters (Rahmen,
+-- Hintergrund, Glanz) werden 1:1 übernommen, nur das Symbol ist die Taschenuhr. Ergebnis: Anzahl Grafiken.
+local function shown(r)
+	local ok, v = pcall(r.IsShown, r)
+	return ok and not secret(v) and v
+end
+-- Glanz bei Maus und Häkchen wie beim Nachbarn (ohne Angaben: Standard-Glanz)
+local function hilite(hl, ck)
+	if hl and (hl.file or hl.atlas) then
+		if hl.atlas then tab:SetHighlightAtlas(hl.atlas, hl.blend or "ADD") else tab:SetHighlightTexture(hl.file, hl.blend or "ADD") end
+		local t = tab:GetHighlightTexture()
+		if type(t) == "table" and t.ClearAllPoints then t:ClearAllPoints() t:SetPoint("TOPLEFT", tab, "TOPLEFT", hl.l, hl.t) t:SetSize(hl.w, hl.h) if hl.coord then pcall(t.SetTexCoord, t, unpack(hl.coord)) end end
+	else
+		tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+		local t = tab:GetHighlightTexture()
+		if type(t) == "table" and t.ClearAllPoints then t:ClearAllPoints() t:SetAllPoints(tab.icon) end
+	end
+	if ck and (ck.file or ck.atlas) then
+		if ck.atlas then tab:SetCheckedAtlas(ck.atlas) else tab:SetCheckedTexture(ck.file) end
+		local t = tab:GetCheckedTexture()
+		if type(t) == "table" and t.ClearAllPoints then t:ClearAllPoints() t:SetPoint("TOPLEFT", tab, "TOPLEFT", ck.l, ck.t) t:SetSize(ck.w, ck.h) if ck.coord then pcall(t.SetTexCoord, t, unpack(ck.coord)) end if ck.blend then pcall(t.SetBlendMode, t, ck.blend) end end
+	else
+		tab:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight", "ADD")
+		local t = tab:GetCheckedTexture()
+		if type(t) == "table" and t.ClearAllPoints then t:ClearAllPoints() t:SetAllPoints(tab.icon) end
+	end
+end
+
+local function cloneTab(last, w, h, bsc)
+	for _, tx in ipairs(tab.pool) do tx:Hide() end
+	local L, _, T = rect(last)
+	if not L then return 0 end
+	local ox, oy = L, T -- links oben des Nachbarn (Bildschirm)
+	local skip, special = {}, {}
+	local iconInfo
+	local srcs = { last }
+	local okC, kids = pcall(function() return { last:GetChildren() } end)
+	if okC then for _, k in ipairs(kids) do if usable(k) then srcs[#srcs + 1] = k end end end
+	for _, src in ipairs(srcs) do
+		for _, key in ipairs({ "Highlight", "Checked", "Pushed", "Normal" }) do
+			local getter = src["Get" .. key .. "Texture"]
+			if getter then
+				local ok, t = pcall(getter, src)
+				if ok and type(t) == "table" then
+					skip[t] = true
+					if key == "Normal" then
+						if not iconInfo and shown(t) then iconInfo = texInfo(t, ox, oy, bsc) end
+					elseif not special[key] then
+						special[key] = texInfo(t, ox, oy, bsc)
+					end
+				end
+			end
+		end
+		if not iconInfo then
+			for _, f in ipairs({ "icon", "Icon", "IconTexture", "iconTexture" }) do
+				local t = rawget(src, f)
+				if type(t) == "table" and t.GetTexture and not skip[t] then
+					skip[t] = true
+					iconInfo = texInfo(t, ox, oy, bsc)
+					break
+				end
+			end
+		end
+	end
+	local list = {}
+	for _, src in ipairs(srcs) do
+		local okR, regs = pcall(function() return { src:GetRegions() } end)
+		if okR then
+			for _, r in ipairs(regs) do
+				if not skip[r] and r.IsObjectType and r:IsObjectType("Texture") and shown(r) then
+					local info = texInfo(r, ox, oy, bsc)
+					if info then list[#list + 1] = info end
+				end
+			end
+		end
+	end
+	-- Kein eindeutiges Symbol: die größte fast quadratische Grafik ohne Atlas auf ARTWORK
+	if not iconInfo then
+		local best, bi = 0
+		for i, info in ipairs(list) do
+			local q = info.w / info.h
+			if not info.atlas and info.layer == "ARTWORK" and q > 0.8 and q < 1.25 and info.w * info.h > best
+				and info.w <= w + 2 and info.h <= h + 2 then
+				best, bi = info.w * info.h, i
+			end
+		end
+		if bi then iconInfo = table.remove(list, bi) end
+	end
+	for i, info in ipairs(list) do
+		local tx = tab.pool[i]
+		if not tx then
+			tx = tab:CreateTexture(nil, "BACKGROUND")
+			tab.pool[i] = tx
+		end
+		applyTex(tx, info)
+	end
+	-- Symbol an der Stelle des Nachbar-Symbols
+	tab.icon:ClearAllPoints()
+	if iconInfo then
+		tab.icon:SetPoint("TOPLEFT", tab, "TOPLEFT", iconInfo.l, iconInfo.t)
+		tab.icon:SetSize(iconInfo.w, iconInfo.h)
+		pcall(tab.icon.SetDrawLayer, tab.icon, iconInfo.layer or "ARTWORK", iconInfo.sub or 0)
+		if iconInfo.coord then pcall(tab.icon.SetTexCoord, tab.icon, unpack(iconInfo.coord)) end
+	else
+		tab.icon:SetAllPoints()
+		tab.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	end
+	tab.cloned = #list
+	local okH = pcall(hilite, special.Highlight, special.Checked)
+	if not okH then pcall(hilite) end
+	return #list
+end
+
+-- Ersatz, wenn es keinen Nachbar-Reiter gibt bzw. nichts zu übernehmen war: Symbol mit Rand
 local function layoutTab(w, h)
 	tab:SetSize(w, h)
 	local inset = math.floor(math.min(w, h) * 0.12 + 0.5)
-	tab.back:ClearAllPoints()
-	tab.back:SetPoint("TOPLEFT", inset - 1, -(inset - 1))
-	tab.back:SetPoint("BOTTOMRIGHT", -(inset - 1), inset - 1)
+	local tx = tab.pool[1]
+	if not tx then tx = tab:CreateTexture(nil, "OVERLAY") tab.pool[1] = tx end
+	tx:ClearAllPoints()
+	tx:SetAllPoints()
+	tx:SetDrawLayer("OVERLAY")
+	tx:SetTexCoord(0, 1, 0, 1)
+	if W.HasAtlas and W.HasAtlas("UI-HUD-ActionBar-IconFrame") then
+		tx:SetAtlas("UI-HUD-ActionBar-IconFrame", false)
+	else
+		tx:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+		tx:SetTexCoord(0.2, 0.8, 0.2, 0.8)
+	end
+	tx:Show()
+	for i = 2, #tab.pool do tab.pool[i]:Hide() end
 	tab.icon:ClearAllPoints()
 	tab.icon:SetPoint("TOPLEFT", inset, -inset)
 	tab.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
-	tab.border:ClearAllPoints()
-	tab.border:SetAllPoints()
-	local hl, ck = tab:GetHighlightTexture(), tab:GetCheckedTexture()
-	for _, t in ipairs({ hl, ck }) do
-		if type(t) == "table" and t.ClearAllPoints then
-			t:ClearAllPoints()
-			t:SetPoint("TOPLEFT", inset, -inset)
-			t:SetPoint("BOTTOMRIGHT", -inset, inset)
-		end
+	tab.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	tab:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight", "ADD")
+	for _, t in ipairs({ tab:GetHighlightTexture(), tab:GetCheckedTexture() }) do
+		if type(t) == "table" and t.ClearAllPoints then t:ClearAllPoints() t:SetAllPoints(tab.icon) end
 	end
+	tab.cloned = 0
 end
 
 local hookedTabs = {}
@@ -936,7 +1165,10 @@ local function placeTab(book)
 			local _, _, _, pb = rect(prev)
 			if pb then gap = math.max(0, (pb - t) / bsc) end
 		end
-		layoutTab(w, h)
+		tab:SetSize(w, h)
+		local okClone, n = pcall(cloneTab, last, w, h, bsc)
+		if not okClone then CD.cloneErr = n end
+		if not okClone or (n or 0) == 0 then layoutTab(w, h) end
 		tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -gap)
 		local okL, ll = pcall(last.GetFrameLevel, last)
 		if okL and type(ll) == "number" and ll > lvl then lvl = ll end
@@ -949,6 +1181,7 @@ local function placeTab(book)
 	tab:Show()
 	-- Klick auf einen anderen Reiter schließt unsere Seite
 	for _, b in ipairs(tabs) do
+		hookedTabsRef[b] = true
 		if not hookedTabs[b] then
 			hookedTabs[b] = true
 			pcall(function()
@@ -1069,6 +1302,7 @@ function CD.Debug()
 				local par = b:GetParent()
 				P.Print("  %d. %s (%dx%d, gehört zu %s)", i, b:GetName() or "ohne Namen", b:GetWidth() or 0, b:GetHeight() or 0, par and par.GetName and par:GetName() or "?")
 			end
+			if tab and tab.cloned then P.Print("  Taschenuhr: %d Grafiken vom Nachbarn übernommen%s", tab.cloned, CD.cloneErr and (" (Fehler: " .. tostring(CD.cloneErr) .. ")") or "") end
 		else
 			P.Print("%s: nicht geladen", name)
 		end
