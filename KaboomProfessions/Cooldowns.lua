@@ -924,9 +924,50 @@ local function hookBook(book)
 	book:HookScript("OnHide", function(self) if paneBook == self then hidePane() end end)
 	if book:IsShown() then P.Call("Cooldown-Reiter", placeTab, book) end
 end
+-- Sieht ein Fenster wie das Berufebuch aus? (Name oder Titel „Berufe“, seit 0.3.3)
+local function titleOf(f)
+	local fs = f.TitleText or (f.TitleContainer and f.TitleContainer.TitleText) or f.title or f.Title
+	if fs and fs.GetText then
+		local ok, t = pcall(fs.GetText, fs)
+		if ok and type(t) == "string" and not secret(t) then return t end
+	end
+end
+local BOOK_TITLES = {}
+for _, key in ipairs({ "PROFESSIONS_BUTTON", "TRADE_SKILLS", "TRADESKILLS" }) do
+	if type(_G[key]) == "string" then BOOK_TITLES[_G[key]] = true end
+end
+BOOK_TITLES["Berufe"], BOOK_TITLES["Professions"] = true, true
+local function looksLikeBook(f)
+	if not (f and f.GetName and f.HookScript) or f == pane or f == alone or f == popup then return false end
+	local name = f:GetName() or ""
+	if name:find("^Kaboom") then return false end
+	if name:find("ProfessionsBook") or name:find("SpellBook") or name:find("ProfessionBook") then return true end
+	local t = titleOf(f)
+	return t ~= nil and BOOK_TITLES[t] == true
+end
+CD.LooksLikeBook = looksLikeBook
+
 local function hookBooks()
 	if D and D.bookName then hookBook(_G[D.bookName]) end
 	for _, name in ipairs(CD.BOOKS) do hookBook(_G[name]) end
+end
+
+-- Jedes Blizzard-Fenster, das über ShowUIPanel aufgeht, prüfen (findet das Buch auch unter fremdem Namen)
+local function onPanel(f)
+	if type(f) ~= "table" or hookedBooks[f] or not looksLikeBook(f) then return end
+	local name = f:GetName()
+	if D and name and name ~= "" then D.bookName = name end
+	hookBook(f)
+	C_Timer.After(0, function() if f:IsShown() then P.Call("Cooldown-Reiter", placeTab, f) end end)
+end
+if hooksecurefunc and _G.ShowUIPanel then
+	hooksecurefunc("ShowUIPanel", function(f) P.Call("Cooldown-Reiter", onPanel, f) end)
+end
+-- Ersatz: alle Fenster direkt unter UIParent nach dem Buch absuchen (beim Einloggen und bei /kprof rahmen)
+function CD.FindBook()
+	for _, f in ipairs({ UIParent:GetChildren() }) do
+		if looksLikeBook(f) then onPanel(f) end
+	end
 end
 
 -- oberster Rahmen unter UIParent
@@ -977,6 +1018,14 @@ function CD.Debug()
 			P.Print("%s: nicht geladen", name)
 		end
 	end
+	CD.FindBook()
+	local open = {}
+	for _, f in ipairs({ UIParent:GetChildren() }) do
+		if f:IsShown() and f.GetName and f:GetName() and (titleOf(f) or f:GetName():find("Book") or f:GetName():find("Profession")) then
+			open[#open + 1] = f:GetName() .. (titleOf(f) and (" „" .. titleOf(f) .. "“") or "")
+		end
+	end
+	if #open > 0 then P.Print("Offene Fenster: %s", table.concat(open, ", ", 1, math.min(#open, 8))) end
 	if tab then
 		P.Print("Taschenuhr-Reiter: %s, an %s", tab:IsVisible() and "sichtbar" or "versteckt", tab:GetParent() and tab:GetParent():GetName() or "?")
 	else
@@ -1020,6 +1069,7 @@ end)
 
 P:On("PLAYER_LOGIN", function()
 	hookBooks()
+	C_Timer.After(3, function() P.Call("Cooldown-Reiter", CD.FindBook) end)
 	C_Timer.NewTicker(2, function() P.Call("Cooldowns prüfen", CD.Tick) end)
 end)
 P:On("PLAYER_ENTERING_WORLD", function()

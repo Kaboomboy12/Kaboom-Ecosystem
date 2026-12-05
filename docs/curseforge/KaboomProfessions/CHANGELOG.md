@@ -1,5 +1,9 @@
 # Kaboom Professions – Änderungen
 
+## 0.3.3
+
+- Cooldown-Reiter erkennt das Berufebuch jetzt auch unter anderem Namen (am Fenstertitel „Berufe“)
+
 ## 0.3.2
 
 - In der AddOn-Liste nur noch unter Kaboom Kit eingerückt (Capital/Lite sind keine Lade-Abhängigkeit mehr, Preise kommen wie bisher)
