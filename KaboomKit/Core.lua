@@ -7,6 +7,9 @@ local Kit = {}
 _G.KaboomKit = Kit
 Kit.NAME = "Kaboom"
 Kit.API = 2 -- steigt nur, wenn sich die Schnittstelle für die Addons ändert
+-- Die .toc speichert KaboomCapitalData (gemeinsame Realm-Daten von Capital und Capital Lite, seit 0.23.0).
+-- Als Feld, weil das Spiel GetAddOnMetadata(…, "SavedVariables") nicht beantwortet (seit 0.23.1).
+Kit.CAPITAL_DATA = true
 
 local metadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or _G.GetAddOnMetadata
 Kit.GetMeta = metadata

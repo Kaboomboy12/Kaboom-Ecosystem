@@ -662,6 +662,8 @@ local function mergeInto(sharedRealms, own)
 end
 local function kitStoresData()
 	if type(_G.KaboomKit) ~= "table" then return false end
+	-- Kit ab 0.23.1 sagt es selbst; das Spiel liefert "SavedVariables" aus der .toc nicht (blieb deshalb in 1.12.0 aus)
+	if _G.KaboomKit.CAPITAL_DATA == true then return true end
 	local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or _G.GetAddOnMetadata
 	local sv = meta and meta("KaboomKit", "SavedVariables")
 	return type(sv) == "string" and sv:find("KaboomCapitalData", 1, true) ~= nil

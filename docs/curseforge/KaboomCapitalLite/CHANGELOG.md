@@ -1,5 +1,9 @@
 # Kaboom Capital Lite – Änderungen
 
+## 1.1.2
+
+- Liest jetzt wirklich den gemeinsamen Speicher und damit den ganzen Verlauf von Capital (Trend im Tooltip, Graph)
+
 ## 1.1.1
 
 - Blieb aus (kein Tooltip, kein Graph), wenn Kaboom Capital bei irgendeinem anderen Charakter eingeschaltet war; jetzt zählt nur, ob Capital wirklich geladen ist
