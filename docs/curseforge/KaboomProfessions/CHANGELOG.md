@@ -1,5 +1,10 @@
 # Kaboom Professions – Änderungen
 
+## 0.3.1
+
+- Schon laufende Cooldowns werden beim Einloggen erkannt (auch Engagiertes Studium und Legionit, ohne sie vorher benutzen zu müssen)
+- Cooldowns, die vor einem PC-Neustart begonnen haben, werden richtig gelesen
+
 ## 0.3.0
 
 - Neu: Berufs-Cooldowns aller Charaktere (Tiefsteinsalz, Mondstoff, Transmutationen, Engagiertes Studium u. a.) in einem eigenen Reiter im Berufebuch

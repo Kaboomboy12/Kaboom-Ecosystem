@@ -69,8 +69,11 @@ local function rest(s, d)
 	if s == nil or d == nil or secret(s) or secret(d) then return nil end
 	s, d = tonumber(s), tonumber(d)
 	if not s or not d then return nil end
-	if s <= 0 or d <= 0 then return 0, 0 end
-	local left = s + d - GetTime()
+	if s == 0 or d <= 0 then return 0, 0 end
+	local now = GetTime()
+	-- vor einem PC-Neustart begonnene Cooldowns meldet das Spiel mit Start in der Zukunft (Überlauf um 2^32 ms)
+	if s > now + 1 then s = s - 4294967.296 end
+	local left = s + d - now
 	if left <= 0 then return 0, d end
 	if left > d + 60 then return nil end
 	return left, d
@@ -251,6 +254,66 @@ function CD.Scan()
 		if not e.test then
 			if e.kind == "spell" then checkSpell(c, e.id) elseif e.kind == "item" then checkItem(c, e.id) end
 		end
+	end
+end
+
+-- Namen für Cooldowns ohne feste Nummer (seit 0.3.1): werden beim Einloggen nachgesehen
+CD.NAMES = { "Engagiertes Studium", "Dedicated Study", "Transmutieren: Legionit", "Transmute: Legionite" }
+
+-- Zauberbuch nach laufenden Cooldowns ab 6 Std. absuchen (findet z. B. Engagiertes Studium,
+-- das schon vor der Installation gewirkt wurde). Nur beim Einloggen und beim Öffnen des Buchs.
+function CD.ScanSpellbook()
+	local c = me()
+	if not c then return end
+	local ids = {}
+	if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetSpellBookItemInfo then
+		local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+		local okN, n = pcall(C_SpellBook.GetNumSpellBookSkillLines)
+		for line = 1, (okN and tonumber(n) or 0) do
+			local ok, info = pcall(C_SpellBook.GetSpellBookSkillLineInfo, line)
+			if ok and type(info) == "table" then
+				local from = (info.itemIndexOffset or 0) + 1
+				for i = from, from + (info.numSpellBookItems or 0) - 1 do
+					local ok2, it = pcall(C_SpellBook.GetSpellBookItemInfo, i, bank)
+					local id = ok2 and type(it) == "table" and (it.spellID or it.actionID)
+					if id and not secret(id) then ids[#ids + 1] = id end
+				end
+			end
+		end
+	elseif GetNumSpellTabs and GetSpellTabInfo and GetSpellBookItemInfo then
+		for tabI = 1, GetNumSpellTabs() do
+			local _, _, offset, num = GetSpellTabInfo(tabI)
+			for i = (offset or 0) + 1, (offset or 0) + (num or 0) do
+				local ok, _, id = pcall(GetSpellBookItemInfo, i, BOOKTYPE_SPELL or "spell")
+				if ok and id and not secret(id) then ids[#ids + 1] = id end
+			end
+		end
+	end
+	-- Berufe-Buch (Berufszauber) und Namensliste
+	if GetProfessions and GetProfessionInfo and GetSpellBookItemInfo then
+		for _, prof in ipairs({ GetProfessions() }) do
+			if prof then
+				local ok, _, _, _, _, num, offset = pcall(GetProfessionInfo, prof)
+				for i = (offset or 0) + 1, (offset or 0) + (num or 0) do
+					local ok2, _, id = pcall(GetSpellBookItemInfo, i, BOOKTYPE_SPELL or "spell")
+					if ok and ok2 and id and not secret(id) then ids[#ids + 1] = id end
+				end
+			end
+		end
+	end
+	for _, name in ipairs(CD.NAMES) do
+		local id
+		if C_Spell and C_Spell.GetSpellInfo then
+			local ok, info = pcall(C_Spell.GetSpellInfo, name)
+			id = ok and type(info) == "table" and info.spellID
+		elseif GetSpellInfo then
+			local ok, _, _, _, _, _, _, sid = pcall(GetSpellInfo, name)
+			id = ok and sid
+		end
+		if id and not secret(id) then ids[#ids + 1] = id end
+	end
+	for _, id in ipairs(ids) do
+		if type(id) == "number" and id > 0 then checkSpell(c, id, false) end
 	end
 end
 
@@ -823,6 +886,7 @@ local function hookBooks()
 		if book and not hookedBooks[book] then
 			hookedBooks[book] = true
 			book:HookScript("OnShow", function(self)
+				C_Timer.After(0.5, function() P.Call("Cooldowns lesen", CD.ScanSpellbook) end)
 				C_Timer.After(0, function() P.Call("Cooldown-Reiter", placeTab, self) end)
 				C_Timer.After(0.3, function() if self:IsShown() then P.Call("Cooldown-Reiter", placeTab, self) end end)
 			end)
@@ -891,6 +955,7 @@ end)
 P:On("PLAYER_ENTERING_WORLD", function()
 	me()
 	scanSoon(5)
+	C_Timer.After(7, function() P.Call("Cooldowns lesen", CD.ScanSpellbook) end)
 	C_Timer.After(6, bagsSoon)
 end)
 P:On("ADDON_LOADED", function(name)
