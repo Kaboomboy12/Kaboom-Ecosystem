@@ -1,5 +1,9 @@
 # Kaboom Kit – Änderungen
 
+## 0.20.1
+
+- Wenn das Spiel einen Aufruf eines Kaboom-Addons sperrt („wurde geblockt“), steht jetzt in /kaboom fehler, welche Funktion es war
+
 ## 0.20.0
 
 - Register (W.PaperTabs) können ein Symbol links tragen
