@@ -5,7 +5,8 @@
 ## Notes-deDE: Zählt beim Farmen Gold und Beute mit: Zeit, Gold, Wert der Gegenstände, Gold pro Stunde, teuerster Fund. Pause startet beim nächsten Kampf von selbst wieder, Stop nicht. |cffff8040Benötigt: Kaboom Kit.|r
 ## Author: Kaboomboy12
 ## Category: Kaboom
-## Version: 0.5.1
+## Group: KaboomKit
+## Version: 0.5.2
 ## Dependencies: KaboomKit
 ## SavedVariables: KaboomLooterDB
 

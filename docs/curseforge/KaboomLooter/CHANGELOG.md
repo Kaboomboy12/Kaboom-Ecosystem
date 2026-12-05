@@ -1,5 +1,9 @@
 # Kaboom Looter – Änderungen
 
+## 0.5.2
+
+- In der AddOn-Liste unter Kaboom Kit eingerückt
+
 ## 0.5.1
 
 - In der AddOn-Liste nur noch unter Kaboom Kit eingerückt (Capital/Lite sind keine Lade-Abhängigkeit mehr, Preise kommen wie bisher)

@@ -1,5 +1,9 @@
 # Kaboom Notizen – Änderungen
 
+## 0.8.3
+
+- In der AddOn-Liste unter Kaboom Kit eingerückt
+
 ## 0.8.2
 
 - Englischer und deutscher Name in der AddOn-Liste (deutsches Spiel zeigt den deutschen)

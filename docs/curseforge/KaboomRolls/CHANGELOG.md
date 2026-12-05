@@ -1,5 +1,9 @@
 # Kaboom Greed/Need Observer – Änderungen
 
+## 0.7.3
+
+- In der AddOn-Liste unter Kaboom Kit eingerückt
+
 ## 0.7.2
 
 - Englischer und deutscher Name in der AddOn-Liste (deutsches Spiel zeigt den deutschen)

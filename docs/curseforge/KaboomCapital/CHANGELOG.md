@@ -1,5 +1,9 @@
 # Kaboom Capital – Änderungen
 
+## 1.10.3
+
+- In der AddOn-Liste unter Kaboom Kit eingerückt
+
 ## 1.10.2
 
 - Englischer und deutscher Name in der AddOn-Liste (deutsches Spiel zeigt den deutschen)
