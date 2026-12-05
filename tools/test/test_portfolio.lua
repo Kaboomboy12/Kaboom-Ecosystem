@@ -60,7 +60,7 @@ local I = FB.Inventory
 local hold = { list = { { id = 1, n = 10, price = 1100 }, { id = 2, n = 2, price = 50000 } }, gold = 5000 }
 local vals, snaps, fh = I:HourSeries(hold, 24)
 print("hours", #vals, fh == FB.HourNow() - 23, vals[1], vals[24])
-I.Holdings = function() FB.R.pfHours = { [FB.HourNow()] = 120000, [FB.HourNow() - 5] = 110000 } FB.R.pfDays = {} return { list = { { id = 1, n = 10, price = 1100, value = 11000, name = "Ding1" }, { id = 2, n = 2, price = 50000, value = 100000, name = "Ding2" } }, gold = 5000, total = 116000, chars = {}, goldBy = {}, misc = { value = 0, list = {} } } end
+I.Holdings = function() FB.R.pfHours = { [FB.HourNow()] = 120000, [FB.HourNow() - 5] = 110000 } FB.R.pfDays = { [tonumber(date("%Y%m%d"))] = 120000 } FB.R.pfGoldDays = { [tonumber(date("%Y%m%d"))] = 5000 } FB.R.pfGoldHours = { [FB.HourNow()] = 5000 } return { list = { { id = 1, n = 10, price = 1100, value = 11000, name = "Ding1" }, { id = 2, n = 2, price = 50000, value = 100000, name = "Ding2" } }, gold = 5000, total = 116000, chars = {}, goldBy = {}, misc = { value = 0, list = {} } } end
 FB:ShowWindow("Analyse")
 FB.AnalyseUI.ShowPortfolio()
 local P = FB.PortfolioUI
@@ -72,7 +72,7 @@ P.chart._spec = nil
 P:Refresh(true)
 print("pfHours", FB.R.pfHours and next(FB.R.pfHours))
 for i = 1, 3 do M.run(P.seg.buttons[i], "OnClick") local ch for _, h in ipairs(P.heads) do if h.key == "chg" then ch = h.label._props.text or h.text end end
-print("range", P.range, ch, last and (last.n or last.empty), last and last.xLabels and last.xLabels[1] and last.xLabels[1][2], last and last.hover and last.hover(24)[1]) end
+print("range", P.range, ch, last and (last.n or last.empty), last and last.xLabels and last.xLabels[1] and last.xLabels[1][2], last and last.hover and last.hover(24)[1], last and last.hover and M.dump(last.hover(last.n or 1))) end
 local function lastSpec() for _, l in ipairs(M.log) do end end
 print("errors", #(FB.db.errors or {}))
 for _, e in ipairs(FB.db.errors or {}) do print(e.msg or e.m or e[1] or e.text) end

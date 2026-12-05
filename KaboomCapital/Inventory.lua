@@ -511,11 +511,17 @@ for key, m in pairs(out.goldBy) do out.chars[key] = (out.chars[key] or 0) + m en
 if out.total > 0 then
 R.pfDays = R.pfDays or {}
 R.pfDays[tonumber(date("%Y%m%d"))] = math.floor(out.total + 0.5)
+-- Goldanteil daneben (seit 1.7.0): blaue Linie „davon Gold“ im Verlauf
+R.pfGoldDays = R.pfGoldDays or {}
+R.pfGoldDays[tonumber(date("%Y%m%d"))] = math.floor((out.gold or 0) + 0.5)
 -- Stundenwerte für die 24-Std-Ansicht (2 Tage aufheben)
 local hour = FB.HourNow()
 R.pfHours = R.pfHours or {}
 R.pfHours[hour] = math.floor(out.total + 0.5)
 for h in pairs(R.pfHours) do if h < hour - 48 then R.pfHours[h] = nil end end
+R.pfGoldHours = R.pfGoldHours or {}
+R.pfGoldHours[hour] = math.floor((out.gold or 0) + 0.5)
+for h in pairs(R.pfGoldHours) do if h < hour - 48 then R.pfGoldHours[h] = nil end end
 end
 return out
 end
@@ -543,14 +549,16 @@ end
 if carry then sums[d] = sums[d] + carry * it.n end
 end
 end
-local vals, snaps = {}, {}
+local vals, snaps, golds = {}, {}, {}
 local pf = FB.R and FB.R.pfDays or {}
+local pg = FB.R and FB.R.pfGoldDays or {}
 for d = 1, days do
 vals[d] = has[d] and (sums[d] + (hold.gold or 0) + (hold.misc and hold.misc.value or 0)) or nil
 local key = tonumber(date("%Y%m%d", (firstDay + (d - 1) * 24 + 12) * 3600))
 snaps[d] = pf[key]
+golds[d] = pg[key]
 end
-return vals, snaps, firstDay
+return vals, snaps, firstDay, golds
 end
 -- Wie DaySeries, aber stündlich: Wert des heutigen Bestands zu jeder der letzten `hours` Stunden
 function I:HourSeries(hold, hours)
@@ -576,13 +584,15 @@ end
 if carry then sums[k] = sums[k] + carry * it.n end
 end
 end
-local vals, snaps = {}, {}
+local vals, snaps, golds = {}, {}, {}
 local pf = FB.R and FB.R.pfHours or {}
+local pg = FB.R and FB.R.pfGoldHours or {}
 for k = 1, hours do
 vals[k] = has[k] and (sums[k] + (hold.gold or 0) + (hold.misc and hold.misc.value or 0)) or nil
 snaps[k] = pf[firstHour + k - 1]
+golds[k] = pg[firstHour + k - 1]
 end
-return vals, snaps, firstHour
+return vals, snaps, firstHour, golds
 end
 -- Bekannte Rezepte: beim Öffnen eines Berufsfensters die Reagenzien der erlernten Rezepte merken (account-weit).
 local usedIndex

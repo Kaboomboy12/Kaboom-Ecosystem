@@ -454,7 +454,7 @@ for _, c in ipairs(P.cells) do
 c:SetScript("OnLeave", function() GameTooltip:Hide() end)
 c:EnableMouse(true)
 end
-local ct = Label(f, "|cffffd100--|r Dein Wert   |cff59a3ff--|r Ohne Käufe/Verkäufe, nur Preise  |cff9d9d9d(?)|r", "GameFontDisableSmall")
+local ct = Label(f, "|cffffd100--|r Gesamtwert   |cff59a3ff--|r davon Gold  |cff9d9d9d(?)|r", "GameFontDisableSmall")
 ct:SetPoint("TOPLEFT", 12, -232)
 P.seg = W.Seg(f, { "24 Std", "7 Tage", "30 Tage" }, function(i)
 P.range = i
@@ -464,7 +464,7 @@ end, { 56, 60, 64 })
 P.seg:SetPoint("TOPRIGHT", -10, -228)
 FB.TT.pfSeg = P.seg
 P.seg:Select(P.range)
-W.Tip(ct, "Was zeigen die zwei Linien?", "|cffffd100Gold – Dein Wert:|r so viel waren deine Sachen plus Gold an dem Tag wirklich wert. Käufe und Verkäufe zählen mit.\n\n|cff59a3ffBlau – Nur Preise:|r so viel wäre dein heutiger Bestand an dem Tag wert gewesen. Hier ändern nur die Preise etwas.\n\nBeispiel: Du hast heute 20 Erz. Vor 7 Tagen hattest du erst 10, das Erz kostete aber genauso viel. Dann steigt Gold (du hast mehr gekauft), Blau bleibt flach (die Preise sind gleich).\n\nHeute treffen sich beide Linien im selben Punkt.")
+W.Tip(ct, "Was zeigen die zwei Linien?", "|cffffd100Gelb – Gesamtwert:|r so viel war alles zusammen an dem Tag wert: Gold plus Waren (zu den Preisen von damals).\n\n|cff59a3ffBlau – davon Gold:|r nur dein Gold auf allen Charakteren.\n\nDer Abstand zwischen den Linien ist der Wert deiner Waren. Kaufst du ein, sinkt Blau und der Abstand wächst; verkaufst du, steigt Blau.\n\nDie blaue Linie gibt es erst ab Kaboom Capital 1.7.0.")
 ct:EnableMouse(true)
 P.chart = W.Chart(f)
 FB.TT.pfChart = P.chart
@@ -632,9 +632,9 @@ it.chg = FB.AnalyseUI.ChangeFor(it.id, hours, 1)
 end
 if it.cost and it.price then cost, costVal = cost + it.cost, costVal + it.value end
 end
-local vals, snaps, firstDay = I:DaySeries(hold, DAYS)
-hold.vals, hold.snaps, hold.firstDay = vals, snaps, firstDay
-hold.hvals, hold.hsnaps, hold.firstHour = I:HourSeries(hold, 24)
+local vals, snaps, firstDay, golds = I:DaySeries(hold, DAYS)
+hold.vals, hold.snaps, hold.firstDay, hold.golds = vals, snaps, firstDay, golds
+hold.hvals, hold.hsnaps, hold.firstHour, hold.hgolds = I:HourSeries(hold, 24)
 hold.cost, hold.costVal = cost, costVal
 local segs, byTag = {}, {}
 local untagged = { name = "Ohne Tag", color = NOTAG_COLOR, v = 0, items = {} }
@@ -696,12 +696,19 @@ h.label:SetText(h.text .. mark)
 end
 self.list:SetData(d.list)
 end
+-- Zeile im Hover: Gesamtwert, davon Gold, Waren (Differenz)
+local function hoverRows(head, total, goldV)
+return { head,
+{ "Gesamtwert", total and FB.MoneyPlain(total) or "-" },
+{ "davon Gold", goldV and FB.MoneyPlain(goldV) or "-" },
+{ "Waren", (total and goldV) and FB.MoneyPlain(math.max(0, total - goldV)) or "-" } }
+end
 local function drawHours(d)
-local vals, snaps = d.hvals, d.hsnaps
+local snaps, golds = d.hsnaps, d.hgolds or {}
 local any = false
-for i = 1, 24 do if vals[i] or snaps[i] then any = true break end end
+for i = 1, 24 do if snaps[i] or golds[i] then any = true break end end
 if not any then
-P.chart:SetSpec({ empty = "Noch keine Preisdaten für deinen Bestand." })
+P.chart:SetSpec({ empty = "Noch keine gespeicherten Werte (kommen mit jeder Stunde dazu)." })
 return
 end
 local function hourOf(i) return d.firstHour + i - 1 end
@@ -711,13 +718,11 @@ if (i - 1) % 4 == 0 or i == 24 then xl[#xl + 1] = { i, date("%H", hourOf(i) * 36
 end
 P.chart:SetSpec({
 n = 24, floor0 = true,
-lines = { { vals = vals, color = C.lineBlue, dots = true }, { vals = snaps, color = C.gold, dots = true } },
+lines = { { vals = golds, color = C.lineBlue, dots = true }, { vals = snaps, color = C.gold, dots = true } },
 yFormat = gold, xLabels = xl,
 hover = function(i)
 local h = hourOf(i)
-return { FB.DAYS[FB.Weekday(h)] .. " " .. date("%d.%m. %H:00", h * 3600),
-{ "Heutiger Bestand", vals[i] and FB.MoneyPlain(vals[i]) or "-" },
-{ "Gespeichert", snaps[i] and FB.MoneyPlain(snaps[i]) or "-" } }
+return hoverRows(FB.DAYS[FB.Weekday(h)] .. " " .. date("%d.%m. %H:00", h * 3600), snaps[i], golds[i])
 end,
 })
 end
@@ -725,15 +730,16 @@ local function drawChart(d)
 if P.range == 1 then return drawHours(d) end
 local days = P.range == 2 and 7 or 30
 local off = DAYS - days
-local vals, snaps = {}, {}
+local golds, snaps = {}, {}
 local any = false
+local dg = d.golds or {}
 for i = 1, days do
-vals[i] = d.vals[off + i]
+golds[i] = dg[off + i]
 snaps[i] = d.snaps[off + i]
-if vals[i] or snaps[i] then any = true end
+if golds[i] or snaps[i] then any = true end
 end
 if not any then
-P.chart:SetSpec({ empty = "Noch keine Preisdaten für deinen Bestand." })
+P.chart:SetSpec({ empty = "Noch keine gespeicherten Werte (kommen mit jedem Tag dazu)." })
 return
 end
 local first = d.firstDay + off * 24
@@ -747,13 +753,11 @@ end
 end
 P.chart:SetSpec({
 n = days, floor0 = true,
-lines = { { vals = vals, color = C.lineBlue, dots = true }, { vals = snaps, color = C.gold, dots = true } },
+lines = { { vals = golds, color = C.lineBlue, dots = true }, { vals = snaps, color = C.gold, dots = true } },
 yFormat = gold, xLabels = xl,
 hover = function(i)
 local h = dayOf(i)
-return { FB.DAYS[FB.Weekday(h)] .. " " .. date("%d.%m.", h * 3600),
-{ "Heutiger Bestand", vals[i] and FB.MoneyPlain(vals[i]) or "-" },
-{ "Gespeichert", snaps[i] and FB.MoneyPlain(snaps[i]) or "-" } }
+return hoverRows(FB.DAYS[FB.Weekday(h)] .. " " .. date("%d.%m.", h * 3600), snaps[i], golds[i])
 end,
 })
 end
